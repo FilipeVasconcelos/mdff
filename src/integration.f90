@@ -738,7 +738,8 @@ SUBROUTINE chain_nhcnp ( kin , vxi , xi , vxib , xib , ve , Q , Qb , W , L , tro
 
   CALL get_yoshida_weigth(nhc_yosh_order,yosh_w)
 
-  odnf = 1.0_dp + 1.0_dp / L
+  ! MTK : alpha = 1 + d / Nf ( d = 3, Nf = L = 3 N )
+  odnf = 1.0_dp + 3.0_dp / L
 
   allocate ( G ( nhc_n) , Gb ( nhc_n) )
   G  = 0.0_dp
@@ -751,12 +752,18 @@ SUBROUTINE chain_nhcnp ( kin , vxi , xi , vxib , xib , ve , Q , Qb , W , L , tro
  
   if ( trotter_order == 1 ) then
     !propagate 
-    Ge    = odnf * kin + 3.0_dp * simu_cell%omega * ( pvirial_tot - press/3.0_dp ) 
+    ! G_e = alpha * 2 K + 3 V ( P_vir - P_ext )   ( kin = K = 1/2 sum m v^2 )
+    Ge    = odnf * 2.0_dp * kin + 3.0_dp * simu_cell%omega * ( pvirial_tot - press ) 
     ve = ve + Ge * dt2 ! pe 
   endif
   
-  !G(1)  = 2.0_dp*kin - L * temp
+  ! forces on the thermostats at the start (were 0 in the first pass)
+  G(1)  = 2.0_dp*kin - L * temp
   Gb(1) = ve * ve / W - temp
+  do inh = 2 , nhc_n
+    G(inh)  = vxi(inh-1)  * vxi(inh-1)  / Q(inh-1)  - temp
+    Gb(inh) = vxib(inh-1) * vxib(inh-1) / Qb(inh-1) - temp
+  enddo
 
   msloop : do k=1,nhc_mults
 
@@ -825,8 +832,8 @@ enddo msloop
   enddo
   kin = kin * 0.5_dp
   if ( trotter_order == 2 ) then
-    !propagate 
-    Ge    = odnf * kin*s*s + 3.0_dp * simu_cell%omega * ( pvirial_tot - press/3.0_dp ) 
+    !propagate ( kin is already the kinetic energy of the scaled velocities )
+    Ge    = odnf * 2.0_dp * kin + 3.0_dp * simu_cell%omega * ( pvirial_tot - press ) 
     ve = ve + Ge * dt2 ! pe 
   endif
   
@@ -902,7 +909,6 @@ SUBROUTINE nose_hoover_chain_n_p
   e_npt = e_npt + ve * ve  * 0.5_dp / W                           ! pe^2 / 2W       # barostat kinetic energy
   e_npt = e_npt + L * temp * xi(1)                                ! Nf kB T xi(1)  
   e_npt = e_npt +     temp * xib(1)                               !    kB T xib
-  e_npt = e_npt + 9.0_dp * temp * xe                              !  
   e_npt = e_npt + vxi(1)  * vxi(1)  * 0.5_dp / Q (1)              ! pxi^2  / 2 Q
   e_npt = e_npt + vxib(1) * vxib(1) * 0.5_dp / Qb(1)              ! pxib^2 / 2 Qb
   do inhc = 2 , nhc_n
@@ -951,7 +957,7 @@ SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )
   USE md,                       ONLY :  dt , nhc_n , temp , press , first_time_xe0
   USE engforce_driver,          ONLY :  engforce
   USE cell,                     ONLY :  lattice , kardir, dirkar, periodicbc
-  USE thermodynamic,            ONLY :  calc_thermo, pvirial_tot
+  USE thermodynamic,            ONLY :  calc_thermo, pvirial_tot, u_tail, ptail, pvtail
   USE io,                       ONLY :  stdout, ioprintnode
 
   implicit none
@@ -960,10 +966,10 @@ SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )
   ! local
   integer :: ia
   real(kind=dp) :: dt2 , dt4 , e2, e4, e6, e8, e10
-  real(kind=dp) :: AA , AA2 , BB , poly , ARG , ARG2, odnf , SINHA
+  real(kind=dp) :: AA , AA2 , BB , poly , ARG , ARG2, odnf , SINHA, omega_old , fv
 
   ! useful constants 
-  odnf = 1.0_dp + 1.0_dp / L 
+  odnf = 1.0_dp + 3.0_dp / L 
   dt2 = dt  * 0.5_dp
   dt4 = dt2 * 0.5_dp
   e2 = 1.0_dp / 6.0_dp
@@ -1007,6 +1013,7 @@ SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )
       first_time_xe0=.false.
   endif
   xe = xe + ve * dt / W
+  omega_old = simu_cell%omega
   simu_cell%A(1,:) = simu_cell%A(1,:) * EXP(xe-xe0) 
   simu_cell%A(2,:) = simu_cell%A(2,:) * EXP(xe-xe0) 
   simu_cell%A(3,:) = simu_cell%A(3,:) * EXP(xe-xe0) 
@@ -1014,6 +1021,11 @@ SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )
 
   CALL lattice ( simu_cell )
   rhoN = REAL ( natm , kind =dp) / simu_cell%omega
+  ! long range correction (computed once at init) : u_tail ~ 1/V , ptail ~ 1/V^2
+  fv = omega_old / simu_cell%omega
+  u_tail = u_tail * fv
+  ptail  = ptail  * fv * fv
+  pvtail = pvtail * fv * fv
 
   ARG = ve*dt2 / W
   ARG2 = ARG*ARG 
@@ -1032,6 +1044,8 @@ SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )
   ! f(t+dt)
   ! ==========================
   CALL engforce
+  ! pvirial_tot at t+dt for the second half kick of the barostat
+  CALL calc_thermo
 
   ! =========================================
   !   v(t) = v(t+dt2) + f(t+dt) * dt2
