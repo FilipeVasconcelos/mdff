@@ -647,7 +647,11 @@ SUBROUTINE chain_nhcn ( kin , vxi , xi , Q , L )
   dt_yosh =  yosh_w * dt
 
   s = 1.0_dp ! scale
+  ! forces on the thermostats at the start (G(2:nhc_n-1) were 0 in the first pass)
   G(1) =  2.0_dp*kin - L * temp 
+  do inh = 2 , nhc_n
+    G(inh) = vxi(inh-1) * vxi(inh-1) / Q(inh-1) - temp
+  enddo
 
   msloop : do k=1,nhc_mults
 
@@ -658,7 +662,8 @@ SUBROUTINE chain_nhcn ( kin , vxi , xi , Q , L )
     dts4 = dts2 * 0.5d0
     dts8 = dts4 * 0.5d0 
 
-    G(nhc_n) = ( vxi(nhc_n-1) * vxi(nhc_n-1) / Q(nhc_n-1) - temp) 
+    ! nhc_n = 1 : G(1) is the force from the particles (no vxi(0))
+    if ( nhc_n .gt. 1 ) G(nhc_n) = ( vxi(nhc_n-1) * vxi(nhc_n-1) / Q(nhc_n-1) - temp) 
     vxi ( nhc_n ) = vxi ( nhc_n ) + G ( nhc_n ) * dts4 
     do inh=nhc_n-1,1,-1
       vxi ( inh )= vxi ( inh ) * EXP ( - vxi ( inh + 1 ) * dts8 / Q ( inh+1 ) )
@@ -774,7 +779,8 @@ SUBROUTINE chain_nhcnp ( kin , vxi , xi , vxib , xib , ve , Q , Qb , W , L , tro
     dts4 = dts2 * 0.5_dp
     dts8 = dts4 * 0.5_dp
 
-    Gb(nhc_n) = ( vxib(nhc_n-1) * vxib(nhc_n-1) / Qb(nhc_n-1) - temp)
+    ! nhc_n = 1 : Gb(1) is the force from the barostat (no vxib(0))
+    if ( nhc_n .gt. 1 ) Gb(nhc_n) = ( vxib(nhc_n-1) * vxib(nhc_n-1) / Qb(nhc_n-1) - temp)
     vxib ( nhc_n ) = vxib ( nhc_n ) + Gb ( nhc_n ) * dts4
     do inh=nhc_n-1,1,-1
       vxib ( inh ) = vxib ( inh ) * EXP ( - vxib ( inh + 1 ) * dts8 / Qb ( inh+1 ) )
@@ -796,7 +802,7 @@ SUBROUTINE chain_nhcnp ( kin , vxi , xi , vxib , xib , ve , Q , Qb , W , L , tro
     ! ===================
     !  thermo-particules
     ! ===================
-    G(nhc_n) = ( vxi(nhc_n-1) * vxi(nhc_n-1) / Q(nhc_n-1) - temp)
+    if ( nhc_n .gt. 1 ) G(nhc_n) = ( vxi(nhc_n-1) * vxi(nhc_n-1) / Q(nhc_n-1) - temp)
     vxi ( nhc_n ) = vxi ( nhc_n ) + G ( nhc_n ) * dts4
     do inh=nhc_n-1,1,-1
       vxi ( inh ) = vxi ( inh ) * EXP ( - vxi ( inh + 1 ) * dts8 / Q ( inh+1 ) )

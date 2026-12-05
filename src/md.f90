@@ -279,8 +279,8 @@ SUBROUTINE md_check_tag
     integrator = 'nve-vv' 
   endif
 
-  if ( nhc_n == 1 ) then
-    write(stdout,'(a)') 'ERROR : nhc_n = 1 is not allowed with Nose Hoover chains thermostats'
+  if ( nhc_n .lt. 1 ) then
+    write(stdout,'(a)') 'ERROR : nhc_n must be >= 1 with Nose Hoover chains thermostats'
     stop
   endif
 
