@@ -127,7 +127,9 @@ SUBROUTINE field_init
                          qch           , &
                          quad_nuc      , &
                          dip           , &
-                         quad          
+                         quad          , &
+                         lwrite_ef     , &
+                         lwrite_efg
   
                  
 
@@ -484,7 +486,7 @@ SUBROUTINE write_EFALL
       do ia = 1 , natm
         it = itype ( ia )
         if ( lwfc( it ) .ge. 0 ) then
-          WRITE ( kunit_EFALL ,'(i8,2x,a3,3e24.16)') ia , atype ( ia ) , ef_t ( ia , 1 ) , ef_t ( ia , 2 ) , ef_t ( ia , 3 )
+          WRITE ( kunit_EFALL ,'(i8,2x,a3,3e24.16)') ia , atype ( ia ) , ef_t ( 1 , ia ) , ef_t ( 2 , ia ) , ef_t ( 3 , ia )
         endif
       enddo
 
