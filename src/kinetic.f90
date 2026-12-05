@@ -124,9 +124,9 @@ SUBROUTINE rescale_velocities (quite)
   USE constants,                ONLY :  dp , boltz_unit
   USE control,                  ONLY :  lcsvr
   USE config,                   ONLY :  natm , vx , ntype, vy , vz, ntypemax, atypei ,center_of_mass
-  USE md,                       ONLY :  dt , temp , tauTberendsen, taucsvr, annealing
+  USE md,                       ONLY :  dt , temp , tauTberendsen, taucsvr, annealing, nequil_period
   USE io,                       ONLY :  ionode , stdout
-  USE thermodynamic,            ONLY :  csvr_conint
+  USE thermodynamic,            ONLY :  csvr_conint , e_kin , temp_r
 
   implicit none
 
@@ -135,17 +135,25 @@ SUBROUTINE rescale_velocities (quite)
 
   ! local
   integer :: ia , ndeg
-  real(kind=dp) :: T, lambda, ekin , sigma , SUMX,SUMY,SUMZ
+  real(kind=dp) :: T, lambda, ekin , sigma , SUMX,SUMY,SUMZ , taut
   real(kind=dp) , external :: resamplekin
 
   CALL calc_temp(T,ekin)
 
   lambda = ( 1.0_dp + (dt / tauTberendsen) * (  ( temp / T / boltz_unit ) - 1.0_dp) ) ** 0.5_dp
   
-  if ( lcsvr ) then 
+  ! ==================================================================
+  !  stochastic velocity rescaling (csvr) only inside the md loop
+  !  (quite = 0) : the initial velocities (quite = 1) are simply 
+  !  rescaled and csvr_conint starts at 0 (Htot = Etot at t=0)
+  !  resamplekin expects the relaxation time in units of 
+  !  "how often it is called" : taucsvr / ( dt * nequil_period )
+  ! ==================================================================
+  if ( lcsvr .and. quite .eq. 0 ) then 
     ndeg        = 3 * natm - 3 
     sigma       = ndeg * temp * 0.5d0 
-    lambda      = resamplekin(ekin,sigma,ndeg,taucsvr)
+    taut        = taucsvr / ( dt * REAL ( nequil_period , kind = dp ) )
+    lambda      = resamplekin(ekin,sigma,ndeg,taut)
     csvr_conint = csvr_conint - (lambda-ekin)
     lambda      = sqrt(lambda/ekin)
 #ifdef debug
@@ -179,6 +187,12 @@ SUBROUTINE rescale_velocities (quite)
        vz ( ia ) = vz ( ia ) - SUMZ
     enddo
 !  endif
+
+  ! ===========================================================
+  !  kinetic energy consistent with the rescaled velocities
+  !  (needed for the csvr conserved quantity h_tot) 
+  ! ===========================================================
+  CALL calc_temp(temp_r,e_kin)
 
   if ( ionode .and. quite .eq. 1) then
     WRITE ( stdout ,'(a,f10.4)') 'effective temperature      T        = ',T
