@@ -6,7 +6,7 @@ echo "-----------------------------------------------------------------"
 echo "EXAMPLE 3 : "
 echo "Global optimisation of clusters"
 echo "Random structures are generated"
-echo "and Local minima ( m1qn3 or lbfgs ) are found for each of them"
+echo "and Local minima ( lbfgs, as in mdff23 ) are found for each of them"
 echo "better method has to be used for larger cluster"
 echo "-----------------------------------------------------------------"
 

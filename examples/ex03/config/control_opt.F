@@ -13,9 +13,9 @@
 &opttag
         nconf =1
         nmaxopt=10
-        optalgo='m1qn3'
+        optalgo='lbfgs'
         nopt_print=1
-        epsrel_m1qn3 = 1e-8 
+        epsrel_lbfgs = 1e-8 
         nopt_print=2
 
 &end
