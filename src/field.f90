@@ -42,6 +42,7 @@ MODULE field
   logical, SAVE     :: lwrite_quad       !< write quadrupoles to QUADFF
   logical, SAVE     :: lwrite_efg        !< write electric field gradient to EFGALL
   logical, SAVE     :: lwrite_ef         !< write electric field s to EFALL
+  logical, SAVE     :: lefg_vasp_sign    !< NMRFF : sign convention of VASP / GULP ( - efg )
 
 
   ! ============================================================  
@@ -79,6 +80,7 @@ SUBROUTINE field_default_tag
   lwrite_quad   = .false.            
   lwrite_ef     = .false.            
   lwrite_efg    = .false.            
+  lefg_vasp_sign= .false.
 
   return
 
@@ -129,7 +131,8 @@ SUBROUTINE field_init
                          dip           , &
                          quad          , &
                          lwrite_ef     , &
-                         lwrite_efg
+                         lwrite_efg    , &
+                         lefg_vasp_sign
   
                  
 
@@ -448,6 +451,68 @@ SUBROUTINE write_EFGALL
   return
 
 END SUBROUTINE write_EFGALL
+
+! *********************** SUBROUTINE write_NMRFF *******************************
+!
+!>\brief
+! principal components of the electric field gradient at ions ( NMR ) 
+! written to NMRFF : eigenvalues sorted as |vxx| <= |vyy| <= |vzz| and 
+! asymmetry parameter eta = ( vxx - vyy ) / vzz
+!
+!>\note
+! lefg_vasp_sign = .true. : sign convention of VASP / GULP ( - efg )
+!
+! ******************************************************************************
+SUBROUTINE write_NMRFF
+
+  USE io,                       ONLY :  kunit_NMRFF
+  USE coulomb,                  ONLY :  efg_t
+  USE pim,                      ONLY :  lwfc
+  USE config,                   ONLY :  system , natm , atype , itype
+
+  implicit none
+
+  ! local
+  integer :: ia , it , ierr , i , j , imin
+  integer, parameter :: lwork = 102
+  real(kind=dp) :: v ( 3 , 3 ) , w ( 3 ) , work ( lwork ) , ws ( 3 ) , tmp , eta , sgn
+
+  if ( .not. ionode ) return
+
+  sgn = 1.0_dp
+  if ( lefg_vasp_sign ) sgn = -1.0_dp
+
+  OPEN ( kunit_NMRFF , file = 'NMRFF' , STATUS = 'UNKNOWN' )
+  WRITE ( kunit_NMRFF , '(a)' ) '# '//trim(system)
+  WRITE ( kunit_NMRFF , '(a)' ) '#     ia type              vxx              vyy              vzz              eta'
+  do ia = 1 , natm
+    it = itype ( ia )
+    if ( lwfc( it ) .lt. 0 ) cycle
+    v = sgn * efg_t ( : , : , ia )
+    CALL DSYEV ( 'N' , 'U' , 3 , v , 3 , w , work , lwork , ierr )
+    if ( ierr .ne. 0 ) then
+      WRITE ( stdout , '(a,i6)' ) 'ERROR call to DSYEV failed in write_NMRFF',ierr
+      STOP
+    endif
+    ! sort by increasing absolute value
+    ws = w
+    do i = 1 , 2
+      imin = i
+      do j = i + 1 , 3
+        if ( abs ( ws ( j ) ) .lt. abs ( ws ( imin ) ) ) imin = j
+      enddo
+      tmp = ws ( i ) ; ws ( i ) = ws ( imin ) ; ws ( imin ) = tmp
+    enddo
+    eta = 0.0_dp
+    if ( ws ( 3 ) .ne. 0.0_dp ) eta = ( ws ( 1 ) - ws ( 2 ) ) / ws ( 3 )
+    WRITE ( kunit_NMRFF , '(i8,2x,a3,4f17.8)' ) ia , atype ( ia ) , ws ( 1 ) , ws ( 2 ) , ws ( 3 ) , eta
+  enddo
+  CLOSE ( kunit_NMRFF )
+
+  return
+
+END SUBROUTINE write_NMRFF
+
 
 
 ! *********************** SUBROUTINE write_EFALL ******************************

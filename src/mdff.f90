@@ -343,6 +343,7 @@ PROGRAM main_MDFF
       if ( lwrite_quad    )  CALL write_QUADFF 
       if ( lwrite_ef      )  CALL write_EFALL 
       if ( lwrite_efg     )  CALL write_EFGALL 
+      if ( lwrite_efg     )  CALL write_NMRFF
       if ( lwrite_restart )  CALL write_RESTART
     endif
 

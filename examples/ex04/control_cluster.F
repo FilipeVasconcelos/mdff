@@ -10,6 +10,7 @@
         qch        =  0.1 -0.8
         lwrite_efg = .true.
         lwrite_ef  = .true.
+        lefg_vasp_sign = .true.     ! NMRFF with the sign convention of VASP / GULP
 &end
 &coulombtag
         lautoES  = .true.

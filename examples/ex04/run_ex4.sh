@@ -158,6 +158,7 @@ cat > control_cluster.F << eof
         qch        =  0.1 -0.8
         lwrite_efg = .true.
         lwrite_ef  = .true.
+        lefg_vasp_sign = .true.     ! NMRFF with the sign convention of VASP / GULP
 &end
 &coulombtag
         lautoES  = .true.
@@ -172,8 +173,8 @@ cat > control_cluster.F << eof
 eof
 $EXE control_cluster.F > stdout_cluster
 cat EFGALL > EFGALL.cluster
-# principal components and asymmetry (sign convention of VASP/GULP, lefg_vasp_sign)
-../../bin/efg_nmr.py EFGALL.cluster --vasp-sign | tee NMRFF.cluster
+cat NMRFF  > NMRFF.cluster
+cat NMRFF
 echo ""
 echo ""
 echo $sep2
