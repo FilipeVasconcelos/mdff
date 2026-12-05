@@ -122,10 +122,12 @@ PROGRAM main_MDFF
   ! ====================================================      
   ! random number generator init
   ! MD is too sensitive to the initial velocities
-  ! for test purpose keep it commented
-  ! uncomment it if you want uncorrelated runs  
+  ! This call must stay active: it gives every MPI rank
+  ! the same seed. Without it, gfortran (>= 7) seeds each
+  ! process differently, so ranks generate different
+  ! initial velocities and parallel runs diverge.
   ! ====================================================
-  !CALL init_random_seed(myrank,numprocs) 
+  CALL init_random_seed(myrank,numprocs) 
 
   ! ====================================================
   ! input/output init 

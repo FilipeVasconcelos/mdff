@@ -1068,7 +1068,7 @@ SUBROUTINE moment_from_pola_scf_kO_v1 ( mu_ind , theta_ind , didpim )
   real(kind=dp) :: u_coul_stat , rmsd , u_coul_pol, u_coul_ind
   real(kind=dp) :: Efield( 3 , natm ) , Efield_stat ( 3 , natm ) , Efield_ind ( 3 , natm ), EfieldG_stat ( 3 , 3 , natm ) , EfieldG_ind ( 3 , 3 , natm ) , Efield_ind_dir ( 3 , natm )
   real(kind=dp) :: qia_tmp ( natm )  , qch_tmp ( ntypemax ) 
-  logical       :: task_static (3), task_ind(3), ldip
+  logical       :: task_static (6), task_ind(6), ldip
   real(kind=dp) , dimension (:,:) , allocatable :: f_ind , dmu_ind, zerovec
   real(kind=dp) , dimension (:,:,:) , allocatable :: dtheta_ind 
 #ifdef debug_print_dipff_scf
@@ -1152,6 +1152,7 @@ SUBROUTINE moment_from_pola_scf_kO_v1 ( mu_ind , theta_ind , didpim )
   qia_tmp = qia
   qch = 0.0_dp
   qia = 0.0_dp
+  task_ind = .false.
   task_ind(1) = .false. 
   task_ind(2) = .false. 
   task_ind(3) = .true. 
@@ -1360,7 +1361,7 @@ SUBROUTINE moment_from_pola_scf_kO_v2 ( mu_ind , theta_ind , didpim )
   real(kind=dp) :: u_coul_stat , rmsd , u_coul_pol, u_coul_ind
   real(kind=dp) :: Efield( 3 , natm ) , Efield_stat ( 3 , natm ) , Efield_ind ( 3 , natm ), EfieldG_stat ( 3 , 3 , natm ) , EfieldG_ind ( 3 , 3 , natm ) , tmp ( 3 ,natm )
   real(kind=dp) :: qia_tmp ( natm )  , qch_tmp ( ntypemax ) 
-  logical       :: task_static (3), task_ind(3), ldip 
+  logical       :: task_static (6), task_ind(6), ldip 
   real(kind=dp) , dimension (:,:) , allocatable :: f_ind , dmu_ind, f_ind_prev , gmin , mu_prev, dmin, zerovec, g_ind
   real(kind=dp) , dimension (:,:,:) , allocatable :: dtheta_ind
 #ifdef debug_print_dipff_scf
@@ -1450,6 +1451,7 @@ SUBROUTINE moment_from_pola_scf_kO_v2 ( mu_ind , theta_ind , didpim )
   qia_tmp = qia
   qch = 0.0_dp
   qia = 0.0_dp
+  task_ind = .false.
   task_ind(1) = .false. 
   task_ind(2) = .false. 
   task_ind(3) = .true. 
@@ -1678,7 +1680,7 @@ SUBROUTINE moment_from_pola_scf_kO_v3 ( mu_ind , theta_ind , didpim )
   real(kind=dp) :: u_coul_stat , rmsd , u_coul_pol, u_coul_ind
   real(kind=dp) :: Efield( 3 , natm ) , Efield_stat ( 3 , natm ) , Efield_ind ( 3 , natm ), EfieldG_stat ( 3 , 3 , natm ) , EfieldG_ind ( 3 , 3 , natm )
   real(kind=dp) :: qia_tmp ( natm )  , qch_tmp ( ntypemax ) 
-  logical       :: task_static (3), task_ind(3), ldip , lfirst_inner
+  logical       :: task_static (6), task_ind(6), ldip , lfirst_inner
   real(kind=dp) , dimension (:,:) , allocatable :: f_ind , dmu_ind, f_ind_prev , gmin , mu_prev, dmin, zerovec, g_ind
 #ifdef debug_print_dipff_scf
   integer :: kkkk
@@ -1766,6 +1768,7 @@ SUBROUTINE moment_from_pola_scf_kO_v3 ( mu_ind , theta_ind , didpim )
   qia_tmp = qia
   qch = 0.0_dp
   qia = 0.0_dp
+  task_ind = .false.
   task_ind(1) = .false. 
   task_ind(2) = .false. 
   task_ind(3) = .true. 
@@ -2011,7 +2014,7 @@ SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim )
   real(kind=dp) :: u_coul_stat , rmsd , u_coul_pol, u_coul_ind
   real(kind=dp) :: Efield( 3 , natm ) , Efield_stat ( 3 , natm ) , Efield_ind ( 3 , natm ), EfieldG_stat ( 3 , 3 , natm ) , EfieldG_ind ( 3 , 3 , natm )
   real(kind=dp) :: qia_tmp ( natm )  , qch_tmp ( ntypemax ) 
-  logical       :: task_static (3), task_ind(3), ldip
+  logical       :: task_static (6), task_ind(6), ldip
   real(kind=dp) , dimension (:,:) , allocatable :: F_ind , dmu
   real(kind=dp) , dimension (:,:,:) , allocatable :: F_h , mu_h  
 #ifdef debug_print_dipff_scf
@@ -2103,6 +2106,7 @@ SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim )
   qia_tmp = qia
   qch = 0.0_dp
   qia = 0.0_dp
+  task_ind = .false.
   task_ind(1) = .false. 
   task_ind(2) = .false. 
   task_ind(3) = .true. 

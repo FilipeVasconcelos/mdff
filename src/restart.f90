@@ -186,8 +186,8 @@ SUBROUTINE restart_init ( MDFF )
   if ( ionode ) then
 #ifdef GFORTRAN
     write(FMT,*) nhc_n
-    write(*,'(a,' // ADJUSTL(FMT) //'f)') 'restart read ',vxi
-    write(*,'(a,' // ADJUSTL(FMT) //'f)') 'restart read ',xi
+    write(*,'(a,' // ADJUSTL(FMT) //'f20.12)') 'restart read ',vxi
+    write(*,'(a,' // ADJUSTL(FMT) //'f20.12)') 'restart read ',xi
 #else
     write(*,'(a,<nhc_n>f)') 'restart read ',vxi
     write(*,'(a,<nhc_n>f)') 'restart read ',xi
