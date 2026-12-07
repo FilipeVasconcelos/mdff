@@ -1,0 +1,53 @@
+#!/bin/bash
+# ==========================================================================
+# check a CSVR (stochastic velocity rescaling) run against an NVE run
+# usage : check_csvr OSZIFF_csvr OSZIFF_nve natm T0[K] dt[ps] taucsvr[ps]
+# OSZIFF (mdff and mdff23) holds two lines per step :
+#   step  time  Etot  Ekin  Utot  U_nb  U_coul
+#   step  T     P     Pvir_nb  Pvir_coul  Omega  Htot
+# (bash/awk version of mdff23 csvr_check.py)
+# ==========================================================================
+fcsvr=$1 ; fnve=$2 ; natm=$3 ; T0=$4 ; dt=$5 ; tau=$6
+awk -v f=${fcsvr} -v N=${natm} -v T0=${T0} -v dt=${dt} -v tau=${tau} '
+$1 ~ /^[0-9]+$/ {
+    n++
+    if (n % 2 == 1) { m++ ; st[m]=$1 ; et[m]=$3 ; ek[m]=$4 }
+    else            { te[m]=$2 ; ht[m]=$7 }
+}
+END {
+    kB   = 8.61734229648141e-05          # eV/K (constants)
+    ndeg = 3*N - 3
+    p0   = st[m] / 5                     # discard the first 20 % (equilibration)
+    for (i=1;i<=m;i++) if (st[i] >= p0) { np++ ; sT+=te[i] ; sK+=ek[i] ; sE+=et[i] }
+    mT=sT/np ; mK=sK/np ; mE=sE/np
+    for (i=1;i<=m;i++) if (st[i] >= p0) { vK+=(ek[i]-mK)^2 ; vE+=(et[i]-mE)^2 }
+    sdK=sqrt(vK/np) ; sdE=sqrt(vE/np)
+    for (i=1;i<=m;i++) { sH+=ht[i] ; sx+=st[i] ; sxx+=st[i]^2 ; sxy+=st[i]*ht[i] }
+    mH = sH/m ; for (i=1;i<=m;i++) vH += (ht[i]-mH)^2 ; sdH = sqrt(vH/m)
+    slope = (m*sxy - sx*sH) / (m*sxx - sx*sx)
+    printf "CSVR run (%s), N = %d, T0 = %g K, taucsvr = %g ps\n", f, N, T0, tau
+    printf "  <T>                = %10.3f K  (expected T0*(3N-3)/3N = %.3f K)\n", mT, T0*ndeg/(3*N)
+    printf "  std(K)/<K>         = %10.4f    (canonical sqrt(2/(3N-3)) = %.4f)\n", sdK/mK, sqrt(2.0/ndeg)
+    printf "  std(Etot)          = %10.3e eV (Etot is NOT conserved)\n", sdE
+    printf "  std(Htot)          = %10.3e eV (Htot = Etot + csvr_conint)\n", sdH
+    printf "  Htot drift         = %10.3e eV / 1000 steps\n", slope*1000
+    # effective relaxation time : per call the thermostat changes K by
+    # (1 - exp(-dt/tau)) * (sigma - K) + noise  (Bussi et al. eq. A7)
+    if (st[2]-st[1] == 1) {
+        sigma = ndeg*kB*T0/2.0
+        for (i=1;i<m;i++) { dk = -((ht[i+1]-et[i+1]) - (ht[i]-et[i])) ; x = sigma - ek[i] ; xdk += x*dk ; xx += x*x }
+        a = xdk/xx
+        printf "  tau effective      = %10.4f ps   (taucsvr = %g ps)\n", -dt/log(1.0-a), tau
+    } else print "  tau effective      : needs fprint 1"
+}' ${fcsvr}
+awk -v f=${fnve} '
+$1 ~ /^[0-9]+$/ { n++ ; if (n % 2 == 1) { m++ ; st[m]=$1 ; et[m]=$3 } else te[m]=$2 }
+END {
+    p0 = st[m] / 5
+    for (i=1;i<=m;i++) { if (st[i] >= p0) { np++ ; sT+=te[i] } ; sE+=et[i] ; sx+=st[i] ; sxx+=st[i]^2 ; sxy+=st[i]*et[i] }
+    mE = sE/m ; for (i=1;i<=m;i++) vE += (et[i]-mE)^2
+    printf "NVE reference run (%s)\n", f
+    printf "  <T>                = %10.3f K\n", sT/np
+    printf "  std(Etot)          = %10.3e eV\n", sqrt(vE/m)
+    printf "  Etot drift         = %10.3e eV / 1000 steps\n", (m*sxy-sx*sE)/(m*sxx-sx*sx)*1000
+}' ${fnve}
