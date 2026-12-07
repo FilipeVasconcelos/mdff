@@ -986,6 +986,7 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
   USE config,                   ONLY :  natm, rx, ry, rz , fx , fy , fz 
   USE thermodynamic,            ONLY :  u_tot , u_lj_r , calc_thermo
   USE engforce_driver,          ONLY :  engforce
+  USE control,                  ONLY :  lreducedN
 
   implicit none
 
@@ -1153,7 +1154,13 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
       G( 2* natm + ia ) =   - fz( ia ) 
     ENDDO
 
+    ! ====================================================
+    !  F must be the energy whose gradient is G : with
+    !  lreducedN u_tot is per atom while G is the total
+    !  gradient (the line search failed after one config)
+    ! ====================================================
     F=u_tot
+    if ( lreducedN ) F = u_tot * REAL ( natm , kind = dp )
 
     ! ====================
     !  main call to LBFGS
@@ -1168,6 +1175,7 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
           WRITE ( stdout , '(a,i5,a)' ) 'minimum reached in ',icall,' iterations'
         endif
       ENDIF
+      DEALLOCATE ( X , G , DIAG , W )
       RETURN 
     ENDIF
     ! ===============================================
@@ -1213,7 +1221,7 @@ END SUBROUTINE lbfgs_driver
 ! ******************************************************************************
 SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
 
-  USE control,                  ONLY :  myrank , numprocs
+  USE control,                  ONLY :  myrank , numprocs , lreducedN
   USE config,                   ONLY :  natm , rx , ry , rz, fx ,fy ,fz , write_CONTFF, simu_cell , tau
   USE thermodynamic,            ONLY :  u_tot , u_lj_r , calc_thermo
   USE engforce_driver,          ONLY :  engforce
@@ -1306,6 +1314,7 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
 #endif
 
   f=u_tot
+  if ( lreducedN ) f = u_tot * REAL ( natm , kind = dp )
 
   !CALL write_CONTFF
   !stop
@@ -1416,6 +1425,7 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
 #endif
 
     f=u_tot
+    if ( lreducedN ) f = u_tot * REAL ( natm , kind = dp )
 
 #ifdef debug
      call print_config_sample(icall,0)
