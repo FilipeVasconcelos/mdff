@@ -13,7 +13,7 @@ init()
 	echo "--------------------------------------------------------------------------------"
 	echo " generate scripts from quench.config                                            "
 	echo "--------------------------------------------------------------------------------"
-	read_quench_table.py
+	read_quench_table.py $code
 	echo " "
 
 }
@@ -27,8 +27,30 @@ sed -e '\_!INCLUDE <'"$1"'>_{
 }
 
 
+# ==========================================================
+# format of the control files : mdff (control_template.F,
+# Fortran namelists) or mdff23 (control_template.s)
+# ==========================================================
+if [ -f control_template.s ] ; then
+	code=mdff23
+	template=control_template.s
+else
+	code=mdff
+	template=control_template.F
+fi
+# key / value line in the right format
+kv()
+{
+	if [ $code == "mdff23" ] ; then
+		printf "%s %s\n" $1 $2
+	else
+		printf "        %-14s = %s\n" $1 $2
+	fi
+}
+
 Docontrol()
 {
+	rm -f tmp2
 	controlfile=$2
 	ensemble=$3
 	pot=$4
@@ -37,50 +59,37 @@ Docontrol()
 	echo "generating control file for run " $run_index " (" $controlfile ") "
 
 	if   [ $pot == "RI" ] ; then	
-		include IONS.POT < control_template.F | include BMHFTD.POT > tmp1
+		include IONS.POT < $template | include BMHFTD.POT > tmp1
 	elif [ $pot == "PIM" ] ; then
-		include IONS.POT < control_template.F | include BMHFTD.POT | include PIM.POT > tmp1
+		include IONS.POT < $template | include BMHFTD.POT | include PIM.POT > tmp1
 	fi
 	if [ $flag == "rescaling" ]; then
-		cat > rescaling << EOF
-        temp          = __TEMP__
-        nequil        = __NEQUIL__
-        nequil_period = __NEQUIL_PERIOD__
-EOF
+		{ kv temp __TEMP__ ; kv nequil __NEQUIL__ ; kv nequil_period __NEQUIL_PERIOD__ ; } > rescaling
 		include rescaling < tmp1 > tmp2
 	fi
 	if [ $flag == "QUENCH" ]; then
-		cat > rescaling << EOF
-        annealing     = __ANNEALING__
-EOF
+		{ kv annealing __ANNEALING__ ; kv temp 0.0 ; } > rescaling
+		include rescaling < tmp1 > tmp2
+	fi
+	# NVE without rescaling : temp = 0 => the velocities of the previous run
+	# (POSFF 'rvf') are kept instead of new ones drawn at the default temperature
+	if [ $ensemble == "NVE" ] && [ $flag != "rescaling" ] && [ $flag != "QUENCH" ] ; then
+		{ kv temp 0.0 ; } > rescaling
 		include rescaling < tmp1 > tmp2
 	fi
 	if [ $ensemble == "NVT" ] ; then
-		cat > thermostat << EOF
-        temp           = __TEMP__
-        timesca_thermo = __TIME_THERMO__
-        nhc_n          = __NHC_N__ 
-        nhc_yosh_order = __NHC_YOSH_ORDER__
-        nhc_mults      = __NHC_MULTS__
-EOF
+		{ kv temp __TEMP__ ; kv timesca_thermo __TIME_THERMO__ ; kv nhc_n __NHC_N__ ;
+		  kv nhc_yosh_order __NHC_YOSH_ORDER__ ; kv nhc_mults __NHC_MULTS__ ; } > thermostat
 		include thermostat < tmp1 > tmp2
 	fi
 
         if [ $ensemble == "NPT_I" ] ; then
-                cat > barostat << EOF
-        temp           = __TEMP__
-        press          = __PRESS__
-        timesca_thermo = __TIME_THERMO__
-        timesca_baro   = __TIME_BARO__
-        nhc_n          = __NHC_N__ 
-        nhc_yosh_order = __NHC_YOSH_ORDER__
-        nhc_mults      = __NHC_MULTS__
-EOF
+		{ kv temp __TEMP__ ; kv press __PRESS__ ; kv timesca_thermo __TIME_THERMO__ ;
+		  kv timesca_baro __TIME_BARO__ ; kv nhc_n __NHC_N__ ;
+		  kv nhc_yosh_order __NHC_YOSH_ORDER__ ; kv nhc_mults __NHC_MULTS__ ; } > barostat
                 include barostat < tmp1 > tmp2
         fi
-	if [ $ensemble != "NVE" ] || [ $flag == "rescaling" ] ||  [ $flag == "QUENCH" ] ; then
-		mv tmp2 tmp1	
-	fi
+	[ -f tmp2 ] && mv tmp2 tmp1
 	source scr$run_index > $controlfile 
 	
 }

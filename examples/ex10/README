@@ -13,6 +13,10 @@ DT          0.0005
 TIME_THERMO 1.0
 TIME_BARO   1.0
 PRESS       0.0
+NEQUIL_PERIOD 1
+NHC_N       3
+NHC_YOSH_ORDER 3
+NHC_MULTS   2
 
 TABLE:
    +--------+--------+--------------+-------------+----------+--------------+------+------------+
@@ -75,3 +79,10 @@ TABLE:
 
 
 
+
+  5) exemple : depuis ce répertoire
+        ./run                              (génère control_files/)
+        cd control_files ; cp <configuration de départ> POSFF.start
+        DoAll_mdff.sh --serial             (ou --para=NPROC)
+     chaque run est déplacé dans son répertoire (NVE_2500K_RI_rescaling, ...)
+     et son CONTFF sert de POSFF au run suivant.
