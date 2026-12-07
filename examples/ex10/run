@@ -7,11 +7,11 @@ echo "# Example 10 : Generating control.F files for a set"
 echo "               of runs. see README for more details"
 echo $sep
 
+bin=$(cd $(dirname $0)/../../bin && pwd)
 dir=control_files
-rm -r $dir
+rm -rf $dir
 mkdir -p $dir
 cp config/* $dir
 cd $dir
-bin=/home/filipe/dev/mdff/bin
-${bin}/gen_quench_controls
+PATH=${bin}:$PATH ${bin}/gen_quench_controls
 
