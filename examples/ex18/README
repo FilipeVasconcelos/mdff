@@ -1,0 +1,7 @@
+ex18 : static PIM test table on SiO2 (102 ions), forces, energy and stress
+       compared with CP2K. Same machinery as ex09 (borosilicate glass),
+       same example as mdff23 examples/ex18.
+       config/test.config : global parameters (RCUT, EPSW, CONV_SCF) and the
+       table of the 11 tests (BMHFT, BMHFTD, Coulomb, PIM, PIM damping).
+       ./run : generates the control files (config/gen_tests), runs CP2K and
+       mdff for each test and compares them (config/compare).

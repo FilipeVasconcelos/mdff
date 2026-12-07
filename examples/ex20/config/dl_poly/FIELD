@@ -1,0 +1,10 @@
+NaCl Ewald Test
+UNITS eV 
+molecules 1
+NaCl
+nummols  1
+atoms 8 
+Na 22.989769 1.000 4
+Cl 35.453   -1.000 4
+FINISH
+CLOSE

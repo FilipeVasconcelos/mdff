@@ -1,0 +1,10 @@
+        ! BMHFTD (Tang-Toennies damping of the dispersion)
+        ! O-O                  eV
+        Abmhftd(1,1)  = 7902.1862
+        Bbmhftd(1,1)  = 4.54668
+        Cbmhftd(1,1)  = 13.145548
+        Dbmhftd(1,1)  = 71.279951
+        BDbmhftd(1,1) = 2.64562
+        ! O-Si                 eV
+        Abmhftd(1,2)  = 1311.5888
+        Bbmhftd(1,2)  = 3.1860795159

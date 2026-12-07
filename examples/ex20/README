@@ -1,0 +1,5 @@
+ex20 : Ewald sum on NaCl rock salt (8 ions), a = 5.0 -> 6.0 A.
+       mdff/Utot.dat : Utot(a) and the Madelung energy
+       U = - 4 alpha e^2 / (4 pi eps0 a/2), alpha = 1.747564594633.
+       With epsw = 1e-5 the difference is ~1e-3 eV, with epsw = 1e-8 ~ 5e-6 eV.
+       Same example as mdff23 examples/ex20 (old test_ewald).

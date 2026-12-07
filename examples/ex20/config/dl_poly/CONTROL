@@ -1,0 +1,18 @@
+TEST EWALD
+
+ensemble          nve  
+temperature       0.0 
+steps             0 
+timestep          0.000  # 0.003 / 2.17 ps Ar units
+
+
+cutoff 2.5 
+delr 0.1
+ewald precision 1d-8 
+no vdw
+
+
+print               1
+stats               1
+
+finish
