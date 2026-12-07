@@ -50,6 +50,7 @@ kv()
 
 Docontrol()
 {
+	rm -f tmp2
 	controlfile=$2
 	ensemble=$3
 	pot=$4
@@ -67,7 +68,13 @@ Docontrol()
 		include rescaling < tmp1 > tmp2
 	fi
 	if [ $flag == "QUENCH" ]; then
-		{ kv annealing __ANNEALING__ ; } > rescaling
+		{ kv annealing __ANNEALING__ ; kv temp 0.0 ; } > rescaling
+		include rescaling < tmp1 > tmp2
+	fi
+	# NVE without rescaling : temp = 0 => the velocities of the previous run
+	# (POSFF 'rvf') are kept instead of new ones drawn at the default temperature
+	if [ $ensemble == "NVE" ] && [ $flag != "rescaling" ] && [ $flag != "QUENCH" ] ; then
+		{ kv temp 0.0 ; } > rescaling
 		include rescaling < tmp1 > tmp2
 	fi
 	if [ $ensemble == "NVT" ] ; then
@@ -82,9 +89,7 @@ Docontrol()
 		  kv nhc_yosh_order __NHC_YOSH_ORDER__ ; kv nhc_mults __NHC_MULTS__ ; } > barostat
                 include barostat < tmp1 > tmp2
         fi
-	if [ $ensemble != "NVE" ] || [ $flag == "rescaling" ] ||  [ $flag == "QUENCH" ] ; then
-		mv tmp2 tmp1	
-	fi
+	[ -f tmp2 ] && mv tmp2 tmp1
 	source scr$run_index > $controlfile 
 	
 }
