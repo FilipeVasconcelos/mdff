@@ -99,6 +99,12 @@ MODULE control
   character(len=3), SAVE :: iscff_data
   character(len=3), SAVE :: data_allowed(4)
   data data_allowed / 'rvf' , 'rnn' , 'rnf' , 'rvn' /
+  ! =====================================================
+  !  type of TRAJFF file : 'FF' (mdff) or 'XDATCAR' (vasp 5, positions only, formatted)
+  ! =====================================================
+  character(len=7), SAVE :: type_traj
+  character(len=7), SAVE :: type_traj_allowed(2)
+  data type_traj_allowed / 'FF' , 'XDATCAR' /
 
   ! ==============================================================
   !  non-bonded potential if one of lnmlj, lbmhftd, lbmhftd,lmorse is true 
@@ -152,6 +158,7 @@ SUBROUTINE control_init ( MDFF )
                          itraj_period   , & 
                          itraj_format   , & 
                          trajff_data    , & 
+                         type_traj      , & 
                          iscff_format   , & 
                          iscff_data     , & 
                          iefall_format  , & 
@@ -237,6 +244,7 @@ SUBROUTINE control_default_tag
   iefgall_format= 1
   idipall_format= 1
   trajff_data   = 'rnn'
+  type_traj     = 'FF'
   iscff_data    = 'rnn'
   posff_data  = 'rnn'
 
@@ -277,6 +285,14 @@ SUBROUTINE control_check_tag
   ! trajff_data  
   ! ===========
   CALL check_allowed_tags( size( data_allowed ), data_allowed, trajff_data, 'in controltag','trajff_data' )
+  ! ===========
+  ! type_traj
+  ! ===========
+  CALL check_allowed_tags( size( type_traj_allowed ), type_traj_allowed, type_traj, 'in controltag','type_traj' )
+  if ( type_traj .eq. 'XDATCAR' .and. itraj_format .eq. 0 ) then
+    io_node WRITE ( stdout ,'(a)') 'ERROR in controltag : type_traj = XDATCAR needs a formatted trajectory ( itraj_format = 1 )'
+    STOP
+  endif
   ! ===========
   ! iscff_data  
   ! ===========

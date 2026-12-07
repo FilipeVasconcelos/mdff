@@ -115,15 +115,15 @@ SUBROUTINE get_dipole_moments ( mu , theta , didpim )
   ! ======================================
   if ( algo_moment_from_pola .eq. 'scf' ) then
     CALL moment_from_pola_scf    ( dipia_ind , quadia_ind , didpim )
-  else if ( algo_moment_from_pola .eq. 'scf_kO_v1' ) then
-    CALL moment_from_pola_scf_kO_v1 ( dipia_ind , quadia_ind , didpim )
-  else if ( algo_moment_from_pola .eq. 'scf_kO_v2' ) then
-    CALL moment_from_pola_scf_kO_v2 ( dipia_ind , quadia_ind , didpim )
-  else if ( algo_moment_from_pola .eq. 'scf_kO_v3' ) then
-    CALL moment_from_pola_scf_kO_v3 ( dipia_ind , quadia_ind , didpim )
-  else if ( algo_moment_from_pola .eq. 'scf_kO_v4_1' .or. &
-            algo_moment_from_pola .eq. 'scf_kO_v4_2'      ) then
-    CALL moment_from_pola_scf_kO_v4 ( dipia_ind , quadia_ind , didpim )
+  else if ( algo_moment_from_pola .eq. 'scf_kO_precond' ) then
+    CALL moment_from_pola_scf_kO_precond ( dipia_ind , quadia_ind , didpim )
+  else if ( algo_moment_from_pola .eq. 'scf_kO_precond_linmin' ) then
+    CALL moment_from_pola_scf_kO_precond_linmin ( dipia_ind , quadia_ind , didpim )
+  else if ( algo_moment_from_pola .eq. 'scf_kO_precond_linmin_aspc' ) then
+    CALL moment_from_pola_scf_kO_precond_linmin_aspc ( dipia_ind , quadia_ind , didpim )
+  else if ( algo_moment_from_pola .eq. 'scf_kO_subspace' .or. &
+            algo_moment_from_pola .eq. 'scf_kO_linmin'      ) then
+    CALL moment_from_pola_scf_kO_history ( dipia_ind , quadia_ind , didpim )
   endif
 
   ! =========================================================
@@ -1026,9 +1026,13 @@ SUBROUTINE get_rmsd_mu ( rmsd , g0 , mu )
 
 END SUBROUTINE get_rmsd_mu
 
-! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
+! *********************** SUBROUTINE moment_from_pola_scf_kO_precond ***
 !
 !> \brief
+!! scf_kO_precond (old scf_kO_v1), algorithm of Kirill Okhotnikov (kO, 2014):
+!! the residual E - alpha^-1 mu is corrected by an inner loop on the short-range
+!! dipole-dipole field only ( induced_moment_inner, relaxation omegakO ).
+!!
 !! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
 !! The evaluation is done self-consistently starting from the the field due the
 !! point charges only.
@@ -1039,7 +1043,7 @@ END SUBROUTINE get_rmsd_mu
 !! The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
-SUBROUTINE moment_from_pola_scf_kO_v1 ( mu_ind , theta_ind , didpim )
+SUBROUTINE moment_from_pola_scf_kO_precond ( mu_ind , theta_ind , didpim )
 
   USE constants,        ONLY :  coul_unit
   USE config,           ONLY :  natm , atype , fx , fy , fz , ntype , dipia , quadia , qia , ntypemax, poldipia , invpoldipia , itype 
@@ -1161,7 +1165,7 @@ SUBROUTINE moment_from_pola_scf_kO_v1 ( mu_ind , theta_ind , didpim )
   Efield_ind_dir = 0.0_dp
 
   lseparator_ioprintnode(stdout)
-  io_printnode WRITE( stdout , '(a)' ) '                running scf_kO_v1 algorithm                  '
+  io_printnode WRITE( stdout , '(a)' ) '                running scf_kO_precond algorithm               '
   lseparator_ioprintnode(stdout)
   ! =============================
   !           SCF LOOP
@@ -1318,11 +1322,14 @@ SUBROUTINE moment_from_pola_scf_kO_v1 ( mu_ind , theta_ind , didpim )
 
   return
 
-END SUBROUTINE moment_from_pola_scf_kO_v1
+END SUBROUTINE moment_from_pola_scf_kO_precond
 
-! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
+! *********************** SUBROUTINE moment_from_pola_scf_kO_precond_linmin ***
 !
 !> \brief
+!! scf_kO_precond_linmin (old scf_kO_v2), kO 2014: scf_kO_precond + line
+!! minimisation between two successive residuals ( find_min ).
+!!
 !! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
 !! The evaluation is done self-consistently starting from the the field due the
 !! point charges only.
@@ -1333,7 +1340,7 @@ END SUBROUTINE moment_from_pola_scf_kO_v1
 !! The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
-SUBROUTINE moment_from_pola_scf_kO_v2 ( mu_ind , theta_ind , didpim ) 
+SUBROUTINE moment_from_pola_scf_kO_precond_linmin ( mu_ind , theta_ind , didpim ) 
 
   USE constants,        ONLY :  coul_unit
   USE config,           ONLY :  natm , atype , fx , fy , fz , ntype , dipia , quadia , qia , ntypemax, poldipia , invpoldipia , itype 
@@ -1460,7 +1467,7 @@ SUBROUTINE moment_from_pola_scf_kO_v2 ( mu_ind , theta_ind , didpim )
   mu_prev = 0.0_dp
 
   lseparator_ioprintnode(stdout)
-  io_printnode WRITE( stdout , '(a)' ) '                running scf_kO_v2 algorithm                  '
+  io_printnode WRITE( stdout , '(a)' ) '                running scf_kO_precond_linmin                  '
   lseparator_ioprintnode(stdout)
   ! =============================
   !           SCF LOOP
@@ -1638,11 +1645,14 @@ SUBROUTINE moment_from_pola_scf_kO_v2 ( mu_ind , theta_ind , didpim )
 
   return
 
-END SUBROUTINE moment_from_pola_scf_kO_v2
+END SUBROUTINE moment_from_pola_scf_kO_precond_linmin
 
-! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
+! *********************** SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc ***
 !
 !> \brief
+!! scf_kO_precond_linmin_aspc (old scf_kO_v3), kO 2014: scf_kO_precond_linmin
+!! started from the extrapolated ( ASPC ) dipoles.
+!!
 !! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
 !! The evaluation is done self-consistently starting from the the field due the
 !! point charges only.
@@ -1653,7 +1663,7 @@ END SUBROUTINE moment_from_pola_scf_kO_v2
 !! The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
-SUBROUTINE moment_from_pola_scf_kO_v3 ( mu_ind , theta_ind , didpim ) 
+SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc ( mu_ind , theta_ind , didpim ) 
 
   USE constants,        ONLY :  coul_unit
   USE config,           ONLY :  natm , atype , fx , fy , fz , ntype , dipia , quadia , qia , ntypemax, poldipia , invpoldipia , itype 
@@ -1825,7 +1835,7 @@ SUBROUTINE moment_from_pola_scf_kO_v3 ( mu_ind , theta_ind , didpim )
   endif
 
   lseparator_ioprintnode(stdout)
-  io_printnode WRITE( stdout , '(a)' ) '                running scf_kO_v3 algorithm                  '
+  io_printnode WRITE( stdout , '(a)' ) '                running scf_kO_precond_linmin_aspc               '
   lseparator_ioprintnode(stdout)
   ! =============================
   !           SCF LOOP
@@ -1972,9 +1982,12 @@ SUBROUTINE moment_from_pola_scf_kO_v3 ( mu_ind , theta_ind , didpim )
 
   return
 
-END SUBROUTINE moment_from_pola_scf_kO_v3
+END SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc
 
-! *********************** SUBROUTINE moment_from_pola_scf_v4 **********************
+! *********************** SUBROUTINE moment_from_pola_scf_kO_history ***
+! scf_kO_subspace (old scf_kO_v4_1) : minimal residual in the subspace of all
+! previous iterates ( find_min_ex ) ; scf_kO_linmin (old scf_kO_v4_2) : fixed
+! point + line minimisation between two iterates ( find_min ). kO 2014.
 !
 !> \brief
 !! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
@@ -1987,7 +2000,7 @@ END SUBROUTINE moment_from_pola_scf_kO_v3
 !! The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
-SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim ) 
+SUBROUTINE moment_from_pola_scf_kO_history ( mu_ind , theta_ind , didpim ) 
 
   USE constants,        ONLY :  coul_unit
   USE config,           ONLY :  natm , atype , fx , fy , fz , ntype , dipia , quadia , qia , ntypemax, poldipia , invpoldipia , itype 
@@ -2114,7 +2127,7 @@ SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim )
   u_pol = 0.0_dp
 
   lseparator_ioprintnode(stdout)
-  io_printnode WRITE( stdout , '(a,a)' ) '                   running ',algo_moment_from_pola 
+  io_printnode WRITE( stdout , '(a,a)' ) '                   running ',trim(algo_moment_from_pola) 
   lseparator_ioprintnode(stdout)
   ! =============================
   !           SCF LOOP
@@ -2172,7 +2185,7 @@ SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim )
         it = itype( ia)
         if ( .not. ldip_polar( it ) ) cycle
       
-        if ( algo_moment_from_pola .eq. 'scf_kO_v4_1' ) then 
+        if ( algo_moment_from_pola .eq. 'scf_kO_subspace' ) then 
           F_ind(alpha,ia) = mu_ind(alpha,ia)/poldipia(alpha,alpha,ia) - Efield_ind(alpha,ia)  !!! find_min_ex
         else
           F_ind(alpha,ia) = mu_ind(alpha,ia)/poldipia(alpha,alpha,ia) - Efield(alpha,ia)       !!! find_min
@@ -2180,7 +2193,7 @@ SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim )
       enddo
     enddo
 
-    if ( algo_moment_from_pola .eq. 'scf_kO_v4_1' ) then
+    if ( algo_moment_from_pola .eq. 'scf_kO_subspace' ) then
       CALL find_min_ex ( F_ind , mu_ind , F_h , mu_h , iscf , Efield_stat )
     else
       F_h(:,:,iscf)  = F_ind
@@ -2274,7 +2287,7 @@ SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim )
 
   return
 
-END SUBROUTINE moment_from_pola_scf_kO_v4
+END SUBROUTINE moment_from_pola_scf_kO_history
 
 
 SUBROUTINE extrapolate_dipole_poly ( mu_ind )

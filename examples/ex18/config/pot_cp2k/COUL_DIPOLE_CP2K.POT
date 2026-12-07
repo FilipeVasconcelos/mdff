@@ -1,0 +1,15 @@
+  &POISSON
+     &EWALD
+       EWALD_TYPE EWALD
+       ALPHA 0.59185
+       GMAX  15
+       RCUT 5.0
+       &MULTIPOLES T
+         MAX_MULTIPOLE_EXPANSION DIPOLE
+         POL_SCF SELF_CONSISTENT 
+         EPS_POL 1.0e-8
+         MAX_IPOL_ITER 100
+       &END MULTIPOLES
+     &END EWALD
+    &END POISSON
+

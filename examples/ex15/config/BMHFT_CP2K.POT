@@ -1,0 +1,20 @@
+&NONBONDED
+        &BMHFT
+          atoms O O
+          A   [eV] 1388.773 
+          B   2.760
+          C   [angstrom^6*eV] 175.0
+          D   0.0
+          RCUT [angstrom] 5.0
+        &END BMHFT
+
+        &BMHFT
+          atoms O Si
+          A [eV] 18003.7572
+          B 4.87318
+          C [angstrom^6*eV] 133.5381
+          D 0.0
+          RCUT [angstrom] 5.0
+        &END BMHFT
+
+&END NONBONDED

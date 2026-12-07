@@ -1,0 +1,20 @@
+&NONBONDED
+        &BMHFT
+          atoms O O
+          A 290.4 
+          B   4.54668
+          C   0.48309
+          D   2.61949
+          RCUT [angstrom] 5.0
+        &END BMHFT
+
+        &BMHFT
+          atoms O Si
+          A 48.200001 
+          B 3.1860795159
+          C 0.0 
+          D 0.0
+          RCUT [angstrom] 5.0
+        &END BMHFT
+
+&END NONBONDED

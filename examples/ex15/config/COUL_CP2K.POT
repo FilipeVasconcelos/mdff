@@ -1,0 +1,9 @@
+  &POISSON
+     &EWALD
+       EWALD_TYPE EWALD
+       ALPHA 0.63
+       GMAX  15 
+       RCUT 5.0
+     &END EWALD
+    &END POISSON
+
