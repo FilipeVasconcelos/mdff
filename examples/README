@@ -37,3 +37,6 @@ ex14: test full restart with different systems (NVT,NVE lennard jones argon, PIM
       for each test two trajectories are compared = full / split 1 + split 2
 
 ex15: water molecules
+
+ex17: BMLJ (Kob-Andersen A80B20) in reduced units : inherent structures
+      (LBFGS on TRAJFF) as a function of density (same as mdff23 ex17)
