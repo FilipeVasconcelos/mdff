@@ -12,6 +12,7 @@ xyztoff               :  need to be update as python script
 histoff               :  need to be updated as python script
 
 USEFUL 
+mdff_gui.py           :  interface graphique (voir README_mdff_gui, ex-exemple ex13)
 random_struct+stochio
 read_quench_table.py
 read_statis
