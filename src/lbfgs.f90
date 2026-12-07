@@ -265,8 +265,11 @@
 !C
       IF(IFLAG.EQ.0) GO TO 10
       GO TO (172,100) IFLAG
-      ITER= 0
+      ! ITER was reset before label 10 (unreachable) : a second
+      ! minimisation in the same run started with a stale ITER
+      ! and the step of the previous one (line search failure)
       10 CONTINUE
+      ITER= 0
       IF(N.LE.0.OR.M.LE.0) GO TO 196
       IF(GTOL.LE.1.D-04) THEN
         io_node WRITE ( stdout , 245 )

@@ -163,7 +163,9 @@ SUBROUTINE calc_thermo
   pvirial_morse = vir_morse    / omega 
   pvirial_bmhft = vir_bmhft    / omega 
   pvirial_tot   = pvirial_lj + pvirial_coul + pvirial_morse + pvirial_bmhft + pvtail
-  pressure_tot  = pvirial_tot +  REAL ( natm , kind = dp ) * temp_r * boltz_unit / omega + ptail
+  ! the long range correction is already in pvirial_tot (pvtail, internal units) ;
+  ! adding ptail (GPa) counted it twice and mixed the units
+  pressure_tot  = pvirial_tot +  REAL ( natm , kind = dp ) * temp_r * boltz_unit / omega
   pressure_lj   = pvirial_lj   
   pressure_morse= pvirial_morse
   pressure_bmhft= pvirial_bmhft

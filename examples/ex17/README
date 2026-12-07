@@ -1,0 +1,25 @@
+Example 17 : BMLJ (Kob-Andersen binary Lennard-Jones mixture A80B20)
+=====================================================================
+
+Reduced units (lreduced = .true. : epsilon_AA = sigma_AA = m = kB = 1),
+N = 256 (205 A + 51 B), FCC lattice (config/POSFF.FCC, direct coordinates).
+
+  eps_AA = 1.0  eps_AB = 1.5  eps_BB = 0.5
+  sig_AA = 1.0  sig_AB = 0.8  sig_BB = 0.88
+
+For each density rho (0.60 to 1.30 by 0.02) ./run does :
+  1) Berendsen equilibration at T = 1.0 (nve-vv, nequil, tauTberendsen = dt),
+     LJ cut at 2.5 without truncation (ctrunc = 'notrunc')
+  2) NVE production, a configuration written in TRAJFF every TPERIOD steps
+  3) inherent structures : calc = 'opt' (LBFGS) on every TRAJFF configuration,
+     LJ cut at 3.0 with ctrunc = 'linear' -> ISTHFF / ISCFF
+  -> runs/is_vs_density.dat : rho <e_IS> <P_IS>
+
+The original study used 1 000 000 steps per run. The defaults are short
+(NEQUIL = NPROD = 10000, TPERIOD = 1000, i.e. 10 inherent structures per
+density) ; they can be changed from the command line :
+  NEQUIL=1000000 NPROD=1000000 TPERIOD=1000 ./run
+  DENSITIES="1.10 1.20" ./run
+
+Same example (same parameters and methods) as mdff23 examples/ex17.
+Reference : J. Hernandez-Rojas and D. J. Wales (pdf in mdff23 examples/ex17/pdf).

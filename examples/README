@@ -40,6 +40,9 @@ ex15: NVE BKS SiO2 102 ions, rigid ions (g(r) against DL_POLY and cp2k)
 
 ex16: NVT PIM borosilicate glass (O Si B, 200 ions), XDATCAR trajectory for VMD
 
+ex17: BMLJ (Kob-Andersen A80B20) in reduced units : inherent structures
+      (LBFGS on TRAJFF) as a function of density (same as mdff23 ex17)
+
 ex18: static PIM test table on SiO2 102 ions (11 tests BMHFT/BMHFTD/Coulomb/PIM/damping, against cp2k)
       same machinery as ex09 (borosilicate)
 
