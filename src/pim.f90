@@ -187,13 +187,19 @@ SUBROUTINE pim_check_tag
   ! symetrization of input potentials !
   ! =================================================
   if ( symmetric_pot ) then
+    ! the damping of the field on the polarizable ion it2 created by an
+    ! ion it is given as (it2,it2,it) (as printed in pim_print_info) ;
+    ! ewald_dir also reads it as (it2,it,it2).
+    ! The former loop copied the row (it2,it,:) instead, so that for a
+    ! polarizable ion that is not the first type, (it2,it2,it) was
+    ! overwritten by the unset (it2,it,it2) (e.g. O-Ti in TiO2 was lost)
     do it = 1 , ntype
       do it2 = 1 ,ntype
         ! dip_damping
-        ldip_damping(it2,:,it) = ldip_damping(it2,it,:)
-        pol_damp_b  (it2,:,it) = pol_damp_b  (it2,it,:)
-        pol_damp_c  (it2,:,it) = pol_damp_c  (it2,it,:)
-        pol_damp_k  (it2,:,it) = pol_damp_k  (it2,it,:)
+        ldip_damping(it2,it,it2) = ldip_damping(it2,it2,it)
+        pol_damp_b  (it2,it,it2) = pol_damp_b  (it2,it2,it)
+        pol_damp_c  (it2,it,it2) = pol_damp_c  (it2,it2,it)
+        pol_damp_k  (it2,it,it2) = pol_damp_k  (it2,it2,it)
       enddo
     enddo
   endif
