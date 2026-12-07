@@ -862,7 +862,7 @@ SUBROUTINE nose_hoover_chain_n_p
   USE constants,                ONLY :  dp
   USE config,                   ONLY :  natm , simu_cell, rx , ry , rz , vx , vy , vz , fx , fy , fz
   USE md,                       ONLY :  dt, vxi, xi , vxib, xib , xe , ve , xe0, timesca_thermo , timesca_baro, nhc_n,temp , press
-  USE thermodynamic,            ONLY :  temp_r , e_kin , e_npt, pvirial_tot , h_tot , pressure_tot , calc_thermo
+  USE thermodynamic,            ONLY :  temp_r , e_kin , e_npt, pvirial_tot , h_tot , pressure_tot , calc_thermo , u_tail , pvtail
   USE mpimdff,                  ONLY :  myrank
 
   implicit none
@@ -912,6 +912,10 @@ SUBROUTINE nose_hoover_chain_n_p
   ! [ vxib**2 /Qb ] = [ eV ]
   e_npt = 0.0_dp
   e_npt = e_npt + press    * simu_cell%omega                      ! PV              # barostat potential energy of barostat
+  ! LJ tail : the barostat is driven by the virial tail pvtail ~ 1/V^2, whose
+  ! potential is pvtail * V ( not u_tail, which differs by the u(rc) term ) :
+  ! replace u_tail ( already in u_tot ) by pvtail * V in the conserved quantity
+  e_npt = e_npt + pvtail * simu_cell%omega - u_tail
   e_npt = e_npt + ve * ve  * 0.5_dp / W                           ! pe^2 / 2W       # barostat kinetic energy
   e_npt = e_npt + L * temp * xi(1)                                ! Nf kB T xi(1)  
   e_npt = e_npt +     temp * xib(1)                               !    kB T xib
