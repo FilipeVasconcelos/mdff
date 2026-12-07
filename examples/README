@@ -36,4 +36,6 @@ ex13 : mdff_gui.py
 ex14: test full restart with different systems (NVT,NVE lennard jones argon, PIM SiO2 )
       for each test two trajectories are compared = full / split 1 + split 2
 
-ex15: water molecules
+ex15: NVE BKS SiO2 102 ions, rigid ions (g(r) against DL_POLY and cp2k)
+
+ex16: NVT PIM borosilicate glass (O Si B, 200 ions), XDATCAR trajectory for VMD

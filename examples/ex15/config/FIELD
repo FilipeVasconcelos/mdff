@@ -1,0 +1,14 @@
+SiO2
+UNITS eV 
+molecules 1
+SiO2
+nummols 1
+atoms 102
+O  15.999   -1.2 68
+Si 28.0855   2.4 34
+FINISH
+VDW      3 
+O O   buck 1388.7730   0.3623188405797102 175.0000
+O Si  buck 18003.757   0.20520481492577744 133.5381
+Si Si buck 0.0         0.0                 0.0 
+CLOSE 
