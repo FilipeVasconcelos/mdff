@@ -252,7 +252,8 @@ SUBROUTINE opt_main
   USE thermodynamic,    ONLY :  u_tot , pressure_tot , calc_thermo
   USE constants,        ONLY :  dzero
   USE cell,             ONLY :  lattice , dirkar
-  USE field,            ONLY :  field_init !, km_coul
+  USE field,            ONLY :  field_init
+  USE coulomb,          ONLY :  km_coul
   USE engforce_driver,  ONLY :  engforce
   USE time,             ONLY :  opttimetot
 
@@ -296,7 +297,9 @@ SUBROUTINE opt_main
   CALL config_alloc 
   CALL field_init
                   CALL do_split ( natm       , myrank , numprocs , atom_dec        , 'atoms' )
-!  if ( lcoulomb ) CALL do_split ( km_coul%nk , myrank , numprocs , km_coul%kpt_dec ,'kpts-dec' )
+  ! the reciprocal-space Ewald sum loops over km_coul%kpt_dec : without this
+  ! split (done in mdff.f90 for calc='md' only) the k range was undefined
+  if ( lcoulomb ) CALL do_split ( km_coul%nk , myrank , numprocs , km_coul%kpt_dec ,'k-pts' )
 
   conf : do ic = 1, nconf
     ioprint = .true.

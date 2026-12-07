@@ -1,0 +1,30 @@
+  ==============================================================
+  mdff_gui.py : interface graphique de mdff
+  ==============================================================
+
+  (anciennement examples/ex13)
+
+  Fenêtre Tkinter pour :
+    - créer un fichier de contrôle (menu File > New control file :
+      full, empty, md, opt, stochio) et un fichier POSFF ;
+    - éditer les namelists (controltag, mdtag, fieldtag, ...) dans des onglets ;
+    - lancer / arrêter mdff.x (Ctrl-x / Ctrl-k) et suivre la sortie ;
+    - tracer les grandeurs de OSZIFF (via poszi.py).
+
+  Dépendances
+    - python 2 (Tkinter, ttk, tkFileDialog : le script n'est pas encore
+      porté en python 3), matplotlib (backend TkAgg)
+    - modules du répertoire bin : create_control_file.py, poszi.py,
+      config.py, multilistbox.py (lancer le script depuis bin/ ou ajouter
+      bin/ au PYTHONPATH)
+    - mdff.x dans le PATH
+
+  Utilisation
+    cd bin/mdff_gui_example
+    python2 ../mdff_gui.py
+
+  bin/mdff_gui_example contient un control.F (NPT Nose-Hoover chain,
+  argon LJ, 256 atomes) et le POSFF correspondant pour tester l'interface.
+
+  Remarque : le chemin de la documentation (menu Help) est codé en dur
+  dans mdff_gui.py (self.global_path) ; à adapter.
