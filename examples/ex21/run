@@ -1,0 +1,60 @@
+#!/bin/bash
+# =====================================================
+# Example 21 : Lennard-Jones argon, NVT with the CSVR thermostat
+# (same example as mdff23 examples/ex21)
+# =====================================================
+description="Example 21: Lennard-Jones argon\nNVT with the CSVR thermostat (stochastic velocity rescaling)"
+rootexample=${PWD}
+exemdff=${MDFF_EXE:-mdff.x}
+natm=256
+temp=90.0
+dt=0.001
+taucsvr=0.1
+# =====================================================
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+for run in csvr nve
+do
+    echo "running ${run} test"
+    rm -rf run_${run}
+    mkdir run_${run}
+    cd run_${run}
+    cp ${rootexample}/config/control_${run}.F .
+    cp ${rootexample}/config/POSFF .
+    ${exemdff} control_${run}.F > stdout
+    if [ ! -s OSZIFF ]
+    then
+        echo "mdff failed in run_${run} : see run_${run}/stdout"
+        exit 1
+    fi
+    cd ..
+done
+echo "----------------------------------------"
+${rootexample}/check_csvr run_csvr/OSZIFF run_nve/OSZIFF ${natm} ${temp} ${dt} ${taucsvr}
+
+# step  T  Etot  Htot  (two OSZIFF lines per step)
+for run in csvr nve
+do
+    awk '$1 ~ /^[0-9]+$/ {n++; if (n%2==1) {e=$3} else {print $1, $2, e, $7}}' run_${run}/OSZIFF > run_${run}/ene
+done
+
+if command -v gnuplot > /dev/null
+then
+cat > plot << eof
+#!/usr/bin/gnuplot
+reset
+set multiplot layout 2,1 title "EXAMPLE 21 : CSVR thermostat"
+set xlabel "step"
+set ylabel "T (K)"
+p 'run_csvr/ene' u 1:2 w l title "CSVR", 'run_nve/ene' u 1:2 w l title "NVE", ${temp} w l lc 0 dt 2 title "T0"
+set ylabel "E (eV)"
+p 'run_csvr/ene' u 1:3 w l title "Etot CSVR", 'run_csvr/ene' u 1:4 w l lw 2 title "Htot CSVR", 'run_nve/ene' u 1:3 w l title "Etot NVE"
+unset multiplot
+pause -1
+eof
+chmod u+x plot
+./plot
+else
+    echo "gnuplot not found : T, Etot and Htot are in run_csvr/ene and run_nve/ene (step T Etot Htot)"
+fi

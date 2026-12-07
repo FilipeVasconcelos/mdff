@@ -48,3 +48,6 @@ ex18: static PIM test table on SiO2 102 ions (11 tests BMHFT/BMHFTD/Coulomb/PIM/
       same machinery as ex09 (borosilicate)
 
 ex20: Ewald sum on NaCl rock salt (8 ions), Utot(a) against the Madelung energy and DL_POLY
+
+ex21: LJ argon NVT with the CSVR thermostat (stochastic velocity rescaling) against
+      an NVE run : <T>, canonical K fluctuations, Htot conservation, taucsvr (same as mdff23 ex21)
