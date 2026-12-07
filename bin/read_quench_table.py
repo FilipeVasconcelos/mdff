@@ -107,13 +107,13 @@ def write_script(var,table):
             VAL=str(int(float(item[2])/dt))
             print("    -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="LTRAJ"
-            VAL=item[4]
+            VAL=TRUE if item[4] == ".true." else FALSE
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="INTEGRATOR"
             valtemp=item[1]
-            if valtemp == "NVE"   : VAL="\\'nve-vv\\'"
-            if valtemp == "NVT"   : VAL="\\'nvt-nhcn\\'"
-            if valtemp == "NPT_I" : VAL="\\'npt-nhcnp\\'"
+            if valtemp == "NVE"   : VAL=Q+"nve-vv"+Q
+            if valtemp == "NVT"   : VAL=Q+"nvt-nhcn"+Q
+            if valtemp == "NPT_I" : VAL=Q+"npt-nhcnp"+Q
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             if item[1] == "NVE" and item[7] == "rescaling" :
                 NAME="NEQUIL" 
@@ -136,21 +136,21 @@ def write_script(var,table):
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             if first :
                 NAME="RESTART"
-                VAL=".false."
+                VAL=FALSE
                 print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
                 NAME="DATA"
-                VAL="\\'rnn\\'"
+                VAL=Q+"rnn"+Q
                 print("   -e s/__"+NAME+"__/"+VAL+"/g tmp ", file=fout)
             else:
                 NAME="RESTART"
-                VAL=".true."
+                VAL=TRUE
                 print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
                 NAME="DATA"
-                VAL="\\'rvf\\'"
+                VAL=Q+"rvf"+Q
                 print("   -e s/__"+NAME+"__/"+VAL+"/g tmp", file=fout)
-            print('Docontrol "'+item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+'_'+item[7]+'.F'\
+            print('Docontrol "'+item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+'_'+item[7]+EXT\
                           +' '+item[1]+' '+item[6]+' '+item[7]+' '+str(k), file=fdo)
-            print('DoMD "'+item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+'_'+item[7]+'.F'\
+            print('DoMD "'+item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+'_'+item[7]+EXT\
                           +' '+item[1]+' '+item[6]+' '+item[7]+' '+str(k)+' '+item[1]+'_'+item[0]+'_'+item[6]+'_'+item[7], file=fdo2)
         # QUENCH
         else:
@@ -162,7 +162,7 @@ def write_script(var,table):
             VAL=str(int(float(item[2])/dt))
             print("    -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="LTRAJ"
-            VAL=item[4]
+            VAL=TRUE if item[4] == ".true." else FALSE
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="ITRAJ_PERIOD"
             if item[5] != "-":
@@ -171,7 +171,7 @@ def write_script(var,table):
                 VAL=str(int(float(item[2])/dt))
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="INTEGRATOR"
-            VAL="\\'nve-vv\\'"
+            VAL=Q+"nve-vv"+Q
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="NPRINT"
             VAL=str(int(float(item[3])/dt))
@@ -183,13 +183,13 @@ def write_script(var,table):
             VAL=item[7]
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="RESTART"
-            VAL=".true."
+            VAL=TRUE
             print("   -e s/__"+NAME+"__/"+VAL+"/g", file=fout, end=" ")
             NAME="DATA"
-            VAL="\\'rvf\\'"
+            VAL=Q+"rvf"+Q
             print("   -e s/__"+NAME+"__/"+VAL+"/g tmp", file=fout)
-            print('Docontrol "'+item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+'.F'+' '+item[1]+' '+item[6]+' '+item[0]+' '+str(k), file=fdo)
-            print('DoMD "'     +item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+'.F'+' '+item[1]+' '+item[6]+' '+item[0]+' '+str(k)+' '+item[1]+'_'+item[0]+'_'+item[6]+'_'+item[6], file=fdo2)
+            print('Docontrol "'+item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+EXT+' '+item[1]+' '+item[6]+' '+item[0]+' '+str(k), file=fdo)
+            print('DoMD "'     +item[1]+' '+item[6]+' '+item[0]+'" control'+'_'+item[1]+'_'+item[6]+'_'+item[0]+EXT+' '+item[1]+' '+item[6]+' '+item[0]+' '+str(k)+' '+item[1]+'_'+item[0]+'_'+item[6]+'_'+item[6], file=fdo2)
         first=False
 
     fout.close()
@@ -199,6 +199,18 @@ def write_script(var,table):
     return
 # ============================================================================
     
+# ------------------------------------------------
+# output format : mdff (Fortran namelists, control_*.F, default)
+#                 or mdff23 (control_*.s)
+#   usage : read_quench_table.py [mdff|mdff23]
+# ------------------------------------------------
+import sys
+code = sys.argv[1] if len(sys.argv) > 1 else "mdff"
+if code == "mdff23" :
+    Q , TRUE , FALSE , EXT = "" , "true" , "false" , ".s"
+else :
+    Q , TRUE , FALSE , EXT = "\\'" , ".true." , ".false." , ".F"
+
 var=[]
 table=[]
 var,table = read_quench('quench.config')
