@@ -176,6 +176,8 @@ SUBROUTINE typeinfo_init
   real(kind=dp) :: WORK ( LWORK )
   integer :: ipiv ( 3 )
   integer :: ierr
+  real(kind=dp) :: evec ( 3 , 3 ) , eval ( 3 )
+  integer :: k
 
 
   !print*,'in typeinfo_init'
@@ -204,6 +206,22 @@ SUBROUTINE typeinfo_init
       if ( ierr.lt.0 ) then
         WRITE( stdout , '(a,i6)' ) 'ERROR call to DGETRF failed in induced_moment',ierr
         STOP
+      endif
+      if ( ierr.gt.0 ) then
+        ! singular polarizability (e.g. only along x) : pseudo-inverse on the
+        ! non-zero eigen-subspace (u_pol = 1/2 mu alpha^+ mu)
+        evec = 0.5_dp * ( poldipia ( : , : , ia ) + transpose ( poldipia ( : , : , ia ) ) )
+        CALL DSYEV( 'V' , 'U' , 3 , evec , 3 , eval , WORK , LWORK , ierr )
+        invpoldipia ( : , : , ia ) = 0.0_dp
+        do k = 1 , 3
+          if ( abs ( eval ( k ) ) .le. 1e-12_dp * maxval ( abs ( eval ) ) ) cycle
+          do i = 1 , 3
+            do j = 1 , 3
+              invpoldipia ( i , j , ia ) = invpoldipia ( i , j , ia ) + evec ( i , k ) * evec ( j , k ) / eval ( k )
+            enddo
+          enddo
+        enddo
+        cycle
       endif
       CALL DGETRI( 3 , invpoldipia(:,:,ia) , 3 ,  ipiv , WORK, LWORK, ierr )
       if ( ierr.lt.0 ) then

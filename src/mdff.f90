@@ -65,6 +65,7 @@ PROGRAM main_MDFF
   USE field 
   USE vib
   USE opt
+  USE efg,   ONLY : efg_init , efgcalc
   USE radial_distrib 
   USE voisin
   USE msd
@@ -306,9 +307,10 @@ PROGRAM main_MDFF
     ! - calculate from point charges and/or dipoles
     ! - polarisation or wannier function centres (wfc)
     ! ==============================================
-    !  CALL efg_init
-    !  CALL efgcalc 
-    !endif
+    if ( calc .eq. 'efg' ) then
+      CALL efg_init
+      CALL efgcalc 
+    endif
     ! ==============================================
     ! IF EFG+ACF : 
     ! - calculate EFG auto-correlation functions 
@@ -343,6 +345,7 @@ PROGRAM main_MDFF
       if ( lwrite_quad    )  CALL write_QUADFF 
       if ( lwrite_ef      )  CALL write_EFALL 
       if ( lwrite_efg     )  CALL write_EFGALL 
+      if ( lwrite_efg     )  CALL write_NMRFF
       if ( lwrite_restart )  CALL write_RESTART
     endif
 
