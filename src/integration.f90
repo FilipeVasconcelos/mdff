@@ -959,6 +959,9 @@ SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )
   USE cell,                     ONLY :  lattice , kardir, dirkar, periodicbc
   USE thermodynamic,            ONLY :  calc_thermo, pvirial_tot, u_tail, ptail, pvtail
   USE io,                       ONLY :  stdout, ioprintnode
+  USE control,                  ONLY :  lcoulomb , longrange
+  USE coulomb,                  ONLY :  km_coul , alphaES
+  USE kspace,                   ONLY :  kpoint_sum_scale
 
   implicit none
   ! global
@@ -1021,6 +1024,9 @@ SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )
 
   CALL lattice ( simu_cell )
   rhoN = REAL ( natm , kind =dp) / simu_cell%omega
+  ! ewald k vectors follow the cell : k -> k * ( V_old / V ) ** (1/3)
+  if ( lcoulomb .and. longrange .eq. 'ewald' ) &
+  CALL kpoint_sum_scale ( km_coul , alphaES , ( omega_old / simu_cell%omega ) ** ( 1.0_dp / 3.0_dp ) )
   ! long range correction (computed once at init) : u_tail ~ 1/V , ptail ~ 1/V^2
   fv = omega_old / simu_cell%omega
   u_tail = u_tail * fv
