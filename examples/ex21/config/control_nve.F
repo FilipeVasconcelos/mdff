@@ -17,7 +17,7 @@
         dt            = 0.001d0         ! [ps]
         temp          = 90.0d0          ! [K]
         nprint        = 1000
-        fprint        = 1               ! OSZIFF every step (needed by check_csvr)
+        fprint        = 1               ! OSZIFF every step (for the plot)
         nequil        = 0
 &end
 ! ======================================================================

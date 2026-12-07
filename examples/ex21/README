@@ -9,12 +9,12 @@ Two runs are made from the same POSFF:
              (the thermostat acts during the whole run)
   run_nve  : nve-vv without thermostat (reference for energy conservation)
 
-check_csvr (bash/awk) then checks that the CSVR run :
-  - has <T> close to the target temperature (the printed T uses 3N degrees
+What to look for in the plot (or in run_csvr/ene, run_nve/ene : step T Etot Htot),
+for the CSVR run :
+  - <T> close to the target temperature (the printed T uses 3N degrees
     of freedom, the thermostat 3N-3 : <T> = T0*(3N-3)/3N = 89.65 K here)
-  - has canonical kinetic energy fluctuations : std(K)/<K> = sqrt(2/(3N-3))
-  - conserves Htot = Etot + csvr_conint as well as the NVE run conserves Etot
-  - relaxes with the requested time constant taucsvr
+  - canonical kinetic energy fluctuations : std(T)/<T> = sqrt(2/(3N-3)) = 0.051 here
+  - Htot = Etot + csvr_conint as flat as Etot in the NVE run (~1e-5 eV)
 
 more details in config/ :
 control_csvr.F
