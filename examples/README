@@ -31,7 +31,8 @@ ex11 : Generating 5 random configuration of SiO2 with
  
 ex12 : PIM MD 102  atoms SiO2 (against cp2k)
 
-ex13 : (libre) mdff_gui.py est maintenant dans bin/ (voir bin/README_mdff_gui) 
+ex13 : TiO2 anatase, E(V) with the PIM of Corradini et al. 2015 (same as mdff23 ex13)
+       (mdff_gui.py, the former ex13, is now in bin/, see bin/README_mdff_gui)
 
 ex14: test full restart with different systems (NVT,NVE lennard jones argon, PIM SiO2 )
       for each test two trajectories are compared = full / split 1 + split 2
