@@ -18,7 +18,7 @@
         dt            = 0.001d0         ! [ps]
         temp          = 90.0d0          ! [K]
         nprint        = 1000
-        fprint        = 1               ! OSZIFF every step (needed by check_csvr)
+        fprint        = 1               ! OSZIFF every step (for the plot)
         nequil        = 20000           ! thermostat active during the whole run (NVT)
         nequil_period = 1               ! thermostat applied every step
         taucsvr       = 0.1d0           ! csvr relaxation time [ps]

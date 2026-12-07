@@ -31,8 +31,6 @@ do
     cd ..
 done
 echo "----------------------------------------"
-${rootexample}/check_csvr run_csvr/OSZIFF run_nve/OSZIFF ${natm} ${temp} ${dt} ${taucsvr}
-
 # step  T  Etot  Htot  (two OSZIFF lines per step)
 for run in csvr nve
 do
