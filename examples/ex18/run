@@ -5,6 +5,7 @@ EXEMDFF=mdff.x
 EXECP2K=cp2k
 
 echo "generate control files"
+[ -f config/test.config ] || cp config/test.config.save config/test.config
 ./config/gen_tests test.config
 ntest=`wc -l config/DOALLC | awk '{print $1}'`
 echo "number of tests : ${ntest}"
