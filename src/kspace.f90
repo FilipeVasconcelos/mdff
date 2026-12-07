@@ -206,6 +206,42 @@ SUBROUTINE kpoint_sum_init( km , alpha )
 
 END SUBROUTINE kpoint_sum_init
 
+! *********************** SUBROUTINE kpoint_sum_scale **************************
+!> \brief
+!! update the k vectors of the ewald summation after an isotropic change
+!! of the cell ( A -> A * lambda ), as in npt-nhcnp : k -> k / lambda.
+!! The order of the k-points (sorted by |k|) does not change.
+!> \param[in,out] km kpoint mesh
+!> \param[in] alpha ewald parameter
+!> \param[in] f = 1 / lambda = ( V_old / V_new ) ** (1/3)
+! ******************************************************************************
+SUBROUTINE kpoint_sum_scale ( km , alpha , f )
+
+  implicit none
+
+  ! global
+  TYPE ( kmesh ), intent(inout) :: km
+  real(kind=dp) , intent(in)    :: alpha , f
+
+  ! local
+  integer       :: ik
+  real(kind=dp) :: alpha2 , kk
+
+  alpha2 = alpha * alpha
+  do ik = 1 , km%nk
+    km%kptx ( ik ) = km%kptx ( ik ) * f
+    km%kpty ( ik ) = km%kpty ( ik ) * f
+    km%kptz ( ik ) = km%kptz ( ik ) * f
+    kk             = km%kptk ( ik ) * f * f
+    km%kptk ( ik ) = kk
+    km%Ak   ( ik ) = EXP ( - kk * 0.25_dp / alpha2 ) / kk
+    km%kcoe ( ik ) = 2.0_dp * ( 1.0_dp / kk + 1.0_dp / alpha2 / 4.0_dp )
+  enddo
+
+  return
+
+END SUBROUTINE kpoint_sum_scale
+
 ! *********************** SUBROUTINE kpoint_sum_init_BZ **********************
 !> \brief
 !! this subroutine initialized the k vectors of the Brillouin zone 
