@@ -1,39 +1,36 @@
-! field calculation
 &controltag
-        calc='md'
-        lcoulomb  = .true.
-        longrange ='ewald'
-	cutlongrange = 5.0d0
-        lstatic=.true.
-        restart_data='rvf'
-	lreduced=.true.            ! reduced units 
-	lreducedN=.false.          ! NOT REDUCED BY N
-	lsurf=.true.
+        calc         = 'md'
+        lcoulomb     = .true.
+        longrange    = 'ewald'
+        cutlongrange = 5.0d0
+        lstatic      = .true.
+        posff_data   = 'rvf'
+        lreduced     = .true.
+        lreducedN    = .false.
+        lsurf        = .false.
 &end
 &fieldtag
-	qch =  1.0 -1.0 , 
-	kES = 11 11 11,            ! Parameters from [1]
-	alphaES = 0.8              ! from [1]
+        qch        =  1.0 -1.0
+        lwrite_efg = .true.
+        lwrite_ef  = .true.
+&end
+&coulombtag
+        kES      = 11 11 11
+        alphaES  = 0.8
+        doefg    = .true.
+        doefield = .true.
+&end
+&pimtag
         min_scf_pol_iter = 3
-        max_scf_pol_iter = 3
-        conv_tol_ind = 1e-6
-	!algo_moment_from_pola = 'scf'
-	algo_moment_from_pola = 'scf_kO_v2'
-
-
-	lpolar(3) =.true.
-	pol(3,1,1) = 0.1d0
-
-	lpolar(4) =.true.
-	pol(4,1,1) = 0.1d0
-	pol(4,2,2) = 0.1d0
-	pol(4,3,3) = 0.1d0
-	ldip_damping = .false.
-
-        doefg=.true.               ! do EFG
-        doefield=.true.            ! do Electric Field
-        lwrite_efg=.true.          ! and write ...
-        lwrite_ef=.true.
+        max_scf_pol_iter = 200
+        conv_tol_ind = 1e-12
+        algo_moment_from_pola = 'scf'
+        ldip_polar(3) = .true.
+        poldip(3,1,1) = 0.1d0
+        ldip_polar(4) = .true.
+        poldip(4,1,1) = 0.1d0
+        poldip(4,2,2) = 0.1d0
+        poldip(4,3,3) = 0.1d0
 &end
 &mdtag
 &end

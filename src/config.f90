@@ -542,7 +542,7 @@ END SUBROUTINE ions_displacement
 ! ******************************************************************************
 SUBROUTINE write_trajff_xyz
 
-  USE control,                  ONLY :  itraj_format , trajff_data
+  USE control,                  ONLY :  itraj_format , trajff_data , type_traj
   USE io,                       ONLY :  kunit_TRAJFF
   USE cell,                     ONLY :  periodicbc , kardir , dirkar
 
@@ -551,6 +551,41 @@ SUBROUTINE write_trajff_xyz
   ! local
   integer :: ia , it , i , j
   real(kind=dp), dimension (:) , allocatable :: xxx , yyy , zzz
+  ! XDATCAR : header written once, then one block per configuration
+  integer, SAVE :: nconf_xdatcar = 0
+
+  ! ======================================
+  !  XDATCAR (vasp 5) : direct coordinates
+  !  in [0,1[ , header only at first call
+  ! ======================================
+  if ( type_traj .eq. 'XDATCAR' ) then
+    allocate ( xxx ( natm ) , yyy ( natm ) , zzz ( natm ) )
+    xxx = rx
+    yyy = ry
+    zzz = rz
+    CALL kardir ( natm , xxx , yyy , zzz , simu_cell%B )
+    xxx = xxx - floor ( xxx )
+    yyy = yyy - floor ( yyy )
+    zzz = zzz - floor ( zzz )
+    nconf_xdatcar = nconf_xdatcar + 1
+    if ( ionode ) then
+      if ( nconf_xdatcar .eq. 1 ) then
+        WRITE ( kunit_TRAJFF , '(a)' ) trim(system)
+        WRITE ( kunit_TRAJFF , '(a)' ) '1.0'
+        do i = 1 , 3
+          WRITE ( kunit_TRAJFF , '(3f20.12)' ) (simu_cell%A(j,i),j=1,3)
+        enddo
+        WRITE ( kunit_TRAJFF , '(20a5)' ) ( atypei ( it ) , it = 1 , ntype )
+        WRITE ( kunit_TRAJFF , '(20i5)' ) ( natmi  ( it ) , it = 1 , ntype )
+      endif
+      WRITE ( kunit_TRAJFF , '(a,i8)' ) 'Direct configuration= ', nconf_xdatcar
+      do ia = 1 , natm
+        WRITE ( kunit_TRAJFF , '(3f16.10)' ) xxx ( ia ) , yyy ( ia ) , zzz ( ia )
+      enddo
+    endif
+    deallocate ( xxx , yyy , zzz )
+    return
+  endif
 
   allocate ( xxx ( natm ) , yyy ( natm ) , zzz ( natm ) )
 

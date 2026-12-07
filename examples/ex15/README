@@ -1,0 +1,4 @@
+ex15 : NVE BKS SiO2 (102 ions, 2500 K, rigid ions, Ewald)
+       g(r) compared with DL_POLY and CP2K.
+       Same example as mdff23 examples/ex15.
+       The CSVR thermostat is applied during the whole run (nequil = npas).

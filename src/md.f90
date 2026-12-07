@@ -279,8 +279,8 @@ SUBROUTINE md_check_tag
     integrator = 'nve-vv' 
   endif
 
-  if ( nhc_n == 1 ) then
-    write(stdout,'(a)') 'ERROR : nhc_n = 1 is not allowed with Nose Hoover chains thermostats'
+  if ( nhc_n .lt. 1 ) then
+    write(stdout,'(a)') 'ERROR : nhc_n must be >= 1 with Nose Hoover chains thermostats'
     stop
   endif
 
@@ -389,7 +389,7 @@ END SUBROUTINE extended_coordinates_dealloc
 SUBROUTINE md_print_info(kunit)
 
   USE constants,        ONLY :  boltz_unit , time_unit, press_unit
-  USE control,          ONLY :  ltraj , lstatic , lvnlist , lreducedN , lreduced , lcsvr , itraj_start , itraj_period , itraj_format  
+  USE control,          ONLY :  ltraj , lstatic , lvnlist , lreducedN , lreduced , lcsvr , itraj_start , itraj_period , itraj_format , type_traj 
 
   implicit none
   
@@ -464,6 +464,7 @@ SUBROUTINE md_print_info(kunit)
                                           WRITE ( kunit ,'(a,i12)')     'saved trajectory periodicity          = ',itraj_period
       if ( itraj_format .eq. 0 )          WRITE ( kunit ,'(a,I7)')      'trajectory format                     : BINARY'
       if ( itraj_format .ne. 0 )          WRITE ( kunit ,'(a,I7)')      'trajectory format                     : FORMATTED'
+      if ( type_traj .eq. 'XDATCAR' )     WRITE ( kunit ,'(a)')         'trajectory type                       : XDATCAR (vasp 5)'
                                           WRITE ( kunit ,'(a,I7)')      'starting from step                    :',itime0
                                           WRITE ( kunit ,'(a,I7)')      '           to step                    :',itime1
       endif       

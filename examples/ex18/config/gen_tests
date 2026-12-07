@@ -1,0 +1,122 @@
+#!/bin/bash
+cd $(dirname $0)
+
+usage()
+{
+    cat quench.config
+}
+
+init()
+{
+        echo "--------------------------------------------------------------------------------"
+        echo " generate tests from $1                                                         "
+        echo "--------------------------------------------------------------------------------"
+        ./read_test_table.py $1
+        echo " "
+}
+
+
+include()
+{
+    sed -i -e '\_!INCLUDE <'"$1"'>_{
+            r '"$1"'
+            d
+    }' $2 
+}
+
+
+Docontrol()
+{
+    test_index=$1
+	bhm=$2
+	ftd=$3
+	coul=$4
+	pim=$5
+    damp=$6
+	control_file=control_test.${test_index}.F
+	input_file=input_test.${test_index}.cp2k
+    echo "generating control file for test."${test_index} ": ${control_file} and ${input_file}"
+
+	cd pot_mdff/
+	mv ../scr${test_index} .
+    cat control_template.F > tmp
+    if [ "$coul" == "YES" ]
+    then
+        include IONS.POT tmp
+    fi
+    if [ "$ftd" == "YES" ]
+    then
+        include BMHFTD.POT tmp
+	elif [ "$bhm" == "YES" ]
+    then
+        include BMHFT.POT tmp
+    fi
+	if [ "$pim" == "YES" ]
+    then
+        include PIM.POT tmp
+    fi
+	if   [ "$damp" == "YES" ]
+    then
+        include PIMD.POT tmp
+    fi
+    source scr$test_index tmp > ${control_file}
+	cd ..
+
+
+	cd pot_cp2k
+	cat input_template-1.cp2k                > $input_file
+	echo "&MM"                              >> $input_file
+	echo "&FORCEFIELD"                      >> $input_file
+	echo "IGNORE_MISSING_CRITICAL_PARAMS T" >> $input_file
+	echo "SHIFT_CUTOFF F"                   >> $input_file
+	if [ "$pim" == "YES" ] 
+    then
+	    if   [ "$damp" == "YES" ] 
+        then
+			echo "@INCLUDE 'PIM_DAMPING_CP2K.POT'" >> $input_file
+        else
+			echo "@INCLUDE 'PIM_CP2K.POT'"         >> $input_file
+		fi
+	fi
+	if [ "$bhm" == "YES" ] || [ "$ftd" == "YES" ]
+    then
+		if [ "$ftd" == "YES" ]; then
+			echo "@INCLUDE 'BMHFTD_CP2K.POT'"         >> $input_file
+		else
+			echo "@INCLUDE 'BMHFT_CP2K.POT'"         >> $input_file
+		fi
+	fi
+	if [ "$coul" == "YES" ] 
+    then
+		echo "@INCLUDE 'IONS_CP2K.POT'"         >> $input_file
+	fi	
+	echo "&END FORCEFIELD"                  >> $input_file
+	if [ "$coul" == "YES" ] 
+    then
+		if [ "$pim" == "YES" ] 
+        then
+			echo "@INCLUDE 'COUL_DIPOLE_CP2K.POT'"   >> $input_file
+		else
+			echo "@INCLUDE 'COUL_CP2K.POT'"         >> $input_file
+		fi
+	else
+		echo "@INCLUDE 'NOCOUL_CP2K.POT'"   >> $input_file
+
+	fi
+	echo "&END MM"                              >> $input_file
+	cat input_template-3.cp2k                   >> $input_file
+	cd ..
+
+}
+
+
+table=$1
+init ${table}
+echo "--------------------------------------------------------------------------------"
+source DOALLC
+echo "--------------------------------------------------------------------------------"
+
+#rm -f scr* tmp*
+
+exit 0;
+

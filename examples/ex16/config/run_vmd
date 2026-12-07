@@ -1,0 +1,12 @@
+mol new TRAJFF type VASP_XDATCAR5 
+mol delrep 0 0
+mol selection name Si O 
+mol representation DynamicBonds 2.0 0.2
+mol addrep 0
+mol selection name X O 
+mol representation DynamicBonds 2.0 0.2
+mol addrep 0
+pbc box -center origin
+pbc unwrap -first now
+
+

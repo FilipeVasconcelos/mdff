@@ -1,0 +1,24 @@
+ex5
+
+temperature       2500.0
+steps             10000
+timestep          0.0016
+
+cut 5.0 
+rvdw 5.0
+delr 1.0
+ewald precision 1.0E-6
+
+integrator velocity
+ensemble nvt hoover 0.01
+rdf 10 
+print rdf
+
+
+print               1
+stats               1
+
+job time 3600
+close time 1000
+
+finish

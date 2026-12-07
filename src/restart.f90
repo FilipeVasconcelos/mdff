@@ -87,6 +87,7 @@ SUBROUTINE restart_init ( MDFF )
   READ( kunit_RESTART   ) itraj_period   
   READ( kunit_RESTART   ) itraj_format   
   READ( kunit_RESTART   ) trajff_data    
+  READ( kunit_RESTART   ) type_traj      
   READ( kunit_RESTART   ) iscff_format   
   READ( kunit_RESTART   ) iscff_data     
   READ( kunit_RESTART   ) iefall_format  
@@ -334,6 +335,7 @@ SUBROUTINE write_RESTART
   WRITE( kunit_RESTART   ) itraj_period   
   WRITE( kunit_RESTART   ) itraj_format   
   WRITE( kunit_RESTART   ) trajff_data    
+  WRITE( kunit_RESTART   ) type_traj      
   WRITE( kunit_RESTART   ) iscff_format   
   WRITE( kunit_RESTART   ) iscff_data     
   WRITE( kunit_RESTART   ) iefall_format  
