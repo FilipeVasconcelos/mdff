@@ -36,7 +36,7 @@
 
 &pimtag        
         ! ewald summation
-        algo_moment_from_pola='scf_kO_v4_1'
+        algo_moment_from_pola='scf_kO_subspace'
         omegakO       = 0.7 
         conv_tol_ind  = 1e-6
         algo_ext_dipole = 'aspc'
