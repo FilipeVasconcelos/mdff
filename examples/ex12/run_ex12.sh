@@ -15,7 +15,6 @@ if $cp2k; then
 	cp ../config/cp2k/input_pim.cp2k .
 	cp ../config/cp2k/*.POT .
 	$EXECP2K -i input_pim.cp2k -o output_pim.cp2k
-	mv SiO2-1.cell SiO2-pos-1.cell
 	xyztoff -i SiO2-pos-1.xyz -o TRAJFF
 	mpirun -np 2 $EXEMDFF control_gr.F > stdout_gr
 
