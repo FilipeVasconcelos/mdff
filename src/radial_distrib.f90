@@ -367,7 +367,7 @@ SUBROUTINE grcalc
   nr ( 0 ) = 0 
 
   do igr = 0 , nbins-2
-    rr = ( REAL ( igr ,kind=dp ) - 0.5d0 )*resg
+    rr = ( REAL ( igr ,kind=dp ) + 0.5d0 )*resg
     vol = 4.d0 * pi * ( resg * rr * rr + ( resg**3 / 12.d0 ) )
     vol = vol / average_volume  ! only  make sense for trajectory in NPT otherwise the average volume is the current volume  
     ! all - all pairs 
@@ -471,8 +471,8 @@ SUBROUTINE gr_main
         rijsq = rxij * rxij + ryij * ryij + rzij * rzij
         if ( rijsq.lt.cut2 ) then
           rr = SQRT ( rijsq )
-          igr = INT ( rr / resg ) + 1 
-          if ( igr .lt. 0 .and. igr .gt. nbins-1 ) then
+          igr = INT ( rr / resg ) 
+          if ( igr .lt. 0 .or. igr .gt. nbins-1 ) then
             WRITE ( stderr , '(a)' ) 'ERROR out of bound of gr in gr_main'
             STOP
           endif 
