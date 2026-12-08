@@ -68,8 +68,9 @@ SUBROUTINE multipole_ES_rec ( u_rec , ef_rec, efg_rec , fx_rec , fy_rec , fz_rec
   real(kind=dp)     :: fxij , fyij , fzij
   real(kind=dp)     :: str, k_dot_r ,  k_dot_mu , K_dot_Q , recarg, kcoe , rhonk_R , rhonk_I, recarg2
   real(kind=dp)     :: alpha2, tpi_V , fpi_V 
-!  real(kind=dp)     :: rhonk_R_st_x , rhonk_R_st_y , rhonk_R_st_z 
-!  real(kind=dp)     :: rhonk_I_st_x , rhonk_I_st_y , rhonk_I_st_z 
+  real(kind=dp)     :: rhonk_R_st_x , rhonk_R_st_y , rhonk_R_st_z 
+  real(kind=dp)     :: rhonk_I_st_x , rhonk_I_st_y , rhonk_I_st_z 
+  real(kind=dp)     :: f0, stx, sty, stz
   real(kind=dp)     ,dimension (:), allocatable :: ckr , skr, tmp 
   real(kind=dp)     :: ckria , skria
   real(kind=dp)     :: tau_rec_tmp(3,3) 
@@ -115,6 +116,8 @@ SUBROUTINE multipole_ES_rec ( u_rec , ef_rec, efg_rec , fx_rec , fy_rec , fz_rec
 #endif
       rhonk_R = 0.0_dp
       rhonk_I = 0.0_dp
+      rhonk_R_st_x = 0.0_dp ; rhonk_R_st_y = 0.0_dp ; rhonk_R_st_z = 0.0_dp
+      rhonk_I_st_x = 0.0_dp ; rhonk_I_st_y = 0.0_dp ; rhonk_I_st_z = 0.0_dp
       atom1 : do ia = 1, natm
         qi  = qia ( ia )
         rxi = rx  ( ia )
@@ -132,6 +135,15 @@ SUBROUTINE multipole_ES_rec ( u_rec , ef_rec, efg_rec , fx_rec , fy_rec , fz_rec
         k_dot_mu = ( muix * kx + muiy * ky + muiz * kz )
         rhonk_R    = rhonk_R - k_dot_mu * skr(ia) 
         rhonk_I    = rhonk_I + k_dot_mu * ckr(ia) ! rhon_R + i rhon_I
+        ! dipole "density" M(k) = sum_i mu_i exp(i k.r_i), needed by the stress tensor
+        if ( do_stress ) then
+          rhonk_R_st_x = rhonk_R_st_x + muix * ckr(ia)
+          rhonk_R_st_y = rhonk_R_st_y + muiy * ckr(ia)
+          rhonk_R_st_z = rhonk_R_st_z + muiz * ckr(ia)
+          rhonk_I_st_x = rhonk_I_st_x + muix * skr(ia)
+          rhonk_I_st_y = rhonk_I_st_y + muiy * skr(ia)
+          rhonk_I_st_z = rhonk_I_st_z + muiz * skr(ia)
+        endif
   !      if ( .not. lquad ) cycle
   !      thetaixx = theta ( 1 , 1 , ia)
   !      thetaiyy = theta ( 2 , 2 , ia)
@@ -261,34 +273,29 @@ SUBROUTINE multipole_ES_rec ( u_rec , ef_rec, efg_rec , fx_rec , fy_rec , fz_rec
      tau_rec(3,1) = tau_rec(3,1) -            kcoe * kz * kx   * str
      tau_rec(3,2) = tau_rec(3,2) -            kcoe * kz * ky   * str
      tau_rec(3,3) = tau_rec(3,3) + ( 1.0_dp - kcoe * kz * kz ) * str
-! =================================================================================================================================
-! Some differences inn stress tensor result for PIM were found ... seems to come from the reciprocal part
-! the code show a further contribution ... but the implementation is quite different and is correct for all the other quantities
-! checked so far with charges and dipoles. 
-! CP2K
-! ! The second one can be written in the following way
-!          f0 = 2.0_dp * gauss
-!          pv_tmp(1,1) = pv_tmp(1,1) + f0 * pw_grid%g(1,gpt) * REAL(summe_st(1,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(1,2) = pv_tmp(1,2) + f0 * pw_grid%g(1,gpt) * REAL(summe_st(2,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(1,3) = pv_tmp(1,3) + f0 * pw_grid%g(1,gpt) * REAL(summe_st(3,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(2,1) = pv_tmp(2,1) + f0 * pw_grid%g(2,gpt) * REAL(summe_st(1,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(2,2) = pv_tmp(2,2) + f0 * pw_grid%g(2,gpt) * REAL(summe_st(2,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(2,3) = pv_tmp(2,3) + f0 * pw_grid%g(2,gpt) * REAL(summe_st(3,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(3,1) = pv_tmp(3,1) + f0 * pw_grid%g(3,gpt) * REAL(summe_st(1,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(3,2) = pv_tmp(3,2) + f0 * pw_grid%g(3,gpt) * REAL(summe_st(2,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-!          pv_tmp(3,3) = pv_tmp(3,3) + f0 * pw_grid%g(3,gpt) * REAL(summe_st(3,gpt) * CONJG(summe_ef(gpt)),KIND=dp)
-! =================================================================================================================================
-     ! ( rhonk_R_stx + i rhonk_I_stx ) * ( rhonk_R - i rhonk_I )  = rhonk_R_stx * rhonk_R + rhonk_I_stx * rhonk_I 
-!     f0 = 2.0_dp * Ak
-!     tau_rec(1,1) = tau_rec(1,1) + f0 * kx * ( rhonk_R_st_x * rhonk_R + rhonk_I_st_x * rhonk_I ) 
-!     tau_rec(1,2) = tau_rec(1,2) + f0 * kx * ( rhonk_R_st_y * rhonk_R + rhonk_I_st_y * rhonk_I )
-!     tau_rec(1,3) = tau_rec(1,3) + f0 * kx * ( rhonk_R_st_z * rhonk_R + rhonk_I_st_z * rhonk_I )
-!     tau_rec(2,1) = tau_rec(2,1) + f0 * ky * ( rhonk_R_st_x * rhonk_R + rhonk_I_st_x * rhonk_I )
-!     tau_rec(2,2) = tau_rec(2,2) + f0 * ky * ( rhonk_R_st_y * rhonk_R + rhonk_I_st_y * rhonk_I )
-!     tau_rec(2,3) = tau_rec(2,3) + f0 * ky * ( rhonk_R_st_z * rhonk_R + rhonk_I_st_z * rhonk_I )
-!     tau_rec(3,1) = tau_rec(3,1) + f0 * kz * ( rhonk_R_st_x * rhonk_R + rhonk_I_st_x * rhonk_I )
-!     tau_rec(3,2) = tau_rec(3,2) + f0 * kz * ( rhonk_R_st_y * rhonk_R + rhonk_I_st_y * rhonk_I )
-!     tau_rec(3,3) = tau_rec(3,3) + f0 * kz * ( rhonk_R_st_z * rhonk_R + rhonk_I_st_z * rhonk_I )
+     ! ==============================================================================
+     ! dipole contribution : rho(k) = sum_i ( q_i + i k.mu_i ) exp(i k.r_i) depends
+     ! on k through k.mu_i. Under a strain eps, k -> ( 1 - eps ) k at fixed mu, so
+     ! that - d ( Ak |rho(k)|^2 ) / d eps_ab gets the further term
+     !        2 Ak k_b Re [ i M_a(k) conj(rho(k)) ] ,  M(k) = sum_i mu_i exp(i k.r_i)
+     ! (same term as pv_tmp in CP2K ewald_methods_tb). It was missing, and the
+     ! virial pressure of polarizable (PIM) systems depended on alphaES.
+     ! ==============================================================================
+     if ( ldip ) then
+       f0  = 2.0_dp * Ak
+       stx = f0 * ( rhonk_I * rhonk_R_st_x - rhonk_R * rhonk_I_st_x )
+       sty = f0 * ( rhonk_I * rhonk_R_st_y - rhonk_R * rhonk_I_st_y )
+       stz = f0 * ( rhonk_I * rhonk_R_st_z - rhonk_R * rhonk_I_st_z )
+       tau_rec(1,1) = tau_rec(1,1) + stx * kx
+       tau_rec(1,2) = tau_rec(1,2) + stx * ky
+       tau_rec(1,3) = tau_rec(1,3) + stx * kz
+       tau_rec(2,1) = tau_rec(2,1) + sty * kx
+       tau_rec(2,2) = tau_rec(2,2) + sty * ky
+       tau_rec(2,3) = tau_rec(2,3) + sty * kz
+       tau_rec(3,1) = tau_rec(3,1) + stz * kx
+       tau_rec(3,2) = tau_rec(3,2) + stz * ky
+       tau_rec(3,3) = tau_rec(3,3) + stz * kz
+     endif
    endif
 #ifdef MPI
     ttt2 = MPI_WTIME(ierr)
