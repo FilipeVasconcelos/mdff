@@ -1,8 +1,8 @@
 compare g(r) of NVT 2500K SiO2 runs with cp2k and mdff.
 The calculation can take some time on a desk computer.
 
-ex12.ipynb presents the results (thermodynamics, SCF convergence of the induced
-dipoles at t=0, partial g(r) and coordination numbers). The same notebook is in
-mdff/examples/ex12 and mdff23/examples/ex12: it shows mdff, mdff23 and cp2k side by
-side when their outputs are found (sibling checkouts, e.g. ~/dev/mdff and ~/dev/mdff23).
+ex12.ipynb (in French) presents and explains the results: the model (BMHFTD,
+Coulomb, polarizable ions), thermodynamics, SCF of the induced dipoles, partial
+g(r) and coordination numbers, compared with CP2K when cp2k/ exists.
+The same notebook is in mdff/examples/ex12 and mdff23/examples/ex12.
 Run the example first, then open the notebook (needs numpy and matplotlib).
