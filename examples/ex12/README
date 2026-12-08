@@ -6,3 +6,9 @@ Coulomb, polarizable ions), thermodynamics, SCF of the induced dipoles, partial
 g(r) and coordination numbers, compared with CP2K when cp2k/ exists.
 The same notebook is in mdff/examples/ex12 and mdff23/examples/ex12.
 Run the example first, then open the notebook (needs numpy and matplotlib).
+
+pim_theorie.ipynb (in French) derives all the PIM relations implemented in the
+code (energy, Ewald sums, Tang-Toennies damping, field, induced dipoles,
+forces, stress tensor) and checks each one numerically with an independent
+numpy implementation (finite differences, alpha independence, comparison with
+the code at step 0 when mdff/OSZIFF exists). Needs numpy only, runs in ~1 min.
