@@ -13,3 +13,6 @@ input.cp2k (CP2K)
 execute : 
 ./run
 
+
+ex00.ipynb (in French) explains the example and compares mdff, CP2K and DL_POLY
+(energy and pressure with and without the long range correction, lattice sums).

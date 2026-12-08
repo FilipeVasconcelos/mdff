@@ -1,9 +1,9 @@
 ex7
 
 ensemble nve  
-temperature       0.0 
-steps             0 
-timestep          0.000  # 0.003 / 2.17 ps Ar units
+temperature       1.0   # DL_POLY refuses T = 0 (one step of 1e-6 ps: configuration unchanged)
+steps             1     # 0 steps = dry run, no energy in DL_POLY 4/5
+timestep          1.0e-6
 
 no elec 
 delr 1.0
@@ -13,5 +13,8 @@ rvdw 10.0
 
 print               1
 stats               1
+
+job time 1000
+close time 10
 
 finish
