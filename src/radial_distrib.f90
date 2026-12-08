@@ -226,6 +226,7 @@ SUBROUTINE grcalc
   integer                                              :: it1 , it2 , mp , ierr 
   real(kind=dp),     dimension ( : , : ) , allocatable :: grr 
   integer,           dimension ( : )     , allocatable :: nr 
+  real(kind=dp),     dimension ( : )     , allocatable :: cn   ! running coordination numbers n(r)
   character(len=15), dimension ( : )     , allocatable :: cint
   real(kind=dp)                                        :: rr , vol
   real(kind=dp)                                        :: ttt1 , ttt2      
@@ -273,9 +274,10 @@ SUBROUTINE grcalc
   CALL gr_alloc
 
   npairs =  ntype * ( ntype + 1 ) / 2
-  allocate ( grr ( 0 : npairs , 0 : nbins-1 ) , nr ( 0 : npairs ) , cint ( 0 : npairs  ))
+  allocate ( grr ( 0 : npairs , 0 : nbins-1 ) , nr ( 0 : npairs ) , cint ( 0 : npairs  ), cn ( 0 : npairs ) )
   grr  = 0.0_dp
   nr   = 0
+  cn   = 0.0_dp
   cint = ''
 
 #ifdef debug
@@ -364,7 +366,10 @@ SUBROUTINE grcalc
   io_node WRITE ( kunit_NRTFF , '(<npairs+2>a)' ) '#       rr           ', ( cint ( mp ) , mp = 0 , npairs ) 
 #endif
 
-  nr ( 0 ) = 0 
+  ! nr ( mp ) : number of neighbour ions of the pair mp (second type, natm-1 for all-all)
+  ! NRTFF : running coordination number n_ab(r) = 4 pi rho_b int_0^r g_ab(s) s^2 ds
+  !         = mean number of b ions within r of an a ion (r = upper edge of the bin)
+  nr ( 0 ) = natm - 1 
 
   do igr = 0 , nbins-2
     rr = ( REAL ( igr ,kind=dp ) + 0.5d0 )*resg
@@ -383,18 +388,22 @@ SUBROUTINE grcalc
           WRITE ( stderr , '(a)' ) 'ERROR out of bound of gr in gr_main'
           STOP
         endif 
-        nr ( mp ) = it1          
+        nr ( mp ) = natmi ( it2 )
         grr ( mp , igr ) = REAL ( gr ( igr , it1 , it2 ) , kind = dp) / REAL ( ngr * vol * natmi ( it1 ) * natmi ( it2 ) , kind = dp )  
         mp = mp + 1
       enddo
     enddo
+      ! vol is the shell volume divided by the cell volume
+      do mp = 0 , npairs
+        cn ( mp ) = cn ( mp ) + grr ( mp , igr ) * vol * REAL ( nr ( mp ) , kind = dp )
+      enddo
       if ( ionode ) then
 #ifdef GFORTRAN
         WRITE ( kunit_GRTFF ,'(8e20.10)') rr , ( grr ( mp , igr ) , mp = 0 , npairs ) 
-        WRITE ( kunit_NRTFF ,'(8e20.10)') rr , ( REAL ( grr ( mp , igr ) , kind = dp ) * 4.0_dp * pi * rr * rr * REAL ( natmi(nr(mp)) * vol , kind = dp ) , mp = 0 , npairs )
+        WRITE ( kunit_NRTFF ,'(8e20.10)') rr + 0.5_dp * resg , ( cn ( mp ) , mp = 0 , npairs )
 #else
         WRITE ( kunit_GRTFF ,'(<npairs+2>e20.10)') rr , ( grr ( mp , igr ) , mp = 0 , npairs ) 
-        WRITE ( kunit_NRTFF ,'(<npairs+2>e20.10)') rr , ( REAL ( grr ( mp , igr ) , kind = dp ) * 4.0_dp * pi * rr * rr * REAL ( natmi(nr(mp)) * vol , kind = dp) , mp = 0 , npairs )
+        WRITE ( kunit_NRTFF ,'(<npairs+2>e20.10)') rr + 0.5_dp * resg , ( cn ( mp ) , mp = 0 , npairs )
 #endif
       endif
   enddo
@@ -407,7 +416,7 @@ SUBROUTINE grcalc
 
   !CALL static_struc_fac ( grr , nbins , npairs ) 
 
-  deallocate ( grr ,nr , cint)
+  deallocate ( grr ,nr , cint, cn )
   CALL gr_dealloc
 
   return
