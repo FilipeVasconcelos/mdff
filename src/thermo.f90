@@ -341,7 +341,7 @@ END SUBROUTINE general_accumulator
 ! ******************************************************************************
 SUBROUTINE write_thermo ( step , kunit , key )
 
-  USE constants,        ONLY :  time_unit
+  USE constants,        ONLY :  time_unit , press_unit
   USE config,           ONLY :  simu_cell, natm 
   USE md,               ONLY :  dt
   USE io,               ONLY :  oszcall
@@ -355,6 +355,7 @@ SUBROUTINE write_thermo ( step , kunit , key )
   ! local 
   real(kind=dp) :: omega , acell ,bcell , ccell, density
   real(kind=dp) :: u_vdw_r , pvirial_vdw_r,time
+  real(kind=dp) :: pvirial_coul_w , pvirial_tot_w
   
   omega = simu_cell%omega
   acell = simu_cell%ANORM(1)
@@ -365,6 +366,10 @@ SUBROUTINE write_thermo ( step , kunit , key )
   u_vdw_r = u_lj_r + u_bmhft_r + u_morse_r
   pvirial_vdw_r   = pvirial_lj_r + pvirial_morse_r + pvirial_bmhft_r 
   time = REAL ( step * dt / time_unit , kind = dp )
+  ! virial pressures are written in GPa, like the total pressure (same as mdff23)
+  pvirial_vdw_r   = pvirial_vdw_r  / press_unit
+  pvirial_coul_w  = pvirial_coul_r / press_unit
+  pvirial_tot_w   = pvirial_tot_r  / press_unit
 
   if ( key .eq. 'osz' ) then
     if ( ionode ) then
@@ -379,14 +384,14 @@ SUBROUTINE write_thermo ( step , kunit , key )
 !        WRITE ( kunit , 201 ) &
 !        step , REAL ( step * dt / time_unit , kind = dp ) , temp_r  , pressure_tot_r , pvirial_vdw_r , pvirial_coul_r , omega , h_tot  
         WRITE ( kunit , 200 ) step , time , e_tot, e_kin_r, u_tot, u_vdw_r, u_coul_r   
-        WRITE ( kunit , 200 ) step , temp_r  , pressure_tot_r , pvirial_vdw_r , pvirial_coul_r , omega , h_tot  
+        WRITE ( kunit , 200 ) step , temp_r  , pressure_tot_r , pvirial_vdw_r , pvirial_coul_w , omega , h_tot  
         oszcall=oszcall+1
     endif
   endif
   if ( key .eq. 'std' ) then
         io_node WRITE ( kunit, 300)  step , time , &
                                      e_kin_r , temp_r , u_tot  , u_vdw_r , u_coul_r  , &
-                                     pressure_tot_r , pvirial_vdw_r , pvirial_coul_r , pvirial_tot_r, omega ,    &
+                                     pressure_tot_r , pvirial_vdw_r , pvirial_coul_w , pvirial_tot_w, omega ,    &
                                      acell , bcell, ccell , density, e_tot, h_tot
   endif
 
