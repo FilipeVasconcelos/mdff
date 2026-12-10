@@ -10,3 +10,6 @@ FIELD      (DLPOLY)
 execute : 
 ./run
 
+
+ex01.ipynb (in French) explains the run and compares mdff with DL_POLY
+(equilibration, NVE energy conservation, averages and fluctuations).
