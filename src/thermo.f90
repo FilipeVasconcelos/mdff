@@ -81,6 +81,7 @@ MODULE thermodynamic
   real(kind=dp) :: pvirial_morse_r!< virial correction to the pressure
   real(kind=dp) :: pvirial_bmhft_r!< virial correction to the pressure
   real(kind=dp) :: pvirial_coul_r !< virial correction to the pressure
+  real(kind=dp) :: pvtail_r       !< long-range correction (virial) of short-range interaction
 
 
   real(kind=dp) :: pressure_tot   !< total pressure
@@ -95,7 +96,7 @@ MODULE thermodynamic
   real(kind=dp) :: pressure_coul_r!< pressure from coulombic interactions
   
   real(kind=dp)     :: ptail               !< long-range correction (pressure) of short-range interaction 
-  real(kind=dp)     :: pvtail              !< long-range correction (virial) of short-range interaction 
+  real(kind=dp)     :: pvtail = 0.0_dp     !< long-range correction (virial) of short-range interaction 
 
   TYPE (accu) acc_e_tot          !< total energy  ( potential + kinetic ) 
   TYPE (accu) acc_u_tot          !< total potential energy 
@@ -175,13 +176,16 @@ SUBROUTINE calc_thermo
     pvirial_morse_r = pvirial_morse / REAL ( natm , kind = dp ) 
     pvirial_coul_r  = pvirial_coul  / REAL ( natm , kind = dp ) 
     pvirial_bmhft_r = pvirial_bmhft / REAL ( natm , kind = dp ) 
+    pvtail_r        = pvtail        / REAL ( natm , kind = dp ) 
   else
     pvirial_lj_r    = pvirial_lj   
     pvirial_morse_r = pvirial_morse 
     pvirial_coul_r  = pvirial_coul  
     pvirial_bmhft_r = pvirial_bmhft 
+    pvtail_r        = pvtail
   endif
-  pvirial_tot_r   = pvirial_lj_r + pvirial_coul_r + pvirial_morse_r + pvirial_bmhft_r 
+  ! the long range correction (pvtail) enters the written pressure, like u_tail_r enters u_tot
+  pvirial_tot_r   = pvirial_lj_r + pvirial_coul_r + pvirial_morse_r + pvirial_bmhft_r + pvtail_r
   pressure_tot_r  = ( pvirial_tot_r + REAL ( natm , kind = dp ) * temp_r * boltz_unit / omega ) / press_unit
   !pressure_lj_r   = pvirial_lj_r    / press_unit
   !pressure_morse_r= pvirial_morse_r / press_unit   
