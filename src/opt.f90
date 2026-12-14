@@ -1150,6 +1150,9 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
 #endif
     CALL engforce
     CALL calc_thermo
+    ! one OPTFF configuration per LBFGS iteration ( function evaluation ),
+    ! the converged one included
+    if ( opt_traj ) CALL write_OPTFF
 
 #ifdef debug
      call print_config_sample(icall,0)
@@ -1200,7 +1203,6 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
       phigrad = phigrad + &
       G ( ia ) * G( ia ) + G( natm + ia    ) * G( natm + ia    )  + G( 2* natm + ia ) * G( 2* natm + ia )
     enddo  
-    if ( opt_traj ) CALL write_OPTFF
 
     if ( ionode .and. MOD ( icall , kl ) .eq. 0 ) then
       WRITE (stdout,'(i6,2E20.8,i6)') icall , phigrad , u_tot
