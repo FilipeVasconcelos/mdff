@@ -153,6 +153,13 @@ PROGRAM main_MDFF
   ! ========================================
   CALL control_init ( MDFF ) 
 
+  ! ========================================
+  ! fixed seed given in the control file
+  ! (tag seed) : reproducible runs.
+  ! If absent, the clock seed set above is kept.
+  ! ========================================
+  if ( seed .ne. seed_unset ) CALL init_random_seed_fixed ( seed )
+
   ! =====================================
   ! md_init is the main subroutine  
   ! only binary mixture lennard-jones

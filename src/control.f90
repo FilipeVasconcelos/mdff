@@ -39,6 +39,8 @@ MODULE control
   integer                 :: iefall_format    !< format of EFALL  file  0 = BINARY
   integer                 :: iefgall_format   !< format of EFGALL file  0 = BINARY
   integer                 :: idipall_format   !< format of EFGALL file  0 = BINARY
+  integer,           SAVE :: seed             !< fixed seed of the random number generator (absent = random seed from clock)
+  integer, parameter      :: seed_unset = -huge(1) !< default value of seed : no seed given in the control file
   character(len=8),  SAVE :: DATE             !< execution DATE
   character(len=10), SAVE :: HOUR             !< execution HOUR
 
@@ -165,7 +167,8 @@ SUBROUTINE control_init ( MDFF )
                          iefgall_format , & 
                          idipall_format , & 
                          posff_data   , & 
-                         skindiff     
+                         skindiff     , &
+                         seed
                
   ! ======================
   !  set default values
@@ -234,6 +237,7 @@ SUBROUTINE control_default_tag
   dgauss        = 'boxmuller_basic'
   longrange     = 'ewald'
   skindiff      = 0.15_dp
+  seed          = seed_unset
   cutshortrange = 0.0_dp
   cutlongrange  = 0.0_dp
   itraj_start   = 1          
@@ -434,6 +438,11 @@ SUBROUTINE control_print_info( kunit , MDFF )
      WRITE ( kunit ,'(a,l2)')    'lreducedN      = ', lreducedN 
      WRITE ( kunit ,'(a,l2)')    'lwrite_restart = ', lwrite_restart 
      WRITE ( kunit ,'(a,l2)')    'full_restart   = ', full_restart 
+     if ( seed .ne. seed_unset ) then
+       WRITE ( kunit ,'(a,i12)')   'seed           = ', seed
+     else
+       WRITE ( kunit ,'(a)')       'seed           =  random (from system clock)'
+     endif
      if ( full_restart ) then
        WRITE ( kunit ,'(a)')     'restarting from RESTART file (full restart) '
      else 
