@@ -2,58 +2,122 @@
 # =====================================================
 # user settings
 description="Example 1: Lennard-Jones argon\nfcc structure at low temperature (90K)"
-exedlpoly=DLPOLY.X
-exemdff=mdff.x
-bin=/home/filipe/dev/mdff/bin
+exemdff=mdff.x                   # name in PATH or full path
+exedlpoly=DLPOLY.Z              # DL_POLY_5 (DLPOLY.X for DL_POLY 4)
+execp2k=cp2k.ssmp               # or cp2k.psmp
 mdff=true
 dlpoly=true
+cp2k=true
+show=false                      # true: also open the figures in a gnuplot window
 # =====================================================
+# outputs:
+#   <code>/thermo.dat : t(ps) T(K) Etot/N Ekin/N U/N (meV/atom) P(GPa), one line per step
+#   thermo.png        : T, U, Etot and P versus time for all codes
+#   summary printed at the end (production averages, energy conservation)
 rootexample=${PWD}
 example=${description%:*}
+natm=256
+tprod=1.5                       # averages over t > tprod ps (end of rescaling + 0.5 ps)
 echo "----------------------------------------"
-echo -e ${description} 
+echo -e ${description}
 echo "----------------------------------------"
-for code in mdff dlpoly 
-do
-    if ${!code}
-    then
-        exe=exe${code}
-        echo "running ${code} test ${example}"
-        rm -rf ${code} 
-        mkdir ${code}
-        cd ${code}
-        if [ ${code} == "mdff" ]
-        then
-            cp ${rootexample}/config/control.F .
-            cp ${rootexample}/config/POSFF .
-            ${!exe} control.F > stdout 
-            ${bin}/poszi.py -i OSZIFF -n > /dev/null
-        fi
-        if [ ${code} == "dlpoly" ]
-        then
-	    cp ${rootexample}/config/CONTROL .
-	    cp ${rootexample}/config/FIELD .
-	    cp ${rootexample}/config/CONFIG .
-	    ${!exe} 
-            ${bin}/read_statis > ene
-        fi
-        cd ..
+# LJ long range (tail) corrections, added to CP2K which does not include them
+# (mdff and DL_POLY already do): U_lr/N (meV), P_lr (GPa)
+read ulr plr <<< $(awk 'BEGIN{pi=atan2(0,-1); n=256; v=20.993868^3; eps=0.010323576; sig=3.405; rc=8.5;
+     rho=n/v; x3=(sig/rc)^3;
+     printf "%.9f %.9f", 8*pi/3*rho*eps*sig^3*(x3^3/3-x3)*1e3, 16*pi/3*rho^2*eps*sig^3*(2*x3^3/3-x3)*160.21766}')
 
+for code in mdff dlpoly cp2k
+do
+    ${!code} || continue
+    exe=exe${code}
+    if ! command -v ${!exe} > /dev/null
+    then
+        echo "${code}: executable ${!exe} not found, skipped"
+        continue
     fi
+    echo "running ${code} test ${example}"
+    rm -rf ${code}
+    mkdir ${code}
+    cd ${code}
+    case ${code} in
+    mdff)
+        cp ${rootexample}/config/control.F .
+        cp ${rootexample}/config/POSFF .
+        ${!exe} control.F > stdout
+        # OSZIFF: two lines per step (1: t Etot Ekin Utot ... 2: T P ...)
+        awk -v n=${natm} '$1 ~ /^[0-9]+$/ { if (++k % 2) { t=$2; e=$3; ek=$4; u=$5 }
+             else printf "%9.4f %10.4f %12.5f %12.5f %12.5f %10.5f\n", t, $2, e/n*1e3, ek/n*1e3, u/n*1e3, $3 }' \
+             OSZIFF > thermo.dat
+        ;;
+    dlpoly)
+        cp ${rootexample}/config/{CONTROL,FIELD,CONFIG} .
+        ${!exe} > stdout
+        # STATIS: header "step time nval", then nval values (eng_tot temp eng_cfg ... press(katm) is #27)
+        awk -v n=${natm} 'NR<3 {next} nv==0 { t=$2; nv=$3; i=0; next }
+             { for (j=1; j<=NF; j++) v[++i]=$j; if (i>=nv) { nv=0;
+               printf "%9.4f %10.4f %12.5f %12.5f %12.5f %10.5f\n", t, v[2], v[1]/n*1e3, (v[1]-v[3])/n*1e3, v[3]/n*1e3, v[27]*0.101325 } }' \
+             STATIS > thermo.dat
+        ;;
+    cp2k)
+        cp ${rootexample}/config/cp2k/* .
+        # stage 1: equilibration (velocities rescaled at each step); stage 2: NVE from the restart
+        ${!exe} -i equil.cp2k -o equil.out
+        ${!exe} -i prod.cp2k -o prod.out
+        # .ener: step t(fs) Ekin T U (hartree); .stress: tensor in bar
+        for stage in equil prod
+        do
+            paste argon-${stage}-1.ener argon-${stage}-1.stress | \
+            awk -v n=${natm} -v t0=$([ ${stage} == prod ] && echo 1 || echo 0) -v ulr=${ulr} -v plr=${plr} \
+                -v skip=$([ ${stage} == prod ] && echo 1 || echo 0) \
+                'BEGIN{ha=27.211386245988e3} /^#/ {next} skip && $1==0 {next}
+                 { ek=$3*ha/n; u=$5*ha/n+ulr; p=($10+$14+$18)/3e4+plr;
+                   printf "%9.4f %10.4f %12.5f %12.5f %12.5f %10.5f\n", t0+$2/1000, $4, ek+u, ek, u, p }'
+        done > thermo.dat
+        ;;
+    esac
+    cd ${rootexample}
 done
 
-lr=$(grep "long range correction (init) energy" mdff/stdout |  awk '{print $NF}')
-echo "long range correction ${lr}"
+# ---------------------------------------------------------------------------
+# figure
+plots=""
+for code in mdff dlpoly cp2k
+do
+    [ -s ${code}/thermo.dat ] && plots="${plots} ${code}"
+done
+[ -z "${plots}" ] && { echo "no result to plot"; exit 1; }
 cat > plot << eof
-#!/usr/bin/gnuplot 
-reset
-set term x11
-set title "Total energy MD ex1."
-set xlabel "time"
-set ylabel "E_{tot}"
-p 'dlpoly/ene' u 1:2 w l title "DLPOLY",'mdff/etot_l' u 2:3 w l title "MDFF"
-pause -1
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : (c eq "cp2k") ? "#f47230" : "#00b894"
+set multiplot layout 2,2 title "Example 1: LJ argon, 256 atoms, rescaling to 90 K (t < 1 ps) then NVE"
+set grid; set xlabel "time (ps)"; unset key
+set object 1 rect from 0,graph 0 to 1,graph 1 behind fc rgb "#e6e6e6" fs solid noborder
+set ylabel "T (K)";                plot for [c in codes] c."/thermo.dat" u 1:2 w l lw 1.5 lc rgb col(c) t c
+set ylabel "U/N (meV/atom)";       plot for [c in codes] c."/thermo.dat" u 1:5 w l lw 1.5 lc rgb col(c) t c
+set key bottom right box opaque
+set ylabel "E_{tot}/N (meV/atom)"; plot for [c in codes] c."/thermo.dat" u 1:3 w l lw 1.5 lc rgb col(c) t c
+unset key
+set ylabel "P (GPa)";              plot for [c in codes] c."/thermo.dat" u 1:6 w l lw 1.5 lc rgb col(c) t c
+unset multiplot
 eof
-chmod u+x plot
-./plot
-echo "plot total energy"
+gnuplot -e 'set term pngcairo size 1200,800 font ",10"; set output "thermo.png"' plot && echo "figure: thermo.png"
+${show} && gnuplot -persist -e 'set term x11' plot
+
+# ---------------------------------------------------------------------------
+# summary
+echo
+echo "production averages (t > ${tprod} ps)"
+printf "%-8s %8s %7s %11s %11s %8s %12s %14s\n" code "<T>(K)" "sT(K)" "<Etot>/N" "<U>/N" "<P>GPa" "sEtot/sEkin" "drift(meV/ps)"
+for code in ${plots}
+do
+    awk -v c=${code} -v t0=${tprod} -v n=${natm} '$1>t0 { k++; t+=$2; t2+=$2^2; e+=$3; e2+=$3^2; ek+=$4; ek2+=$4^2;
+         u+=$5; p+=$6; x+=$1; x2+=$1^2; xe+=$1*$3 }
+         END { se=sqrt(e2/k-(e/k)^2); sk=sqrt(ek2/k-(ek/k)^2);
+               slope=(xe/k-x/k*e/k)/(x2/k-(x/k)^2)*n;
+               printf "%-8s %8.2f %7.2f %11.3f %11.3f %8.4f %12.4f %14.3f\n", c, t/k, sqrt(t2/k-(t/k)^2), e/k, u/k, p/k, se/sk, slope }' \
+         ${code}/thermo.dat
+done
+echo "(energies in meV/atom; the codes start from different random velocities:"
+echo " compare averages and energy conservation, not the curves step by step)"

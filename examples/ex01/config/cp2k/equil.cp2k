@@ -1,0 +1,5 @@
+# Example 1 : LJ argon, CP2K (FIST) reference
+# stage 1 : equilibration, NVE with velocity rescaling at each step (as mdff nequil)
+@SET NSTEPS 1000
+@SET STAGE  equil
+@INCLUDE common.inc
