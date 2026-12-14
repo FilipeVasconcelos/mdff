@@ -11,5 +11,14 @@ execute :
 ./run
 
 
-ex01.ipynb (in French) explains the run and compares mdff with DL_POLY
+config/cp2k/ (CP2K reference: equil.cp2k then prod.cp2k, common.inc, argon.xyz)
+
+./run runs the codes found in PATH (set exemdff, exedlpoly, execp2k at the top),
+writes <code>/thermo.dat (t, T, Etot/N, Ekin/N, U/N, P) for each code, draws
+thermo.png (T, U, Etot, P versus time) and prints the production averages.
+What to look at: Etot constant after the rescaling (t > 1 ps), sEtot/sEkin
+~ 0.06-0.07 for all codes; averages differ by a few K because each code starts
+from its own random velocities.
+
+ex01.ipynb (in French) explains the run and compares mdff with DL_POLY and CP2K
 (equilibration, NVE energy conservation, averages and fluctuations).

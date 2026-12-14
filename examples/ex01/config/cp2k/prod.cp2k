@@ -1,0 +1,9 @@
+# Example 1 : LJ argon, CP2K (FIST) reference
+# stage 2 : production, plain NVE, restarting from stage 1
+@SET NSTEPS 4000
+@SET STAGE  prod
+&EXT_RESTART
+  RESTART_FILE_NAME argon-equil-1.restart
+  RESTART_COUNTERS .FALSE.
+&END EXT_RESTART
+@INCLUDE common.inc
