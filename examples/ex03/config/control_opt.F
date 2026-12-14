@@ -16,6 +16,7 @@
         optalgo='lbfgs'
         nopt_print=1
         epsrel_lbfgs = 1e-8 
+        opt_traj = .true.
         nopt_print=2
 
 &end

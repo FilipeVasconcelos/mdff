@@ -45,6 +45,7 @@ MODULE opt
   implicit none
 
   logical :: lforce              !< calculate force of the optimized configuration
+  logical :: opt_traj            !< write every iterate of the minimisation to OPTFF (as mdff23)
 
   integer :: nconf               !< number of configurations in TRAJFF  
   integer :: nmaxopt             !< number of configurations optimized  
@@ -89,6 +90,7 @@ SUBROUTINE opt_init
                     epsrel_lbfgs  , & 
                     lforce        , &
                     optvar        , &
+                    opt_traj      , &
                     nmaxopt       
 
   ! ===============================
@@ -146,6 +148,7 @@ SUBROUTINE opt_default_tag
   lforce       = .true.
   nopt_print   = 2
   optvar       = 'pos'
+  opt_traj     = .false.
 
   return 
  
@@ -222,6 +225,7 @@ SUBROUTINE opt_print_info(kunit)
                                WRITE ( kunit ,'(a)')       'read configuration from file          :   TRAJFF'
                                WRITE ( kunit ,'(a)')       'save IS thermo. properties into file  :   ISTHFF' 
                                WRITE ( kunit ,'(a)')       'save IS configurations into file      :   ISCFF '  
+       if ( opt_traj )         WRITE ( kunit ,'(a)')       'save minimisation path into file      :   OPTFF '
                                blankline(kunit) 
                                WRITE ( kunit ,'(a,i5)')    'number of config. in TRAJFF         =     ',nconf          
                                WRITE ( kunit ,'(a,i5)')    'maximum of config. to be minimized  =     ',nmaxopt           
@@ -248,7 +252,7 @@ SUBROUTINE opt_main
                                 atype  , rhoN , config_alloc , simu_cell , &
                                 atypei , itype, natmi , qia , dipia , ipolar, coord_format_allowed , atom_dec, read_traj , read_traj_header , verlet_coul , verlet_vdw, write_CONTFF
   USE control,          ONLY :  myrank , numprocs , lcoulomb , iscff_format , itraj_format , trajff_data,cutlongrange,cutshortrange , lvnlist
-  USE io,               ONLY :  kunit_TRAJFF , kunit_ISTHFF , kunit_ISCFF
+  USE io,               ONLY :  kunit_TRAJFF , kunit_ISTHFF , kunit_ISCFF , kunit_OPTFF
   USE thermodynamic,    ONLY :  u_tot , pressure_tot , calc_thermo
   USE constants,        ONLY :  dzero
   USE cell,             ONLY :  lattice , dirkar
@@ -273,6 +277,7 @@ SUBROUTINE opt_main
  
   OPEN (UNIT = kunit_ISTHFF ,FILE = 'ISTHFF')
   OPEN (UNIT = kunit_ISCFF  ,FILE = 'ISCFF') 
+  if ( ionode .and. opt_traj ) OPEN (UNIT = kunit_OPTFF  ,FILE = 'OPTFF') 
 
     
   io_node WRITE ( kunit_ISTHFF , '(a)' )                '#neng: evaluation of force'
@@ -442,6 +447,7 @@ SUBROUTINE opt_main
   CLOSE( kunit_ISCFF )
   CLOSE( kunit_ISTHFF )
   CLOSE( kunit_TRAJFF )
+  if ( ionode .and. opt_traj ) CLOSE( kunit_OPTFF )
 
 #ifdef MPI
   ttt2 = MPI_WTIME(ierr)
@@ -542,6 +548,8 @@ SUBROUTINE sastry ( iter , Eis , phigrad , neng )
 
   kl = 1
   do its = 1,itmax
+
+    if ( opt_traj ) CALL write_OPTFF
 
 #ifdef intermediate_config
            xtmp = rx
@@ -1142,6 +1150,9 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
 #endif
     CALL engforce
     CALL calc_thermo
+    ! one OPTFF configuration per LBFGS iteration ( function evaluation ),
+    ! the converged one included
+    if ( opt_traj ) CALL write_OPTFF
 
 #ifdef debug
      call print_config_sample(icall,0)
@@ -1422,6 +1433,7 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
 #endif
     CALL engforce
     CALL calc_thermo
+    if ( opt_traj ) CALL write_OPTFF
 #ifdef debug
      call print_config_sample(icall,0)
      WRITE ( stdout , '(a,i5)') 'print after in opt loop',icall
@@ -1502,6 +1514,55 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
   return
 
 END SUBROUTINE m1qn3_driver
+
+! *********************** SUBROUTINE write_OPTFF *******************************
+!
+!> \brief
+!! write the current iterate of the minimisation to OPTFF ( opt_traj = .true. )
+!! formatted FF configuration ( Cartesian, positions folded in the cell ),
+!! one block per iteration, readable as a TRAJFF ( trajff_data = 'rnn' )
+!
+! ******************************************************************************
+SUBROUTINE write_OPTFF
+
+  USE config,                   ONLY :  system , natm , ntype , rx , ry , rz , atype , atypei , natmi , simu_cell
+  USE io,                       ONLY :  kunit_OPTFF
+  USE cell,                     ONLY :  periodicbc , kardir , dirkar
+
+  implicit none
+
+  ! local
+  integer :: ia , it , i , j
+  real(kind=dp), dimension (:) , allocatable :: xxx , yyy , zzz
+
+  if ( .not. ionode ) return
+
+  allocate ( xxx ( natm ) , yyy ( natm ) , zzz ( natm ) )
+  xxx = rx
+  yyy = ry
+  zzz = rz
+  CALL kardir     ( natm , xxx , yyy , zzz , simu_cell%B )
+  CALL periodicbc ( natm , xxx , yyy , zzz )
+  CALL dirkar     ( natm , xxx , yyy , zzz , simu_cell%A )
+
+  WRITE ( kunit_OPTFF , '(i6)' ) natm
+  WRITE ( kunit_OPTFF , '(a)' ) system
+  do i = 1 , 3
+    WRITE ( kunit_OPTFF , '(3f20.12)' ) (simu_cell%A(i,j),j=1,3)
+  enddo
+  WRITE ( kunit_OPTFF , '(i4)' ) ntype
+  WRITE ( kunit_OPTFF , * ) ( atypei ( it ) , it = 1 , ntype )
+  WRITE ( kunit_OPTFF , * ) ( natmi  ( it ) , it = 1 , ntype )
+  WRITE ( kunit_OPTFF , '(a)' ) 'Cartesian'
+  do ia = 1 , natm
+    WRITE ( kunit_OPTFF ,'(a,3e20.12)' ) atype ( ia ) , xxx ( ia ) , yyy ( ia ) , zzz ( ia )
+  enddo
+
+  deallocate ( xxx , yyy , zzz )
+
+  return
+
+END SUBROUTINE write_OPTFF
 
 END MODULE opt
 ! ===== fmV =====

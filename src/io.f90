@@ -155,6 +155,9 @@ MODULE io
   !> output chi rmc 
   integer, PARAMETER :: kunit_RMCLOG    = 310
 
+  ! minimisation path ( opttag : opt_traj )
+  integer, PARAMETER :: kunit_OPTFF     = 320
+
   integer, PARAMETER :: kunit_conf_proc = 400
   integer, dimension(:) , allocatable :: kunit_bak_proc
 
