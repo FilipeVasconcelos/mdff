@@ -588,6 +588,12 @@ Parameter        &  Type              &          Short Description              
 					\verb?'knuth'? : knuth algorithm cited by~\cite{B-ALLEN_TILDESLEY} \newline         & \verb?'boxmuller_basic'? \tabularnewline
 \hline
 \rule[-0.75cm]{0cm}{1.5cm}
+\verb?seed?      & (INTEGER)          & \newline seed of the random number generator (initial velocities, stochastic thermostats, ...). \newline
+                                        If present, the generator is initialized with this value and runs are reproducible
+                                        (same seed, same compiler, any number of MPI processes). \newline
+                                        If absent, the seed is taken from the system clock and changes at each run.         & absent (random) \tabularnewline
+\hline
+\rule[-0.75cm]{0cm}{1.5cm}
 \verb?longrange? & (CHARACTER)        & \newline algorithm for long-range interactions. It will be used for coulombic potential 
                                         calculation and Electric-Field Gradient calculation, if both are set together. \newline
 

@@ -77,6 +77,34 @@ SUBROUTINE init_random_seed(rank,nump)
 END SUBROUTINE
 
 
+! *********************** SUBROUTINE init_random_seed_fixed ********************
+!> \brief
+!> initialisation of the fortran random number generator RANDOM_NUMBER with a
+!> fixed seed given by the user (control tag seed) : runs are reproducible.
+!> \note
+!  every MPI process uses the same seed (no reduction needed). The sequence
+!  depends on the compiler (gfortran and ifx RANDOM_NUMBER differ).
+! ******************************************************************************
+SUBROUTINE init_random_seed_fixed ( iseed )
+
+  implicit none
+  integer :: iseed
+
+  ! local
+  integer :: i , n
+  INTEGER , dimension (:) , allocatable :: SEED
+
+  CALL RANDOM_SEED(SIZE = n)
+  allocate(SEED(n))
+  seed = iseed + 48 * (/ (i - 1, i = 1, n) /)
+  CALL RANDOM_SEED(PUT = seed)
+  deallocate(SEED)
+
+  return
+
+END SUBROUTINE init_random_seed_fixed
+
+
 ! *********************** SUBROUTINE knuth *************************************
 !> \brief
 !! Random variate from the standard normal distribution.

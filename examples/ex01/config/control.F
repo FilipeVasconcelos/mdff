@@ -7,6 +7,7 @@
         lnmlj         = .true.    ! switch on lj potential
         cutshortrange = 8.5d0     ! lj short range cut off
         lvnlist       = .false.
+        seed          = 12345     ! fixed seed: reproducible initial velocities
 &end
 ! ======================================================================
 ! parameters for the molecular dynamics 
