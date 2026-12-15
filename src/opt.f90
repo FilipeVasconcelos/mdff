@@ -1007,6 +1007,8 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
 
   ! local 
   integer :: ia , kl , itmax , its
+  integer :: nrestart
+  integer , parameter :: nrestart_max = 5   ! restarts allowed after a line search failure
   integer :: NWORK
   real(kind=dp) :: F,EPS,XTOL,GTOL,STPMIN,STPMAX
   integer :: IPRINT(2),IFLAG,N,M
@@ -1138,6 +1140,7 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
 
   kl = 1
   itmax = 10000
+  nrestart = 0
 
   !==============================================================
   ! We allow at most 10000 evaluations of F and G
@@ -1181,6 +1184,17 @@ SUBROUTINE lbfgs_driver ( icall, Eis , phigrad )
     ! ====================
     ICALL=ICALL + 1
     CALL LBFGS(N,M,X,F,G,DIAGCO,DIAG,IPRINT,EPS,XTOL,W,IFLAG)
+    ! ==============================================================
+    !  line search failure (MCSRCH): X, F and G are those of the last
+    !  evaluated point; restart LBFGS from there with an empty memory
+    ! ==============================================================
+    IF ( IFLAG .EQ. -1 .AND. nrestart .LT. nrestart_max ) THEN
+      nrestart = nrestart + 1
+      if ( ionode ) WRITE ( stdout , '(a,i2,a,i2,a)' ) &
+        'line search failed : LBFGS restarted from the current point (',nrestart,'/',nrestart_max,')'
+      IFLAG = 0
+      CALL LBFGS(N,M,X,F,G,DIAGCO,DIAG,IPRINT,EPS,XTOL,W,IFLAG)
+    ENDIF
     IF(IFLAG.LE.0) THEN 
       Eis=u_tot 
       IF(IFLAG.EQ.0) THEN
