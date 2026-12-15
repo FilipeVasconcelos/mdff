@@ -1,3 +1,19 @@
 ex02  : Calculation of total energy of LJ clusters. 
         Reference structures and energies from : 
         The Cambridge Cluster Database http://www-wales.ch.cam.ac.uk/CCD.html
+
+config/ : N (global minimum of LJ_N, N = 3..150), Ni (lowest icosahedral
+          minimum when the global one is not icosahedral), REFERENCE (CCD
+          energies), control file
+
+execute :
+./run
+
+./run computes the 147 global minima (N = 3..149) and the 8 icosahedral
+minima, writes runs/energies.dat (label N E(code) E(CCD) diff), draws ex02.png
+(E/N, second difference D2E(N), |E(code)-E(CCD)| versus N) and prints a summary:
+maximum deviation from the CCD (expected ~1e-6 eps, the rounding of the
+reference), global versus icosahedral minima, magic numbers (13 19 23 ... 55 ... 147).
+
+ex02.ipynb (in French) explains the results: agreement with the CCD,
+volume + surface energy, magic numbers, non-icosahedral global minima.

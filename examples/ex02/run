@@ -1,60 +1,102 @@
 #!/bin/bash
-
-exemdff=mdff.x
-
-echo "EXAMPLE 2 : calculation of total energy of LJ clusters"
+# =====================================================
+# user settings
+exemdff=mdff.x                   # name in PATH or full path
+nmin=3                          # cluster sizes nmin..nmax
+nmax=149
+show=false                      # true: also open the figure in a gnuplot window
+# =====================================================
+# outputs:
+#   runs/energies.dat : label N E(code) E(CCD) E(code)-E(CCD)   (LJ reduced units, eps = sigma = 1)
+#   ex02.png          : E/N, second difference D2E(N) and |E(code)-E(CCD)| versus N
+#   summary printed at the end
+echo "-----------------------------------------------------------------"
+echo "EXAMPLE 2 : total energy of the Lennard-Jones clusters LJ${nmin}-LJ${nmax}"
 echo "reference structures and energies from :"
-echo "The Cambridge Cluster Database"
-echo "http://www-wales.ch.cam.ac.uk/CCD.html" 
-echo ""
-
+echo "The Cambridge Cluster Database http://www-wales.ch.cam.ac.uk/CCD.html"
+echo "-----------------------------------------------------------------"
+if ! command -v ${exemdff} > /dev/null
+then
+    echo "executable ${exemdff} not found"
+    exit 1
+fi
+rootexample=${PWD}
 rm -rf runs
 mkdir runs
 cd runs
-echo "N (atoms)      mdff.x       CCD          diff"
-for (( cluster=3;cluster<150;cluster++)) 
+
+# one static calculation per cluster: label = N (global minimum) or Ni (icosahedral minimum)
+energy () {
+    local label=$1 n=${1%i}
+    {
+        echo ${n}
+        echo "CLUSTER_LJ"
+        echo "100.0   0.0   0.0"
+        echo "  0.0 100.0   0.0"
+        echo "  0.0   0.0 100.0"
+        echo "1"
+        echo "A"
+        echo ${n}
+        echo "Cartesian"
+        awk '{print "A",$1,$2,$3}' ${rootexample}/config/${label}
+    } > POSFF
+    ${exemdff} ${rootexample}/config/control.F > stdout_${label}
+    e=$(grep "Etot" stdout_${label} | tail -n 1 | awk '{print $NF}')
+    ref=$(awk -v l=${label} '$1==l {print $2}' ${rootexample}/config/REFERENCE)
+    awk -v l=${label} -v n=${n} -v e=${e} -v r=${ref} \
+        'BEGIN { printf "%-6s %4d %16.6f %16.6f %12.2e\n", l, n, e, r, e-r }' >> energies.dat
+}
+
+echo "# label  N    E(code)          E(CCD)          E(code)-E(CCD)" > energies.dat
+for (( n=${nmin}; n<=${nmax}; n++ ))
 do
-
-	echo "$cluster"               > tmp.file
-	echo "CLUSTER_LJ"            >> tmp.file
-	echo "100.000   0.0 0.0 "    >> tmp.file
-	echo "0.0 100.000   0.0 "    >> tmp.file
-	echo "0.0 0.0 100.000  0.0 " >> tmp.file
-	echo "1"                     >> tmp.file
-	echo "A"                     >> tmp.file
-	echo $cluster                >> tmp.file
-	echo "Cartesian"             >> tmp.file
-	awk '{print "A",$1,$2,$3}' ../config/$cluster >> tmp.file 
-	mv tmp.file POSFF
-
-
-	$exemdff ../config/control.F > stdout
-        echo "$cluster $(grep "Etot" stdout | tail -n 1 | awk '{print $NF}') $(grep " $cluster " ../config/REFERENCE| awk '{print $2}') " | awk '{printf(" %4i %16.5f %12.5f %12.5f\n",$1,$2,$3,$2-$3)}'
-
+    [ -f ${rootexample}/config/${n} ] && energy ${n}
 done
-
-echo " "
-echo "Lowest energy icosahedral minima at sizes with non-icosahedral global minima. " 
-echo " " 
-echo "N (atoms)      mdff.x       CCD          diff"
-for cluster in 38 75 76 77 98 102  103  104
+# lowest icosahedral minima at sizes whose global minimum is not icosahedral
+for label in 38i 75i 76i 77i 98i 102i 103i 104i
 do
-	echo "$cluster" > tmp.file
-        echo "CLUSTER_LJ" >> tmp.file
-	echo "100.000   0.0 0.0 " >> tmp.file
-	echo "0.0 100.000   0.0 " >> tmp.file
-	echo "0.0 0.0 100.000  0.0 " >> tmp.file
-	echo "1" >> tmp.file
-        echo "A" >> tmp.file
-        echo $cluster >> tmp.file
-	echo "Cartesian"             >> tmp.file
-        awk '{print "A",$1,$2,$3}' ../config/$((cluster))i >> tmp.file
-        mv tmp.file POSFF
-
-        $exemdff ../config/control.F > stdout
-	echo " "$((cluster))i" `grep "Etot" OSZIFF | awk '{print $18}'` `grep " $((cluster))i " ../config/REFERENCE| awk '{print $2}'` " | awk '{printf(" %4s %16.5f %12.5f %12.5f\n",$1,$2,$3,$2-$3)}'
+    n=${label%i}
+    (( n >= nmin && n <= nmax )) && energy ${label}
 done
+cd ${rootexample}
 
-cd ..
+# ---------------------------------------------------------------------------
+# figure
+cat > plot << 'eof'
+#!/usr/bin/gnuplot
+f = "runs/energies.dat"
+gm = "< awk '$1 !~ /i/' runs/energies.dat"
+ico = "< awk '$1 ~ /i/' runs/energies.dat"
+d2 = "< awk '$1 !~ /i/ {n[++k]=$2; e[k]=$3} END {for (i=2;i<k;i++) if (n[i+1]==n[i]+1 && n[i-1]==n[i]-1) print n[i], e[i+1]+e[i-1]-2*e[i]}' runs/energies.dat"
+set multiplot layout 3,1 title "Example 2: Lennard-Jones clusters, code versus Cambridge Cluster Database"
+set grid; set key top right
+set ylabel "E/N ({/Symbol e})"
+plot gm u 2:($4/$2) w l lc rgb "#888888" lw 2 t "CCD (global minima)", \
+     gm u 2:($3/$2) w p pt 7 ps 0.5 lc rgb "#257de0" t "code", \
+     ico u 2:($3/$2) w p pt 6 ps 1.0 lc rgb "#f47230" t "code, icosahedral minima"
+set ylabel "D_2E(N) ({/Symbol e})"
+set key off
+plot d2 u 1:2 w lp pt 7 ps 0.4 lc rgb "#257de0", 0 w l lc rgb "#888888" notitle
+set ylabel "|E(code) - E(CCD)| ({/Symbol e})"; set xlabel "N (atoms)"
+set logscale y; set format y "10^{%T}"
+plot f u 2:(abs($5) > 0 ? abs($5) : 1e-12) w p pt 7 ps 0.5 lc rgb "#257de0"
+unset multiplot
+eof
+gnuplot -e 'set term pngcairo size 1000,1100 font ",10"; set output "ex02.png"' plot && echo "figure: ex02.png"
+${show} && gnuplot -persist -e 'set term x11' plot
 
-
+# ---------------------------------------------------------------------------
+# summary
+echo
+awk '!/^#/ { k++; d = ($5 < 0 ? -$5 : $5); if (d > dmax) { dmax = d; lmax = $1 }; if (d > 1e-5) bad++ }
+     END { printf "%d clusters computed, max |E(code)-E(CCD)| = %.1e eps (LJ%s)\n", k, dmax, lmax;
+           printf "%s\n", bad ? bad " clusters differ by more than 1e-5 eps" : "all energies agree with the CCD to better than 1e-5 eps" }' runs/energies.dat
+echo
+echo "global minimum versus lowest icosahedral minimum (eps):"
+awk '!/^#/ { if ($1 ~ /i/) ico[$2] = $3; else gm[$2] = $3 }
+     END { printf "  %4s %12s %12s %10s\n", "N", "global", "icosahedral", "gap";
+           for (n in ico) printf "  %4d %12.5f %12.5f %10.5f\n", n, gm[n], ico[n], ico[n]-gm[n] }' runs/energies.dat | sort -n
+echo
+echo "magic numbers (D2E(N) = E(N+1)+E(N-1)-2E(N) > 1.5 eps: especially stable sizes):"
+awk '!/^#/ && $1 !~ /i/ {n[++k]=$2; e[k]=$3}
+     END {for (i=2;i<k;i++) if (n[i+1]==n[i]+1 && n[i-1]==n[i]-1 && e[i+1]+e[i-1]-2*e[i] > 1.5) printf " %d", n[i]; print ""}' runs/energies.dat
