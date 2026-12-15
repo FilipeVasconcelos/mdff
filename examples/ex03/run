@@ -1,28 +1,82 @@
 #!/bin/bash
-rootexample=${PWD}
-exemdff=mdff.x
-
+# =====================================================
+# user settings
+exemdff=mdff.x                   # name in PATH or full path
+nmin=3                          # cluster sizes for ./run without argument
+nmax=13
+ntrial=100                      # random starts per size (./run without argument)
+seed=2024                       # random seed (empty: different at each run)
+show=false                      # true: also open the figure in a gnuplot window
+# =====================================================
+# usage:
+#   ./run      : LJ3..LJ13, ${ntrial} random starts each, relaxed with LBFGS;
+#                counts how often the global minimum is found
+#   ./run N    : LJN, random starts until the global minimum is found (N <= 13)
+# outputs:
+#   runs/N/history.dat : trial E(local minimum) E(best so far)
+#   runs/N/best.xyz    : best structure
+#   runs/summary.dat   : N E(target) E(best) hits trials
+#   ex03.png           : success rate and local minima energies versus N
 echo "-----------------------------------------------------------------"
-echo "EXAMPLE 3 : "
-echo "Global optimisation of clusters"
-echo "Random structures are generated"
-echo "and Local minima ( lbfgs, as in mdff23 ) are found for each of them"
-echo "better method has to be used for larger cluster"
+echo "EXAMPLE 3 : search for the global minimum of LJ clusters"
+echo "random structures are relaxed to the nearest local minimum (LBFGS)"
+echo "target energies: Hoare and Pal, Adv. Phys. 20, 161 (1971) / CCD"
 echo "-----------------------------------------------------------------"
-
-rep=runs
-if [ -d $rep ] 
+if ! command -v ${exemdff} > /dev/null
 then
-	rm -r $rep 
-	mkdir -p $rep
-else
-	mkdir -p $rep
+    echo "executable ${exemdff} not found"
+    exit 1
 fi
-cd $rep
-	cp ${rootexample}/config/control_opt.F .
-	cp ${rootexample}/config/run.py .
-	./run.py --natm $1
-        fftoxyz.py -i ISCFF.min -o ISCFF.xyz
-        rasmol -ballstick -xyz ISCFF.xyz 
-cd ..
+export EXEMDFF=${exemdff}
+rootexample=${PWD}
+seedopt=${seed:+--seed ${seed}}
 
+if [ $# -eq 1 ]
+then
+    rm -rf runs/$1
+    mkdir -p runs/$1
+    cd runs/$1
+    cp ${rootexample}/config/control_opt.F .
+    python3 ${rootexample}/config/random_clusters.py --natm $1 ${seedopt}
+    echo "best structure: runs/$1/best.xyz"
+    exit 0
+fi
+
+rm -rf runs
+mkdir runs
+echo "# N  E(target)  E(best)  hits  trials" > runs/summary.dat
+for (( n=${nmin}; n<=${nmax}; n++ ))
+do
+    mkdir runs/${n}
+    cd runs/${n}
+    cp ${rootexample}/config/control_opt.F .
+    python3 ${rootexample}/config/random_clusters.py --natm ${n} --nconf ${ntrial} --all ${seedopt} > log
+    target=$(awk 'NR==1 {print $NF}' log)
+    awk -v n=${n} -v t=${target} '!/^#/ { k++; if (($2-t)^2 < 1e-8) h++; b=$3 }
+         END { printf "%3d %12.6f %12.6f %5d %5d\n", n, t, b, h, k }' history.dat >> ../summary.dat
+    cd ${rootexample}
+done
+
+# ---------------------------------------------------------------------------
+# figure
+cat > plot << 'eof'
+#!/usr/bin/gnuplot
+set multiplot layout 2,1 title "Example 3: random starts + LBFGS for LJ_N clusters"
+set grid; set xrange [2.5:13.5]; set xtics 1
+set ylabel "global minimum found (%)"; set yrange [0:105]; set key off
+plot "runs/summary.dat" u 1:(100.*$4/$5) w lp pt 7 ps 1 lc rgb "#257de0"
+set ylabel "E(local minimum) / N ({/Symbol e})"; set xlabel "N (atoms)"; set autoscale y
+set key bottom left
+plot for [n=3:13] sprintf("runs/%d/history.dat", n) u (n+0.25*(rand(0)-0.5)):($2/n) w p pt 7 ps 0.4 lc rgb "#99257de0" notitle, \
+     "runs/summary.dat" u 1:($2/$1) w p pt 6 ps 2 lc rgb "#f47230" t "global minimum (CCD)"
+unset multiplot
+eof
+gnuplot -e 'set term pngcairo size 900,900 font ",10"; set output "ex03.png"' plot && echo "figure: ex03.png"
+${show} && gnuplot -persist -e 'set term x11' plot
+
+# ---------------------------------------------------------------------------
+# summary
+echo
+echo "   N     E(target)       E(best)   global minimum found"
+awk '!/^#/ { printf "%4d %13.6f %13.6f   %4d / %d trials  %s\n", $1, $2, $3, $4, $5, ($3-$2)^2 < 1e-8 ? "" : "<- not found" }' runs/summary.dat
+echo "(energies in epsilon; best structures in runs/N/best.xyz)"

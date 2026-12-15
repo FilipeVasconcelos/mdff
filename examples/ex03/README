@@ -1,0 +1,18 @@
+ex03  : search for the global minimum of LJ clusters (N = 3..13).
+        Random structures are relaxed to the nearest local minimum with LBFGS;
+        target energies from Hoare and Pal, Adv. Phys. 20, 161 (1971) / CCD.
+
+config/ : control file, random_clusters.py (same file in mdff and mdff23:
+          writes each random start in TRAJFF, runs the code, keeps the best)
+
+execute :
+./run       LJ3..LJ13, 100 random starts each: success rate per size
+./run N     LJN, random starts until the global minimum is found
+
+./run writes runs/N/history.dat (energy of each local minimum), runs/N/best.xyz,
+runs/summary.dat, draws ex03.png (success rate and local minima versus N) and
+prints the summary. What to look at: 100 % for N <= 5 (one minimum), a few %
+for N >= 10; LJ6 almost always ends in the capped trigonal bipyramid.
+
+ex03.ipynb (in French) explains LBFGS, the success rates and the landscape of
+local minima.
