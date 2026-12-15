@@ -12,3 +12,12 @@ code (energy, Ewald sums, Tang-Toennies damping, field, induced dipoles,
 forces, stress tensor) and checks each one numerically with an independent
 numpy implementation (finite differences, alpha independence, comparison with
 the code at step 0 when mdff/OSZIFF exists). Needs numpy only, runs in ~1 min.
+
+pim_jax.ipynb (in French) rewrites the same PIM with JAX (automatic
+differentiation): only the energy is coded; field, self-consistent dipoles
+(implicit differentiation), forces and gradients with respect to the model
+parameters follow. It fits the PIM parameters on dipoles (chi_D) and forces
+(chi_F), recovers known parameters, and compares the ex12 PIM with a CP2K PBE
+calculation with maximally localised Wannier centres (config/cp2k_wannier/:
+input wannier.inp, outputs wannier.xyz and forces.dat).
+Needs jax, scipy and matplotlib (pip install "jax[cpu]" scipy matplotlib), ~2 min.
