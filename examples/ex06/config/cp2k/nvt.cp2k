@@ -1,0 +1,82 @@
+# Example 6 : LJ argon, NVT Nose-Hoover (one thermostat), CP2K (FIST) reference
+# same parameters as mdff (control_md.F) and DL_POLY (CONTROL)
+&GLOBAL
+  PROJECT_NAME argon
+  RUN_TYPE     MD
+  PRINT_LEVEL  LOW
+&END GLOBAL
+&MOTION
+  &MD
+    ENSEMBLE    NVT
+    STEPS       40000
+    TIMESTEP    6.0                 ! fs  (mdff dt = 0.006 ps)
+    TEMPERATURE 119.8               ! K
+    &THERMOSTAT
+      TYPE NOSE
+      REGION GLOBAL
+      &NOSE
+        LENGTH  1                   ! a single Nose-Hoover thermostat
+        TIMECON 2000.0              ! fs  (mdff timesca_thermo = 2 ps)
+      &END NOSE
+    &END THERMOSTAT
+  &END MD
+  &PRINT
+    &TRAJECTORY
+      &EACH
+        MD 5
+      &END EACH
+    &END TRAJECTORY
+    &CELL
+      &EACH
+        MD 5
+      &END EACH
+    &END CELL
+    &STRESS
+      &EACH
+        MD 100
+      &END EACH
+    &END STRESS
+    &VELOCITIES  OFF
+    &END VELOCITIES
+    &RESTART_HISTORY OFF
+    &END RESTART_HISTORY
+  &END PRINT
+&END MOTION
+&FORCE_EVAL
+  METHOD FIST
+  STRESS_TENSOR ANALYTICAL
+  &MM
+    &FORCEFIELD
+      SHIFT_CUTOFF .FALSE.          ! truncated, not shifted (as mdff and DL_POLY)
+      &CHARGE
+        ATOM   Ar
+        CHARGE 0.0
+      &END CHARGE
+      &NONBONDED
+        &LENNARD-JONES
+          ATOMS   Ar Ar
+          EPSILON [eV] 0.010323576
+          SIGMA   [angstrom] 3.405
+          RCUT    [angstrom] 8.5
+        &END LENNARD-JONES
+      &END NONBONDED
+    &END FORCEFIELD
+    &POISSON
+      &EWALD
+        EWALD_TYPE NONE
+      &END EWALD
+    &END POISSON
+  &END MM
+  &SUBSYS
+    &CELL
+      ABC 22.8776 22.8776 22.8776
+    &END CELL
+    &TOPOLOGY
+      COORD_FILE_NAME   argon.xyz
+      COORD_FILE_FORMAT XYZ
+    &END TOPOLOGY
+    &KIND Ar
+      MASS 39.95
+    &END KIND
+  &END SUBSYS
+&END FORCE_EVAL

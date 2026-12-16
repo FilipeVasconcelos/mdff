@@ -1,1 +1,18 @@
-ex06  : NVT (Nose Hoover) lennard jones argon (against DLPOLY) 
+ex06  : NVT (Nose Hoover) lennard jones liquid argon, 256 atoms, 119.8 K, 240 ps
+        compared with DL_POLY and CP2K (same thermostat, tau = 2 ps)
+
+config/ : control_md / control_gr (mdff), POSFF ; CONFIG CONTROL FIELD (DL_POLY) ;
+          cp2k/nvt.cp2k, cp2k/argon.xyz (CP2K)
+
+execute :
+./run
+
+./run runs the codes found in PATH (exemdff, exedlpoly, execp2k at the top), writes
+<code>/thermo.dat (t, T, H/N, E/N, U/N, P; H = conserved quantity) and <code>/gr.dat,
+draws ex06.png (T, U, H, P versus time) and ex06_gr.png (g(r) of the three codes) and
+prints the averages. g(r) of CP2K is computed by the code from the CP2K trajectory.
+What to look at: same <T>, <U>, <P> and g(r) in the three codes, H constant,
+sT/<T> close to the canonical value sqrt(2/3N) = 0.051.
+
+ex06.ipynb (in French) explains the Nose-Hoover thermostat, the canonical
+fluctuations, the thermostat oscillations and g(r).
