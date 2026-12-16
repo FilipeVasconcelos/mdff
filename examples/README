@@ -54,3 +54,6 @@ ex21: LJ argon NVT with the CSVR thermostat (stochastic velocity rescaling) agai
 
 ex22: fit of the SiO2 PIM (ex12) on DFT data: Wannier dipoles and forces from CP2K PBE,
       two-step and joint fits with JAX (notebook ex22.ipynb, same as mdff23 ex22)
+
+ex23: LJ argon, the integrators nve-vv, nve-be, nve-lfq, nvt-and, nvt-nhc2, npe-vv :
+      <T>, Htot conservation, Berendsen NPE equilibration (same as mdff23 ex23)

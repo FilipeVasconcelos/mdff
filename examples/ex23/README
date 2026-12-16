@@ -1,0 +1,42 @@
+Example 23: Lennard-Jones argon, the integrators
+
+256 Ar atoms (fcc), 90 K, dt = 2 fs, 10 ps per run, smooth (linear) truncation.
+Six runs from the same POSFF, one per integrator :
+  run_nve-vv   : velocity verlet (reference), velocities rescaled during the first 1000 steps
+  run_nve-be   : Beeman, same equilibration
+  run_nve-lfq  : velocity verlet during the equilibration, then leap-frog
+  run_nvt-and  : Andersen thermostat, nuandersen = 5 ps^-1
+                 (each atom gets a new Maxwell-Boltzmann velocity with probability nu*dt per step)
+  run_nvt-nhc2 : Nose-Hoover chain of two thermostats (Frenkel and Smit), timesca_thermo = 0.1 ps
+  run_npe-vv   : Berendsen barostat (press = 0.1 GPa, tauPberendsen = 0.01 ps) together with
+                 velocity rescaling during the first 2500 steps, then NVE at fixed volume
+
+Outputs :
+  run_<integrator>/ene : t(ps) T(K) Etot(eV) Htot(eV) P(GPa) V(A^3)
+  integrators.png      : T, Htot, P and V versus time
+  a summary table (averages over the last 5 ps) printed at the end of ./run
+
+What to look at :
+  - nve-vv, nve-be, nve-lfq : same <T> and <P>, Htot flat after the equilibration
+    (drift ~1e-5 eV over 5 ps)
+  - nvt-and and nvt-nhc2 : <T> close to 90 K ; for nvt-nhc2 the conserved quantity
+    Htot (Etot + thermostat energy) is flat ; for nvt-and there is no conserved quantity
+  - npe-vv : P goes to 0.1 GPa and the volume grows (~9250 -> ~9920 A^3) during the
+    equilibration, then the volume stays fixed
+
+The runs use random numbers (initial velocities, Andersen collisions) : the two codes
+give the same averages within the fluctuations, not the same trajectories.
+
+more details in config/ :
+control_nve-vv.F
+control_nve-be.F
+control_nve-lfq.F
+control_nvt-and.F
+control_nvt-nhc2.F
+control_npe-vv.F
+POSFF
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
+
+Same example as mdff23 examples/ex23.
