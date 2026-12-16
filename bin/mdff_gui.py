@@ -1,11 +1,11 @@
-#!/usr/bin/python
-# -*- coding: iso-8859-1 -*-
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 # 
-import Tkinter as tk
-import ttk 
-import tkFileDialog
-import tkMessageBox
-import tkFont
+import tkinter as tk
+from tkinter import ttk
+from tkinter import filedialog as tkFileDialog
+from tkinter import messagebox as tkMessageBox
+from tkinter import font as tkFont
 import sys
 import os
 import signal
@@ -16,12 +16,13 @@ import matplotlib
 import random
 matplotlib.use('TkAgg')
 from matplotlib.figure import Figure
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2TkAgg
-from distutils.spawn import find_executable
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+from shutil import which as find_executable
 
 # local libs
 from create_control_file import get_control_file, namelist_all, all_values_allowed, integrator_allowed,default_values
-from poszi import read_OSZIFF,averaging,format_filename,plot_quant2,plot_quant,units
+from poszi import read_OSZIFF,averaging,format_filename,units,name_quant
+import numpy as np
 from config import Config
 from config import Ion
 
@@ -36,7 +37,8 @@ class MApp(tk.Frame):
         w, h = self.parent.winfo_screenwidth(), root.winfo_screenheight()
         self.parent.geometry("%dx%d+0+0" % (w, h))
         self.pack()
-        self.global_path='/home/filipe/dev/github/mdff'
+        # mdff root directory (this script lives in mdff/bin)
+        self.global_path=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.doc_path=self.global_path+'/doc'
         self.exe_path=tk.StringVar(None)
         self.exe_path.set(find_executable('mdff.x'))
@@ -194,6 +196,8 @@ class MApp(tk.Frame):
         self.txt_control.bind("<Any-ButtonRelease>", self.highlight_control)
 
         file = open(self.control_path.get(), 'a+')
+        file.seek(0)
+
         if file != None:
             content = file.read()
             self.txt_control.delete('1.0','end')
@@ -288,7 +292,7 @@ class MApp(tk.Frame):
         xscroll.grid(row=1,column=0,sticky=tk.W+tk.E,pady=5)
         yscroll.grid(row=0,column=2,sticky=tk.N+tk.S,padx=5)
 
-        file = open(self.posff_path.get(), 'rb')
+        file = open(self.posff_path.get(), 'r')
         if file != None:
             content = file.read()
             self.txt_posff.delete('1.0','end')
@@ -301,7 +305,7 @@ class MApp(tk.Frame):
         filename='control_'+calc+'.F'
         if calc in ["full",'empty','stochio'] :
             get_control_file(calc,default_values,None,default_values,None,default_values,None)
-            file = open(filename, 'rb')
+            file = open(filename, 'r')
             if file != None:
                 content = file.read()
                 self.txt_control.delete('1.0','end')
@@ -401,7 +405,7 @@ class MApp(tk.Frame):
             kpotential = 'BMHFTD'
             kcontrol='BMHFTD'
         get_control_file(calc,self.control_values,kcontrol,self.md_values,kintegration,self.field_values,kpotential)
-        file = open(filename, 'rb')
+        file = open(filename, 'r')
         if file != None:
             content = file.read()
             self.txt_control.delete('1.0','end')
@@ -656,22 +660,22 @@ class MApp(tk.Frame):
             w    =[  float(self.c1param.get()) , float(self.c2param.get()) ,float(self.c3param.get()) ]
        
         ions=[]
-        conf = Config(ions=ions,u=u,v=v,w=w,system='randomPY',natm=self.nions.get(),ntype=len(atype),types=atype, natmpertype = itype, coord_format='Direct')
+        conf = Config(ions=ions,u=u,v=v,w=w,system='randomPY',nion=self.nions.get(),ntype=len(atype),types=atype, natmpertype = itype, coord_format='Direct')
         
-        for ia in range(conf.natm):
+        for ia in range(conf.nion):
                 conf.ions.append (  Ion ( index_ion=ia ) )
 
         conf.typeinfo_init()
 
         # random structure in the box
-        for ia in range(conf.natm):
+        for ia in range(conf.nion):
             x = random.random()
             y = random.random()
             z = random.random()
             conf.move(ia,pos=[x,y,z])
 
         conf.write_POSFF('POSFF.randomPY')
-        file = open('POSFF.randomPY', 'rb')
+        file = open('POSFF.randomPY', 'r')
         if file != None:
             content = file.read()
             self.txt_posff.delete('1.0','end')
@@ -782,12 +786,12 @@ class MApp(tk.Frame):
     #----------------------------------------------------------------------
     def _add_ion_to_list(self):
         if self.atype.get() != "" and self.itype.get() != 0:
-            print "adding type",self.atype.get(),self.itype.get()
+            print("adding type",self.atype.get(),self.itype.get())
             self.lb_type.insert (tk.END, (self.atype.get(),self.itype.get()))
             self.nions.set(0)
             for l in self.lb_type.get(0,tk.END):
                 self.nions.set(self.nions.get()+l[1])
-            print "current number of total ions ",self.nions.get()
+            print("current number of total ions ",self.nions.get())
 
     #----------------------------------------------------------------------
     def _apropos(self):
@@ -821,7 +825,7 @@ class MApp(tk.Frame):
         pdf_file_path = self.doc_path + '/' + 'mdff.pdf'
 
         sys_pltfrm = platform.system()
-        print sys_pltfrm
+        print(sys_pltfrm)
         cmd = { 'Linux'  :'xpdf '}
 
         try:
@@ -852,6 +856,7 @@ class MApp(tk.Frame):
     def _select_control_file(self):
         self.control_path.set(tkFileDialog.askopenfilename(title="Select MDff control file",filetypes=[('control files','.F'),('all files','.*')]))
         file = open(self.control_path.get(), 'a+')
+        file.seek(0)
         if file != None:
             content = file.read()
             self.txt_control.delete('1.0','end')
@@ -864,6 +869,7 @@ class MApp(tk.Frame):
     def _select_posff_file(self):
         self.posff_path.set(tkFileDialog.askopenfilename(title="Select MDff POSFF file",filetypes=[('POSFF files','POSFF* CONTFF*'),('all files','*')]))
         file = open(self.posff_path.get(), 'a+')
+        file.seek(0)
         if file != None:
             content = file.read()
             self.txt_posff.delete('1.0','end')
@@ -881,7 +887,7 @@ class MApp(tk.Frame):
 
         os.system("cp "+self.posff_path.get()+" POSFF")
         self.nb.select(2) # show log tab
-        self.proc = subprocess.Popen('mpirun '+self.exe_path.get()+' '+self.control_path.get(), stdout=subprocess.PIPE ,shell=True, preexec_fn=os.setsid)
+        self.proc = subprocess.Popen('mpirun '+self.exe_path.get()+' '+self.control_path.get(), stdout=subprocess.PIPE ,shell=True, preexec_fn=os.setsid, universal_newlines=True)
         while True:
             line = self.proc.stdout.readline()
             if line != '':
@@ -914,7 +920,7 @@ class MApp(tk.Frame):
                 self._save_as()
         elif self.nb.tab(self.nb.select(), "text") == "POSFF":
             if os.path.isfile(self.posff_path.get()) :
-                file_ = open(self.posff_path,'w')
+                file_ = open(self.posff_path.get(),'w')
                 text2save=str(self.txt_posff.get(0.0,tk.END))
                 file_.write(text2save)
                 file_.close
@@ -943,7 +949,7 @@ class MApp(tk.Frame):
 
     #----------------------------------------------------------------------
     def _kill_window(self):
-        print "inside _kill_window"
+        print("inside _kill_window")
         self.tstat.quit()
 
     #----------------------------------------------------------------------
@@ -954,7 +960,8 @@ class MApp(tk.Frame):
             tkMessageBox.showinfo("File missing", "OSZIFF file is missing for analysis")
             return
         if format_filename(filename):
-            self.name_quant,self.alldata = read_OSZIFF(filename)
+            self.name_quant = name_quant
+            self.alldata = read_OSZIFF(filename)
         else:
             raise ValueError('Format of input file doesnt match OSZIFF')
      
@@ -963,9 +970,10 @@ class MApp(tk.Frame):
         else:
             lp = int( self.last_points.get() )
 
-        print lp,self.last_points.get()
+        print(lp,self.last_points.get())
     
-        self.average,self.ainfo=averaging(self.name_quant,self.alldata,lp)
+        self.average=averaging(self.name_quant,self.alldata,lp)
+        self.ainfo=[ (self.name_quant[i],np.mean(l[-lp:]),np.std(l[-lp:])) for i,l in enumerate(self.alldata) if i > 1 ]
 
         self._create_plot() 
         self._average_info()
@@ -1036,10 +1044,9 @@ class MApp(tk.Frame):
         self._new_plot(lp)
         self.canvas = FigureCanvasTkAgg(self.f, self.plot_frame)
         self.canvas.draw()
-        self.canvas.show()
         self.canvas.get_tk_widget().pack(side=tk.TOP,fill=tk.X)
 
-        toolbar = NavigationToolbar2TkAgg(self.canvas, self.plot_frame)
+        toolbar = NavigationToolbar2Tk(self.canvas, self.plot_frame)
         toolbar.update()
         self.canvas._tkcanvas.pack(side=tk.TOP,fill=tk.X)
 

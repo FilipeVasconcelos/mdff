@@ -12,8 +12,8 @@
     - tracer les grandeurs de OSZIFF (via poszi.py).
 
   Dépendances
-    - python 2 (Tkinter, ttk, tkFileDialog : le script n'est pas encore
-      porté en python 3), matplotlib (backend TkAgg)
+    - python 3 avec tkinter (paquet python3-tk sous Debian/Ubuntu),
+      numpy et matplotlib (backend TkAgg)
     - modules du répertoire bin : create_control_file.py, poszi.py,
       config.py, multilistbox.py (lancer le script depuis bin/ ou ajouter
       bin/ au PYTHONPATH)
@@ -21,10 +21,10 @@
 
   Utilisation
     cd bin/mdff_gui_example
-    python2 ../mdff_gui.py
+    python3 ../mdff_gui.py
 
   bin/mdff_gui_example contient un control.F (NPT Nose-Hoover chain,
   argon LJ, 256 atomes) et le POSFF correspondant pour tester l'interface.
 
-  Remarque : le chemin de la documentation (menu Help) est codé en dur
-  dans mdff_gui.py (self.global_path) ; à adapter.
+  Remarque : le menu Help ouvre doc/mdff.pdf (chemin pris relativement
+  au script, avec xpdf).

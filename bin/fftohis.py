@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 # ===============================================================
 # date       : 11 mars 2022 
 # author     : fmv
