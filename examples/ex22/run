@@ -1,0 +1,80 @@
+#!/bin/bash
+# =====================================================
+# user settings
+description="Example 22: fit of the SiO2 PIM (ex12) on DFT\nWannier dipoles and forces (CP2K PBE)"
+exemdff=mdff.x                   # name in PATH or full path
+runmdff="mpirun -np 4"                 # how to launch it
+execp2k=cp2k.psmp               # CP2K with MPI (or cp2k.ssmp, then set runcp2k accordingly)
+runcp2k="env OMP_NUM_THREADS=1 mpirun -np 4"
+md=true                         # 1) MD runs with the ex12 PIM -> configurations
+cp2k=false                      # 2) DFT single points (about 2-3 min per configuration on 4 cores)
+# states: temperature (K) and cell scaling factor (1.00 = ex12 density, 2.80 g/cm3)
+states="1500:1.00 2500:1.00 3500:1.00 4500:1.00 2500:1.05 3500:1.05 4500:1.05 2500:0.97 3500:0.97 4500:0.97"
+# =====================================================
+# outputs:
+#   md/T<T>_L<L>/            : MD run (4000 steps, frames every 1000 steps in TRAJFF)
+#   dft/conf_T<T>_L<L>_f<k>/ : the last three frames of each run (frame.posff),
+#                              with cp2k=true also sp.inp, wannier.xyz (Wannier centres) and forces.dat
+#   the notebook ex22.ipynb reads ./dft if it holds CP2K results, else config/dft (reference data)
+rootexample=${PWD}
+natm=102
+nl=$((natm+9))                  # lines per frame in POSFF / TRAJFF
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+
+if $md
+then
+    if ! command -v ${exemdff} > /dev/null; then echo "mdff: executable ${exemdff} not found"; exit 1; fi
+    rm -rf md dft
+    mkdir -p md dft
+    for st in ${states}
+    do
+        T=${st%:*}; L=${st#*:}
+        d=md/T${T}_L${L}
+        mkdir -p ${d}
+        # scaled cell and positions
+        awk -v l=${L} 'NR>=3 && NR<=5 { printf "%.12f %.12f %.12f\n", $1*l, $2*l, $3*l; next }
+             NR>=10 && NF==4 { printf "%s %.12f %.12f %.12f\n", $1, $2*l, $3*l, $4*l; next } { print }' \
+             config/mdff/POSFF > ${d}/POSFF
+        sed "s/@TEMP@/${T}.0/" config/mdff/control_md.F > ${d}/control_md.F
+        (cd ${d} && ${runmdff} ${exemdff} control_md.F > stdout_md 2>&1)
+        nf=$(( $(wc -l < ${d}/TRAJFF) / nl ))
+        if [ ${nf} -lt 4 ]
+        then
+            echo "T = ${T} K, L x ${L} : run stopped after ${nf} frame(s) (see ${d}/stdout_md), state skipped"
+            continue
+        fi
+        for k in 1 2 3
+        do
+            c=dft/conf_T${T}_L${L}_f${k}
+            mkdir -p ${c}
+            f=$((nf-3+k))
+            sed -n "$(( (f-1)*nl+1 )),$(( f*nl ))p" ${d}/TRAJFF > ${c}/frame.posff
+        done
+        echo "T = ${T} K, L x ${L} : 3 configurations"
+    done
+fi
+
+if $cp2k
+then
+    if ! command -v ${execp2k} > /dev/null; then echo "cp2k: executable ${execp2k} not found"; exit 1; fi
+    for c in dft/conf_*
+    do
+        abc=$(awk 'NR==3{a=$1} NR==4{b=$2} NR==5{print a, b, $3}' ${c}/frame.posff)
+        awk 'NR>=10 && NF>=4 { printf "      %s %s %s %s\n", $1, $2, $3, $4 }' ${c}/frame.posff > ${c}/coord
+        awk -v abc="${abc}" -v f=${c}/coord '/@COORD@/ { while ((getline l < f) > 0) print l; next }
+             { sub(/@ABC@/, abc); print }' config/cp2k/wannier.inp > ${c}/sp.inp
+        rm ${c}/coord
+        (cd ${c} && ${runcp2k} ${execp2k} -i sp.inp -o sp.out > /dev/null 2>&1)
+        if grep -q "SCF run converged" ${c}/sp.out && [ -f ${c}/forces.dat ]
+        then echo "${c} : CP2K done"
+        else echo "${c} : CP2K FAILED (see ${c}/sp.out)"
+        fi
+    done
+fi
+
+echo "----------------------------------------"
+echo "configurations with DFT data in ./dft : $(ls dft/conf_*/forces.dat 2>/dev/null | wc -l)"
+echo "reference data in config/dft          : $(ls config/dft/conf_*/forces.dat | wc -l)"
+echo "next: open ex22.ipynb (needs jax, scipy, matplotlib)"

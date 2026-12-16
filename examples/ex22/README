@@ -1,0 +1,26 @@
+Example 22: fit of the SiO2 polarizable ion model (PIM of ex12) on DFT data,
+following Aguado, Madden, Salanne et al. (Faraday Discuss. 124, 171 (2003);
+Theor. Chem. Acc. 131, 1143 (2012)).
+
+1. MD runs with the ex12 PIM at several temperatures and densities give
+   condensed-phase configurations (run: md=true, about 1 min per state).
+2. CP2K PBE single points on each configuration give the forces and, after
+   localisation of the orbitals in maximally localised Wannier functions, one
+   dipole per ion (run: cp2k=true, 2-3 min per configuration on 4 cores;
+   input config/cp2k/wannier.inp).
+3. ex22.ipynb (in French) fits the PIM parameters (alpha_O, Tang-Toennies
+   damping b and c for O<-O and O<-Si, BMHFTD A and B for O-O and O-Si) on the
+   Wannier dipoles (chi_D) and DFT forces (chi_F) with exact gradients from JAX
+   (automatic differentiation, implicit differentiation through the
+   self-consistent dipoles), compares the two-step and the joint fits on a test
+   set, and prints the fitted parameters as mdff / mdff23 control-file lines.
+
+The notebook reads ./dft when it holds CP2K results, else the reference data
+in config/dft (22 configurations, 8 states from 1500 to 4500 K and 2.42 to
+3.07 g/cm3, made with mdff). Needs jax, scipy, matplotlib
+(pip install "jax[cpu]" scipy matplotlib), about 10 min on 4 cores.
+The JAX PIM is explained in examples/ex12/pim_jax.ipynb.
+
+Note: with the ex12 PIM, the 3500 K and 4500 K runs at the highest density
+can end in a polarization catastrophe; the run script then skips the state.
+The same example and notebook are in mdff/examples/ex22 and mdff23/examples/ex22.
