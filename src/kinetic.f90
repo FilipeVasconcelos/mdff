@@ -223,35 +223,49 @@ SUBROUTINE rescale_volume (quite)
   USE config,                   ONLY :  natm , rx, ry, rz , simu_cell
   USE md,                       ONLY :  dt , press , tauPberendsen
   USE io,                       ONLY :  ionode , stdout
-  USE cell,                     ONLY :  lattice, dirkar, kardir
-  USE thermodynamic,            ONLY :  pressure_tot!, calc_thermo
+  USE cell,                     ONLY :  lattice
+  USE thermodynamic,            ONLY :  pressure_tot, calc_thermo, u_tail, ptail, pvtail
+  USE control,                  ONLY :  lcoulomb , longrange
+  USE coulomb,                  ONLY :  km_coul , alphaES
+  USE kspace,                   ONLY :  kpoint_sum_scale
 
   implicit none
   ! global
   integer, intent(in) :: quite
   ! local
   integer :: ia
-  real(kind=dp) :: P, lambda, lambda3
+  real(kind=dp) :: P, lambda, lambda3, omega_old, fv
 
-  !CALL calc_thermo()
+  ! current pressure ( forces and velocities of this step )
+  CALL calc_thermo
   P = pressure_tot
 
   lambda  = ( 1.0_dp - (dt / tauPberendsen) * ( press - P ) ) 
   lambda3 = lambda ** ( 1.0d0 / 3.0d0 )
   !print*,lambda3,P,press
 
+  omega_old = simu_cell%omega
   simu_cell%A(:,1) = simu_cell%A(:,1) * lambda3 ! A
   simu_cell%A(:,2) = simu_cell%A(:,2) * lambda3 ! B
   simu_cell%A(:,3) = simu_cell%A(:,3) * lambda3 ! C
-
-  CALL kardir ( natm , rx , ry , rz , simu_cell%B ) 
   CALL lattice ( simu_cell )
+
+  ! cartesian positions follow the cell ( the direct coordinates are unchanged ).
+  ! before, the direct coordinates were also multiplied by lambda3 and the
+  ! positions were dilated by lambda3**2
   do ia = 1, natm
     rx(ia) = rx(ia) * lambda3
     ry(ia) = ry(ia) * lambda3
     rz(ia) = rz(ia) * lambda3
   enddo
-  CALL dirkar ( natm , rx , ry , rz , simu_cell%A )
+
+  ! ewald k vectors and long range correction follow the cell ( as in npt-nhcnp )
+  if ( lcoulomb .and. longrange .eq. 'ewald' ) &
+  CALL kpoint_sum_scale ( km_coul , alphaES , ( omega_old / simu_cell%omega ) ** ( 1.0_dp / 3.0_dp ) )
+  fv = omega_old / simu_cell%omega
+  u_tail = u_tail * fv
+  ptail  = ptail  * fv * fv
+  pvtail = pvtail * fv * fv
 
   if ( ionode .and. quite .eq. 1) then
     WRITE ( stdout ,'(a,f10.4)') 'Berendsen barostat'
@@ -276,8 +290,9 @@ END SUBROUTINE rescale_volume
 SUBROUTINE andersen_velocities
 
   USE constants,                ONLY :  dp 
-  USE config,                   ONLY :  natm , vx , vy , vz
+  USE config,                   ONLY :  natm , vx , vy , vz , massia
   USE md,                       ONLY :  dt , temp , nuandersen 
+  USE constants,                ONLY :  time_unit
   USE control,                  ONLY :  dgauss
 
   implicit none
@@ -288,12 +303,13 @@ SUBROUTINE andersen_velocities
   
   
   CALL calc_temp(T,ekin)
-  sigma = sqrt( temp ) 
- 
+  ! nuandersen in ps^-1 ( dt is in internal units ), new velocity from the
+  ! Maxwell-Boltzmann distribution of the ion : sigma = sqrt( kT / m )
   do ia = 1, natm
   CALL RANDOM_SEED(SIZE = ISEED)
   CALL RANDOM_NUMBER(HARVEST = U)
-     if ( U .lt. nuandersen * dt) then  
+     sigma = sqrt( temp / massia ( ia ) )
+     if ( U .lt. nuandersen * dt / time_unit ) then  
        if ( dgauss .eq. 'boxmuller_basic' ) then
          CALL boxmuller_basic(G,0.0_dp,sigma)
          vx ( ia ) = G
@@ -335,9 +351,8 @@ END SUBROUTINE andersen_velocities
 SUBROUTINE uniform_random_velocities
 
   USE constants,        ONLY :  dp 
-  USE config,   ONLY :  natm , vx , vy , vz
-  USE md,       ONLY :  dt , temp  
-  USE control,  ONLY :  dgauss
+  USE config,   ONLY :  natm , vx , vy , vz , massia
+  USE md,       ONLY :  temp  
   USE io,  ONLY :  ionode , stdout
   USE mpimdff
 
@@ -347,12 +362,11 @@ SUBROUTINE uniform_random_velocities
   integer :: i
   real(kind=dp) :: G
   integer :: iseed
-  DOUBLE PRECISION v2, vx0, vy0, vz0, Vx0t, Vy0t, Vz0t, f
+  real(kind=dp) :: mv2, vx0, vy0, vz0, f, T, ekin
 
   if ( ionode ) then
     WRITE ( stdout ,'(a)') 'Velocities from uniform distribution' 
     WRITE ( stdout ,'(a)') 'routine from Frenkel Smit Case Study 4'
-    WRITE ( stdout ,'(a)') 'only used to test the code'
   endif
 
   ! ===========================
@@ -361,7 +375,6 @@ SUBROUTINE uniform_random_velocities
   vx0 = 0.0_dp
   vy0 = 0.0_dp
   vz0 = 0.0_dp
-  v2 = 0.0_dp
   DO i = 1, natm
     CALL RANDOM_SEED(SIZE = iseed)
     CALL RANDOM_NUMBER(HARVEST = G)
@@ -375,40 +388,32 @@ SUBROUTINE uniform_random_velocities
     vx0 = vx0 + VX(i)
     vy0 = vy0 + VY(i)
     vz0 = vz0 + VZ(i)
-    v2 = v2 + VX(i) ** 2 + VY(i) ** 2 + VZ(i) ** 2
   ENDDO
-  ! ======================================
-  !   set centre of mass movement to zero
-  ! ======================================
-  vx0 = vx0/natm
-  vy0 = vy0/natm
-  vz0 = vz0/natm
-  Vx0t = 0.0_dp
-  Vy0t = 0.0_dp
-  Vz0t = 0.0_dp
-  f = SQRT ( 3 * REAL ( natm , kind = dp ) * temp / v2 )
-  v2 = 0.0_dp
+  vx0 = vx0 / REAL ( natm , kind = dp )
+  vy0 = vy0 / REAL ( natm , kind = dp )
+  vz0 = vz0 / REAL ( natm , kind = dp )
+
+  ! ==============================================================
+  !  remove the centre of mass velocity and scale to the wanted
+  !  temperature, with the masses ( 3 N kT = sum m v^2 ).
+  !  temp (the thermostat target) is not modified any more
+  ! ==============================================================
+  mv2 = 0.0_dp
   DO i = 1, natm
-    VX(i) = (VX(i)-vx0) * f
-    VY(i) = (VY(i)-vy0) * f
-    VZ(i) = (VZ(i)-vz0) * f
-    Vx0t = Vx0t + VX(i)
-    Vy0t = Vy0t + VY(i)
-    Vz0t = Vz0t + VZ(i)
-    v2 = v2 + VX(i) ** 2 + VY(i) ** 2 + VZ(i) ** 2
+    VX(i) = VX(i) - vx0
+    VY(i) = VY(i) - vy0
+    VZ(i) = VZ(i) - vz0
+    mv2 = mv2 + massia(i) * ( VX(i) ** 2 + VY(i) ** 2 + VZ(i) ** 2 )
   ENDDO
-  v2 = v2 / REAL (3 * natm , kind = dp )
-  Vx0t = Vx0t/natm
-  Vy0t = Vy0t/natm
-  Vz0t = Vz0t/natm
-  Temp = v2
-  io_node WRITE ( stdout , 99001) v2
-  io_node WRITE ( stdout , 99002) Vx0t, Vy0t, Vz0t
+  f = SQRT ( 3.0_dp * REAL ( natm , kind = dp ) * temp / mv2 )
+  VX = VX * f
+  VY = VY * f
+  VZ = VZ * f
+
+  CALL calc_temp ( T , ekin )
+  io_node WRITE ( stdout , '(a,f12.4)') 'initial temperature = ', T
 
   return
-
-99001 FORMAT('Initial temperature     : ',f6.3)
-99002 FORMAT('Velocity centre of mass : ',/,'          x = ',e9.2,/, '          y = ',e9.2,/, '          z = ',e9.2)
 
 END SUBROUTINE uniform_random_velocities
 

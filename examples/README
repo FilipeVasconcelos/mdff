@@ -51,3 +51,6 @@ ex20: Ewald sum on NaCl rock salt (8 ions), Utot(a) against the Madelung energy 
 
 ex21: LJ argon NVT with the CSVR thermostat (stochastic velocity rescaling) against
       an NVE run : <T>, canonical K fluctuations, Htot conservation, taucsvr (same as mdff23 ex21)
+
+ex23: LJ argon, the integrators nve-vv, nve-be, nve-lfq, nvt-and, nvt-nhc2, npe-vv :
+      <T>, Htot conservation, Berendsen NPE equilibration (same as mdff23 ex23)
