@@ -299,8 +299,9 @@ SUBROUTINE nose_hoover_chain2
 
   e_nvt = 0.0_dp
   e_nvt = e_nvt + L * temp * xi(1)
+  ! vxi are the thermostat velocities ( Frenkel-Smit ) : kinetic term Q vxi^2 / 2
   do inhc=1,2
-    e_nvt = e_nvt + vxi(inhc) * vxi(inhc) * 0.5_dp / Q(inhc)
+    e_nvt = e_nvt + vxi(inhc) * vxi(inhc) * 0.5_dp * Q(inhc)
   enddo
   e_nvt = e_nvt + temp * xi(2)
   io_printnode blankline(stdout) 

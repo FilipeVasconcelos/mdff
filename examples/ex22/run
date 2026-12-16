@@ -1,0 +1,79 @@
+#!/bin/bash
+# =====================================================
+# Example 22 : Lennard-Jones argon, the integrators of mdff
+# (same example as mdff23 examples/ex22)
+# =====================================================
+description="Example 22: Lennard-Jones argon\nintegrators nve-vv, nve-be, nve-lfq, nvt-and, nvt-nhc2, npe-vv"
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+show=false                      # true: also open the figure in a gnuplot window
+runs="nve-vv nve-be nve-lfq nvt-and nvt-nhc2 npe-vv"
+temp=90.0
+press=0.1
+tprod=5.0                       # averages over t > tprod ps (second half of the 10 ps runs)
+# =====================================================
+# outputs:
+#   run_<integrator>/ene : t(ps) T(K) Etot(eV) Htot(eV) P(GPa) V(A^3), every 10 steps
+#   integrators.png      : T, Htot, P and V versus time for all integrators
+#   summary printed at the end (averages over t > tprod ps)
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+for run in ${runs}
+do
+    echo "running ${run}"
+    rm -rf run_${run}
+    mkdir run_${run}
+    cd run_${run}
+    cp ${rootexample}/config/control_${run}.F .
+    cp ${rootexample}/config/POSFF .
+    ${exe} control_${run}.F > stdout
+    if [ ! -s OSZIFF ]
+    then
+        echo "mdff failed in run_${run} : see run_${run}/stdout"
+        exit 1
+    fi
+    # OSZIFF : two lines per step
+    #   step Time Etot Ekin Utot U_nb U_coul
+    #   step Temp Pressure Pvir_nb Pvir_coul Omega Htot
+    awk '$1 ~ /^[0-9]+$/ {n++; if (n%2==1) {t=$2; e=$3} else {print t, $2, e, $7, $3, $6}}' OSZIFF > ene
+    cd ..
+done
+echo "----------------------------------------"
+echo "averages over t > ${tprod} ps"
+printf "%-9s %9s %8s %14s %9s %10s\n" integrator "<T>(K)" "std(T)" "Htot drift(eV)" "<P>(GPa)" "V(A^3)"
+for run in ${runs}
+do
+    awk -v r=${run} -v t0=${tprod} '$1 > t0 {n++; st+=$2; st2+=$2*$2; sp+=$5; if (n==1) h0=$4; h1=$4; v=$6}
+        END {m=st/n; printf "%-9s %9.2f %8.2f %14.2e %9.4f %10.1f\n", r, m, sqrt(st2/n-m*m), h1-h0, sp/n, v}' run_${run}/ene
+done
+echo "----------------------------------------"
+echo "what to look at (see README) :"
+echo "  nve-* : same <T>, Htot flat (no drift)"
+echo "  nvt-* : <T> = ${temp} K ; nvt-nhc2 : Htot flat"
+echo "  npe-vv: <P> = ${press} GPa at the end of the equilibration, then V fixed"
+
+if command -v gnuplot > /dev/null
+then
+cat > plot.gnu << eof
+set multiplot layout 2,2 title "Example 22 : integrators (LJ argon, 256 atoms)"
+set xlabel "t (ps)"
+set key font ",8"
+set ylabel "T (K)"
+p for [r in "${runs}"] 'run_'.r.'/ene' u 1:2 w l title r, ${temp} w l lc 0 dt 2 title "T0"
+set ylabel "Htot (eV)"
+p for [r in "nve-vv nve-be nve-lfq nvt-nhc2"] 'run_'.r.'/ene' u 1:4 w l title r
+set ylabel "P (GPa)"
+p for [r in "nve-vv npe-vv"] 'run_'.r.'/ene' u 1:5 w l title r, ${press} w l lc 0 dt 2 title "P0 (npe-vv)"
+set ylabel "V (A^3)"
+p 'run_npe-vv/ene' u 1:6 w l title "npe-vv"
+unset multiplot
+eof
+    gnuplot -e "set terminal pngcairo size 1200,900; set output 'integrators.png'" plot.gnu && echo "figure : integrators.png"
+    if [ "${show}" = true ]
+    then
+        gnuplot -persist plot.gnu
+    fi
+else
+    echo "gnuplot not found : data are in run_<integrator>/ene (t T Etot Htot P V)"
+fi
