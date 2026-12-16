@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 # ===============================================================
 # date       : 30 novembre 2016 
 # author     : fmv

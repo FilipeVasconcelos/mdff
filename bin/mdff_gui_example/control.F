@@ -4,7 +4,7 @@
         skindiff      = 1.0d0
         posff_data  = 'rvf'
         lreduced      = .false.
-        lrestart      = .true.
+        lwrite_restart= .true.
         lnmlj         = .true.
         lvnlist       = .false.
         ltraj         = .true.
@@ -30,9 +30,11 @@
         timesca_baro  = 2.0
 
 &end
-&fieldtag
+&non_bondedtag
         ctrunc = 'notrunc'
         epslj(1,1)  = 0.010323576 
         sigmalj(1,1)= 3.405d0
+&end
+&fieldtag
         mass=39.95d0
 &end

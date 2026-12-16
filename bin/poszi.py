@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 # ===============================================================
 # date       : mars 2022 (rewrite in python3)
 # author     : fmv
@@ -20,7 +20,7 @@ units['U_vdw']='[eV]'
 units['U_coul']='[eV]'
 units['Temp']='[K]'
 units['Press']='[GPa]'
-units['Volume']='[${\AA}^3$]'
+units['Volume']=r'[${\AA}^3$]'
 units['Htot']='[eV]'
 # ------------------------------------------------------------------------------
 def format_filename(filename):

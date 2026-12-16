@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 # ===============================================================
 # name        : read_test_table
 # author      : fmv
