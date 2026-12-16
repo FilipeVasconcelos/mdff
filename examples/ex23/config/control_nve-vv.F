@@ -1,4 +1,4 @@
-! Example 22 : LJ argon, integrator nve-be : Beeman (same as mdff23 examples/ex22)
+! Example 23 : LJ argon, integrator nve-vv : velocity verlet (reference) (same as mdff23 examples/ex23)
 &controltag
         calc          = 'md'
         lnmlj         = .true.
@@ -8,7 +8,7 @@
         seed          = 12345
 &end
 &mdtag
-        integrator    = 'nve-be'
+        integrator    = 'nve-vv'
         npas          = 5000   ! number of md steps
         dt            = 0.002d0   ! time step [ps]
         temp          = 90d0   ! target temperature [K]

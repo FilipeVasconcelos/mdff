@@ -1,4 +1,4 @@
-! Example 22 : LJ argon, integrator nve-vv : velocity verlet (reference) (same as mdff23 examples/ex22)
+! Example 23 : LJ argon, integrator nvt-nhc2 : Nose-Hoover chain of 2 thermostats (same as mdff23 examples/ex23)
 &controltag
         calc          = 'md'
         lnmlj         = .true.
@@ -8,14 +8,13 @@
         seed          = 12345
 &end
 &mdtag
-        integrator    = 'nve-vv'
+        integrator    = 'nvt-nhc2'
         npas          = 5000   ! number of md steps
         dt            = 0.002d0   ! time step [ps]
         temp          = 90d0   ! target temperature [K]
         nprint        = 1000
         fprint        = 10   ! OSZIFF every 10 steps (for the plot)
-        nequil        = 1000
-        nequil_period = 10
+        timesca_thermo = 0.1d0   ! thermostat time scale [ps]
 &end
 &fieldtag
         mass = 39.95d0

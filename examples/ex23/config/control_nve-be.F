@@ -1,4 +1,4 @@
-! Example 22 : LJ argon, integrator npe-vv : Berendsen barostat during equilibration, then NVE (same as mdff23 examples/ex22)
+! Example 23 : LJ argon, integrator nve-be : Beeman (same as mdff23 examples/ex23)
 &controltag
         calc          = 'md'
         lnmlj         = .true.
@@ -8,16 +8,14 @@
         seed          = 12345
 &end
 &mdtag
-        integrator    = 'npe-vv'
+        integrator    = 'nve-be'
         npas          = 5000   ! number of md steps
         dt            = 0.002d0   ! time step [ps]
         temp          = 90d0   ! target temperature [K]
         nprint        = 1000
         fprint        = 10   ! OSZIFF every 10 steps (for the plot)
-        nequil        = 2500
-        nequil_period = 1
-        press         = 0.1d0   ! target pressure [GPa]
-        tauPberendsen = 0.01d0   ! barostat time [ps]
+        nequil        = 1000
+        nequil_period = 10
 &end
 &fieldtag
         mass = 39.95d0

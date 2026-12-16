@@ -1,4 +1,4 @@
-Example 22: Lennard-Jones argon, the integrators
+Example 23: Lennard-Jones argon, the integrators
 
 256 Ar atoms (fcc), 90 K, dt = 2 fs, 10 ps per run, smooth (linear) truncation.
 Six runs from the same POSFF, one per integrator :
@@ -39,4 +39,4 @@ POSFF
 execute :
 ./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
 
-Same example as mdff23 examples/ex22.
+Same example as mdff23 examples/ex23.
