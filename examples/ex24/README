@@ -1,0 +1,41 @@
+Example 24: liquid argon (Rahman 1964), mean square displacement (MSD) and
+velocity auto-correlation function (VACF) computed on the fly
+
+256 Ar atoms (Lennard-Jones), 94.4 K, 1.374 g/cm^3 (box 23.12 A), dt = 2 fs :
+the state of A. Rahman, Phys. Rev. 136, A405 (1964), D = 2.43e-5 cm^2/s = 0.243 A^2/ps.
+POSFF is a liquid configuration (fcc lattice melted at 300 K).
+10 ps of velocity rescaling, then 40 ps of NVE during which MSD and VACF are sampled
+every step. Two runs, one per MSD algorithm (msdalgo) :
+  run_otf_frenkel : order-n algorithm (Frenkel and Smit), from the velocities
+  run_otf_multwin : multiple window algorithm (Dubbeldam et al. 2009), from the positions
+
+Keywords : lmsd, lvacf (&controltag), npropr, npropr_start (&mdtag), &msdtag (msdalgo, nblcel, nblocks, tcormax), &vacftag (it0, tdifmax)
+
+Outputs :
+  run_<msdalgo>/MSDFF  : t(ps) msd(A^2) (all ions, then each type) number of samples
+  run_<msdalgo>/VACFFF : t(ps) Z(t)=<v(0).v(t)>(A^2/ps^2) Z(t)/Z(0) D(t)=1/3 int_0^t Z (A^2/ps)
+  msd_vacf.png         : MSD (log-log), normalized VACF and D(t)
+  a summary printed at the end of ./run : D from the MSD slope (fit between 5 and 20 ps)
+  and from the VACF (D(t) at 2 ps)
+
+What to look at :
+  - MSD : ballistic regime (t^2) below ~0.2 ps, then diffusive (6 D t) ;
+    the two algorithms give the same curve
+  - VACF : negative dip around 0.4 ps (each atom bounces back on its neighbours' cage)
+  - D(t) reaches a plateau after ~1.5 ps ; D from the MSD and from the VACF agree,
+    ~0.21-0.23 A^2/ps, slightly below Rahman's 0.243 (256 atoms instead of 864 :
+    finite size effect, and statistical error of a few %)
+
+The runs use random numbers (initial velocities) : the two codes give the same D within
+the statistical error, not the same trajectories. With identical trajectories (POSFF with
+velocities, temp 0) MSDFF and VACFFF are identical in the two codes.
+
+more details in config/ :
+control_otf_frenkel.F
+control_otf_multwin.F
+POSFF
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
+
+Same example as mdff23 examples/ex24.
