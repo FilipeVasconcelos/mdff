@@ -1,4 +1,4 @@
-#!/usr/bin/python2
+#!/usr/bin/env python3
 
 import random
 from config import Config 
@@ -53,11 +53,11 @@ else:
 
 
 if options.verbose :
-    print 60*"="
-    print "random_struct in box"
-    print "author : fmv"
-    print "email  : filipe.manuel.vasconcelos@gmail.com"
-    print 60*"="
+    print(60*"=")
+    print("random_struct in box")
+    print("author : fmv")
+    print("email  : filipe.manuel.vasconcelos@gmail.com")
+    print(60*"=")
 
 atype=options.satype.split()
 itype=[ int(item) for item in options.sitype.split() ]
@@ -71,22 +71,22 @@ else  :
     w    =[ float(item) for item in options.sw.split() ]
 
 ions=[]	
-conf = Config(ions=ions,u=u,v=v,w=w,system='randomPY',natm=options.nions,ntype=len(atype),types=atype, natmpertype = itype, coord_format='Direct')
+conf = Config(ions=ions,u=u,v=v,w=w,system='randomPY',nion=options.nions,ntype=len(atype),types=atype, natmpertype = itype, coord_format='Direct')
 
-for ia in range(conf.natm):
+for ia in range(conf.nion):
         conf.ions.append (  Ion ( index_ion=ia ) )
 
 conf.typeinfo_init()
 
 # random structure in the box
-for ia in range(conf.natm):
+for ia in range(conf.nion):
     x = random.random()
     y = random.random()
     z = random.random()
     conf.move(ia,pos=[x,y,z])
 
 conf.write_POSFF('POSFF.randomPY')
-print "POSFF.randomPY generated"
+print("POSFF.randomPY generated")
 
 
 

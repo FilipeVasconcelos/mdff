@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 # ===============================================================
 # date       : 1er decembre 2016, python3 2022 (to be tested) 
 # author     : fmv
@@ -7,7 +7,6 @@
 
 import datetime
 import argparse
-from constants import float_format
 import re                                 
 
 def main_parser():

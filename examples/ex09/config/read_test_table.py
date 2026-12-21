@@ -1,4 +1,4 @@
-#!/usr/bin/python2
+#!/usr/bin/env python3
 # ===============================================================
 # name        : read_test_table
 # author      : fmv
@@ -44,17 +44,17 @@ def read_quench():
 
         variables.append(line)
 
-    print "found ",len ( variables ), " variables defined in test.config :"
-    print
+    print("found ",len ( variables ), " variables defined in test.config :")
+    print()
     for item in variables:
-        print item[0]
-    print
+        print(item[0])
+    print()
 
-    print "found ",len ( table), " test defined in test.config :"
+    print("found ",len ( table), " test defined in test.config :")
     newtable=[]
     for item in table:
         newline=[]
-        newline=filter(lambda x: x != "|", item)
+        newline=[x for x in item if x != "|"]
         newtable.append(newline)
 
     return variables,newtable
@@ -65,19 +65,17 @@ def write_script(var,table):
 
     # first write the sed script for the global parameters 
     # no matters the equivalent parameter exists in the template 
-    fout=open('scr','w')
-    first=True
-    k=1
-    for item in var:
-        if k != len(var) :
-            if first :
-                print >> fout, "sed -e s/__"+item[0]+"__/"+item[1]+"/g",
-            else:
-                print >> fout, "    -e s/__"+item[0]+"__/"+item[1]+"/g",
+    # (one single line: "sed -e ... -e ... tmp1 > tmp")
+    parts=[]
+    for k,item in enumerate(var):
+        if k == 0 and len(var) > 1 :
+            parts.append("sed -e s/__"+item[0]+"__/"+item[1]+"/g")
         else:
-            print >> fout, "    -e s/__"+item[0]+"__/"+item[1]+"/g tmp1 > tmp"
-        first=False
-        k+=1
+            parts.append("    -e s/__"+item[0]+"__/"+item[1]+"/g")
+    parts[-1] += " tmp1 > tmp"
+    fout=open('scr','w')
+    fout.write(" ".join(parts)+"\n")
+    fout.close()
 
     k=0
     fdo=open('DOALLC','w')
@@ -87,9 +85,9 @@ def write_script(var,table):
         fout=open('scr'+str(k),'w')
         fout.write(fin.read())
         fin.close()
-        print "test ",k, item 
-    
-        print >> fdo, 'Docontrol '+item[0]+' '+item[1]+' '+item[2]+' '+item[3]+' '+item[4]+' '+item[5]
+        print("test ",k, item)
+
+        fdo.write('Docontrol '+item[0]+' '+item[1]+' '+item[2]+' '+item[3]+' '+item[4]+' '+item[5]+'\n')
 
 
         if item[1] == "YES" : 
@@ -105,9 +103,9 @@ def write_script(var,table):
         else:
             VAL3=".false."
 
-        print >> fout,"sed -e s/__"+"BMH"+"__/"+VAL1+"/g",
-        print >> fout,"-e s/__"+"FT_ON"+"__/"+VAL2+"/g",
-        print >> fout,"-e s/__"+"COUL"+"__/"+VAL3+"/g tmp",
+        fout.write("sed -e s/__"+"BMH"+"__/"+VAL1+"/g"
+                  +" -e s/__"+"FT_ON"+"__/"+VAL2+"/g"
+                  +" -e s/__"+"COUL"+"__/"+VAL3+"/g tmp")
         fout.close()
 
     fdo.close()

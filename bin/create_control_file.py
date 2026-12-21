@@ -293,7 +293,10 @@ default_values['atoms_in'] = ""
 default_values['natoms_in'] = "0"
 default_values['target_nions'] = "0"
 
-def get_control_file(calc,md_values):
+def get_control_file(calc,control_values=None,kcontrol=None,md_values=None,
+                     kintegration=None,field_values=None,kpotential=None):
+
+    if md_values is None : md_values = default_values
 
     tags=['control','md','field','stochio']
 
@@ -349,7 +352,7 @@ def get_control_file(calc,md_values):
         file.write("        calc = 'md'\n")
         file.write("&end\n")
         file.write("")
-        file.write("&md\n")
+        file.write("&mdtag\n")
         file.write("")
         for namelist in tag_namelist['md']:
             file.write("        "+namelist+" = "+md_values[namelist]+"\n")
