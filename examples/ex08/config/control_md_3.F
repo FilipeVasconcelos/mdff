@@ -6,6 +6,7 @@
         lreduced      = .false.
         lwrite_restart= .true.
         lnmlj         = .true.
+        seed          = 12345     ! fixed seed: reproducible initial velocities
         lvnlist       = .false.
         ltraj         = .true.
         itraj_start   = 0 
@@ -19,7 +20,7 @@
         integrator    = 'npt-nhcnp'
         dt            = 0.001
         temp          = 85.0d0
-        press         = 0.05d0
+        press         = 0.1d0
         nhc_n         = 2
         nhc_yosh_order= 1 
         nhc_mults     = 1
