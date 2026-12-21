@@ -172,6 +172,7 @@ END SUBROUTINE msd_check_tag
 ! ******************************************************************************
 SUBROUTINE msd_print_info(kunit)
 
+  USE constants,        ONLY :  time_unit
   implicit none
   
   !local
@@ -187,7 +188,7 @@ SUBROUTINE msd_print_info(kunit)
       WRITE ( kunit ,'(a)')         'using on-the-fly multi-window algorithm '
       WRITE ( kunit ,'(a)')         'Dubbeldam et al. Molecular Simulation  v35 n12 (2009) p1084'
     endif
-    WRITE ( kunit ,'(a,f10.4)')     'maximum time correlation     (tcormax)  = ',tcormax
+    WRITE ( kunit ,'(a,f10.4)')     'maximum time correlation     (tcormax)  = ',tcormax/time_unit
     WRITE ( kunit ,'(a,i10)')       'max number of blocks         (nblocks)  = ',nblocks
     WRITE ( kunit ,'(a,i10)')       'max number of block elements (nblcel) = ',nblcel
     WRITE ( kunit ,'(a)')           'output file                             : MSDFF'
@@ -220,7 +221,9 @@ SUBROUTINE msd_alloc
 
   dtime = npropr * dt
   
-  msd_data % ibl  = 1 
+  ! number of samples of each block ( incremented before use : was 1, so that
+  ! the first sample of each block was also counted as a displacement over 2 lags )
+  msd_data % ibl  = 0 
   msd_data % cnt  = 0
   msd_data % aver = 0.0_dp
   msd_data % x    = 0.0_dp
@@ -454,12 +457,6 @@ END SUBROUTINE msd_onthefly_frenkel
 !
 !END SUBROUTINE msd_postprocess_window
 
-! *********************** SUBROUTINE msd_onthefly_multiwindow **********************
-!
-!> \brief
-!! write results to file MSDFF
-!! use positions maybe is an issue with periodic boundary conditions
-!
 ! ******************************************************************************
 SUBROUTINE msd_onthefly_multiwindow ( nmsd ) 
 
@@ -473,137 +470,62 @@ SUBROUTINE msd_onthefly_multiwindow ( nmsd )
   integer :: nmsd
 
   ! local
-  integer :: ia , ie , ib , ii , it , iblock, current_block_length , iblm
-  integer :: index_origin , index_t , key
-
-  real(kind=dp ) :: x0 , y0 , z0 ! origin 
+  integer :: ia , ie , ib , ii , it , iblock, current_block_length , iblm , ilast , lag
+  real(kind=dp) :: xtime , r2
 
   ! ===================================================
-  !  determine current maximum number of blocks: iblm
+  !  number of blocks in use ( as in otf_frenkel, 
+  !  limited by tcormax and nblocks )
   ! ===================================================
   iblm= 1
   ii = nmsd / nblcel
   do while  (ii.ne.0)
     iblm= iblm+1
     ii = ii / nblcel
+    xtime = dtime * ( nblcel ** ( iblm ) )
+    if ( xtime .gt. tcormax ) ii = 0
   enddo
-  msd_data%n=iblm
+  msd_data%n = MIN ( iblm , nblocks )
 
-#ifdef debug_otf_multiwin
-  if ( ioprintnode ) then
-    WRITE ( stdout ,'(a)')                   ' ------------------------------------------------------------------------------'
-    WRITE ( stdout ,'(a)')                   '                         msd on-the-fly : multi window              ' 
-    WRITE ( stdout ,'(a)')                   ' ------------------------------------------------------------------------------'
-    WRITE ( stdout ,'(a,i12)')               ' property calc. period             : ', npropr
-    WRITE ( stdout ,'(a,f12.4,a6,f12.4,a)')  ' Dt correlation min          (max) : ', dtime/time_unit,'(',tcormax,')'
-    WRITE ( stdout ,'(a,i12)')               ' maximum number of blocks          : ', nblocks
-    WRITE ( stdout ,'(a,i12)')               ' maximum number of elements/blocks : ', nblcel
-    do ib = 1 , msd_data%n
-      WRITE ( stdout ,'(a,i5,a,i5)')         ' block : ',ib, '    filled elem. : ', msd_data%ibl(ib)
-    enddo 
-  endif
-#endif
-
-  ! ============================================================
-  ! loop over all the blocks to test wich blocks need sampling
-  ! ============================================================
+  ilast = nblcel
+  ! ===================================================
+  !  the block ib stores the last nblcel positions
+  !  ( sampled every nblcel**(ib-1) samples ) ;
+  !  each new position is paired with all the stored
+  !  ones : each pair ( origin , t ) is counted once
+  !  ( before, the pairs of the first origin were
+  !  counted again at each sample until the block was full )
+  ! ===================================================
   blocks : do ib = 1 , msd_data%n 
 
-    key = 0 ! just for printing not fondamental 
-
     iblock = nblcel ** ( ib - 1 )
-    ! ==============================
-    !  test for blocking operation
-    ! ==============================
     if ( MOD ( nmsd , iblock ) .ne. 0 ) cycle
 
-    ! ==============================
-    !  compute the current length of the block 
-    !  current_block_length 
-    !  limit to length n (=nblcel)
-    ! ==============================
-    current_block_length = MIN( msd_data%ibl ( ib ) , nblcel )
-
-#ifdef debug_otf_multiwin
-    ! print info
-    if ( ioprintnode ) then
-      WRITE ( stdout ,'(a)')                         ' ------------------------------------------------------------------------------'
-      WRITE ( stdout ,'(a,i5,a,i5,a,f12.5)')         ' block : ' , ib , ' /', msd_data%n, ' time : ' , dtime / time_unit * ( nblcel ** ( ib - 1 ) )
-    endif
-#endif
-
-    ! =================
-    ! loop over ions 
-    ! =================
-    ions : do ia = 1 , natm 
-      
-      it = itype ( ia ) 
-
-      index_origin = nblcel-current_block_length+1
-#ifdef debug_otf_multiwin
-      if ( ioprintnode .and. ia .eq. 1 ) write( stdout , '(a,i5)') ' index_origin     = ',index_origin
-#endif
-      ! shift to the left, and set last index to the correlation value
-      do ie= index_origin+1 , nblcel
-#ifdef debug_otf_multiwin
-          if ( ioprintnode .and. ia .eq. 1 ) write( stdout , '(a,i5,a,i5,a,i5)') ' shift on ', current_block_length , ' elements : ',ie-1,' <= ',ie
-#endif
-          msd_data%x ( ib , ie-1 , ia ) = msd_data%x ( ib , ie , ia )
-          msd_data%y ( ib , ie-1 , ia ) = msd_data%y ( ib , ie , ia )
-          msd_data%z ( ib , ie-1 , ia ) = msd_data%z ( ib , ie , ia ) 
-      enddo
-      msd_data%x ( ib , nblcel , ia ) = rx ( ia )
-      msd_data%y ( ib , nblcel , ia ) = ry ( ia )
-      msd_data%z ( ib , nblcel , ia ) = rz ( ia ) 
-#ifdef debug_otf_multiwin
-      if ( ioprintnode .and. ia .eq. 1 ) write( stdout , '(a,i5)') ' store new positions to = ',nblcel 
-      if ( ioprintnode .and. ia .eq. 1 ) write( stdout , '(a)')    ''
-#endif
-      ! get the origin, take into account that blocks can be partially filled
-      x0 = msd_data%x ( ib , index_origin , ia )  
-      y0 = msd_data%y ( ib , index_origin , ia )  
-      z0 = msd_data%z ( ib , index_origin , ia )  
-      ! sample msd using proper reference position
-      block_element : do ie = 1 , current_block_length
-        index_t = index_origin + ie - 1 
-
-        msd_data%cnt  ( ib , ie , 0 )  = msd_data%cnt  ( ib , ie , 0 ) + 1
-        msd_data%aver ( ib , ie , 0 )  = msd_data%aver ( ib , ie , 0 ) &
-                                               + ( msd_data%x ( ib , index_t , ia ) - x0 ) ** 2.0_dp &
-                                               + ( msd_data%y ( ib , index_t , ia ) - y0 ) ** 2.0_dp &
-                                               + ( msd_data%z ( ib , index_t , ia ) - z0 ) ** 2.0_dp
-
-        msd_data%cnt  ( ib , ie , it ) = msd_data%cnt  ( ib , ie , it ) + 1
-        msd_data%aver ( ib , ie , it ) = msd_data%aver ( ib , ie , it ) &
-                                               + ( msd_data%x ( ib , index_t , ia ) - x0 ) ** 2.0_dp &
-                                               + ( msd_data%y ( ib , index_t , ia ) - y0 ) ** 2.0_dp &
-                                               + ( msd_data%z ( ib , index_t , ia ) - z0 ) ** 2.0_dp
-
-#ifdef debug_otf_multiwin
-        if ( ioprintnode ) then
-          if ( ia .eq. 1 .and. ie .eq. 1 ) write ( stdout , '(a)' ) '     ia      ib     ie_max   ie     r(0)    r(t)           aver        aver_tot'
-
-          write(stdout,'(6i8,2e16.8)') ia,ib,current_block_length,ie,index_origin,index_t , &
-                                                                        ( msd_data%x ( ib , index_t , ia ) - x0 ) ** 2.0_dp & 
-                                                                      + ( msd_data%y ( ib , index_t , ia ) - y0 ) ** 2.0_dp &
-                                                                      + ( msd_data%z ( ib , index_t , ia ) - z0 ) ** 2.0_dp , msd_data%aver ( ib , ie , 0 )
- 
-        endif
-#endif
-      enddo block_element
-
-    enddo ions
-
-#ifdef debug_otf_multiwin
-      if ( ioprintnode ) then
-        write(stdout,'(a)') '      ib      ie    ie_max    aver(ib,ie)    cnt(ib,ie)'
-        do ie = 1, current_block_length
-          write(stdout,'(3i8,f16.6,i14)') ib,ie,current_block_length,msd_data%aver ( ib , ie , 0 ) ,  msd_data%cnt ( ib , ie , 0 )
-        enddo
-      endif
-#endif
-
     if ( msd_data%ibl(ib) .lt. nblcel ) msd_data%ibl(ib) = msd_data%ibl(ib)+1
+    current_block_length = msd_data%ibl ( ib )
+
+    ions : do ia = 1 , natm 
+      it = itype ( ia ) 
+      ! shift the stored positions
+      do ie = nblcel - current_block_length + 2 , nblcel
+        msd_data%x ( ib , ie-1 , ia ) = msd_data%x ( ib , ie , ia )
+        msd_data%y ( ib , ie-1 , ia ) = msd_data%y ( ib , ie , ia )
+        msd_data%z ( ib , ie-1 , ia ) = msd_data%z ( ib , ie , ia ) 
+      enddo
+      msd_data%x ( ib , ilast , ia ) = rx ( ia )
+      msd_data%y ( ib , ilast , ia ) = ry ( ia )
+      msd_data%z ( ib , ilast , ia ) = rz ( ia ) 
+      ! element lag+1 : displacement over lag * dtime * nblcel**(ib-1)
+      do lag = 0 , current_block_length - 1
+        r2 = ( msd_data%x ( ib , ilast , ia ) - msd_data%x ( ib , ilast - lag , ia ) ) ** 2 &
+           + ( msd_data%y ( ib , ilast , ia ) - msd_data%y ( ib , ilast - lag , ia ) ) ** 2 &
+           + ( msd_data%z ( ib , ilast , ia ) - msd_data%z ( ib , ilast - lag , ia ) ) ** 2
+        msd_data%cnt  ( ib , lag+1 , 0 )  = msd_data%cnt  ( ib , lag+1 , 0 )  + 1
+        msd_data%aver ( ib , lag+1 , 0 )  = msd_data%aver ( ib , lag+1 , 0 )  + r2
+        msd_data%cnt  ( ib , lag+1 , it ) = msd_data%cnt  ( ib , lag+1 , it ) + 1
+        msd_data%aver ( ib , lag+1 , it ) = msd_data%aver ( ib , lag+1 , it ) + r2
+      enddo
+    enddo ions
 
   enddo blocks
 
@@ -613,67 +535,46 @@ END SUBROUTINE msd_onthefly_multiwindow
 
 
 
-! *********************** SUBROUTINE msd_write_output **************************
-!
-!> \brief
-!! write results to file MSDFF
-!
 ! ******************************************************************************
 SUBROUTINE msd_write_output 
 
   USE io,               ONLY :  kunit_MSDFF 
   USE config,           ONLY :  ntype, natm
   USE constants,        ONLY :  time_unit
-  USE md,               ONLY :  npropr
 
   implicit none
 
   ! local
-  integer :: j, ib, ihbmax , it , ie
-  real(kind=dp) :: thmax
+  integer :: j, ib, it , lag
 
+  ! =====================================================================
+  !  MSDFF : t (ps)  msd all  msd type 1 ... (A^2)  number of samples
+  !  only the lags with at least nblcel*natm samples are written
+  !  otf_frenkel : element j is the lag j ; otf_multwin : lag j-1
+  ! =====================================================================
   if ( ionode ) then
     OPEN( kunit_MSDFF , file = 'MSDFF' ) 
-    WRITE ( kunit_MSDFF, 99003 ) nblcel , nblocks , tcormax
-    thmax = 0
-    ihbmax = 0
+    WRITE ( kunit_MSDFF, 99003 ) nblcel , nblocks , tcormax / time_unit
+    WRITE ( kunit_MSDFF, '(a)' ) '# t(ps) msd(A^2) : all, then each type ; number of samples'
     do ib = 1 , MIN( nblocks , msd_data % n  )
-      if ( msdalgo .eq. 'otf_frenkel' ) then
-        do j = 2, MIN( msd_data%ibl(ib), nblcel )
-          if ( msd_data%cnt ( ib , j , 0 ) .lt. nblcel*natm ) cycle 
-          WRITE ( kunit_MSDFF , 99002 )  &
-          REAL ( j , kind = dp ) * dtime / time_unit * ( nblcel ** ( ib - 1 ) ), &
-          ( msd_data%aver ( ib , j , it ) / REAL ( msd_data%cnt ( ib , j , it ) , kind = dp ), it = 0,ntype ) , msd_data%cnt ( ib , j , 0 )
+      do j = 1, MIN( msd_data%ibl(ib), nblcel )
+        lag = j
+        if ( msdalgo .eq. 'otf_multwin' ) lag = j - 1
+        if ( lag .eq. 0 ) cycle
+        if ( msd_data%cnt ( ib , j , 0 ) .lt. nblcel*natm ) cycle 
+        WRITE ( kunit_MSDFF , '(2x,e16.8)' , advance='no' ) REAL ( lag , kind = dp ) * dtime / time_unit * ( nblcel ** ( ib - 1 ) )
+        do it = 0 , ntype
+          WRITE ( kunit_MSDFF , '(2x,e16.8)' , advance='no' ) &
+          msd_data%aver ( ib , j , it ) / REAL ( MAX ( msd_data%cnt ( ib , j , it ) , 1 ) , kind = dp )
         enddo
-      endif
-    
-      if ( msdalgo .eq. 'otf_multwin' ) then
-        do j = 2 , MIN( msd_data%ibl(ib), nblcel ) 
-          if ( msd_data%cnt ( ib , j , 0 ) .lt. nblcel*natm ) cycle 
-          WRITE ( kunit_MSDFF , 99002 )  &
-          REAL ( j-1 , kind = dp ) * dtime / time_unit * ( nblcel ** ( ib - 1 ) ), &
-          ( msd_data%aver ( ib , j , it ) / REAL ( msd_data%cnt ( ib , j , it ) , kind = dp ), it = 0,ntype ) , msd_data%cnt ( ib , j , 0 )
-        enddo    
-      endif
+        WRITE ( kunit_MSDFF , '(2x,i10)' ) msd_data%cnt ( ib , j , 0 )
+      enddo
     enddo
-
-#ifdef debug
-     do ib=1, msd_data % n 
-       WRITE(100000,'(a,i16)') 'ib : ',ib
-       WRITE(100000,'(<nblcel>e16.8)') ( msd_data%aver ( ib , ie , 0 ) , ie = 1 , size ( msd_data%aver ( ib , : , 0 ) ) )
-       WRITE(100000,'(<nblcel>i16)')   ( msd_data%cnt  ( ib , ie , 0 ) , ie = 1 , size ( msd_data%aver ( ib , : , 0 ) ) )
-     enddo
-#endif
-
     CLOSE ( kunit_MSDFF ) 
   endif
 
   return 
-#ifdef GFORTRAN
-99002 FORMAT ( 2x,e16.8,8(2x,e16.8),2x,i10 )
-#else
-99002 FORMAT ( 2x,e16.8,<ntype+1>(2x,e16.8),2x,i10 )
-#endif
+
 99003 FORMAT ('# nblcel =', i6, ' nblocks = ', i6 , ' tcormax = ', f10.4 )
 
 END SUBROUTINE msd_write_output

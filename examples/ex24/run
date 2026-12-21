@@ -1,0 +1,83 @@
+#!/bin/bash
+# =====================================================
+# Example 24 : liquid argon (Rahman 1964), mean square displacement
+# and velocity auto-correlation function on the fly (lmsd, lvacf)
+# (same example as mdff23 examples/ex24)
+# =====================================================
+description="Example 24: liquid argon (Rahman 1964)\nMSD and VACF on the fly, diffusion coefficient"
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+show=false                      # true: also open the figure in a gnuplot window
+runs="otf_frenkel otf_multwin"
+drahman=0.243                   # A^2/ps : 2.43e-5 cm^2/s, A. Rahman, Phys. Rev. 136, A405 (1964)
+tfit1=5.0                       # MSD linear fit 6 D t + b for tfit1 < t < tfit2 (ps)
+tfit2=20.0
+# =====================================================
+# outputs:
+#   run_<msdalgo>/MSDFF  : t(ps) msd(A^2) (all, then each type) number of samples
+#   run_<msdalgo>/VACFFF : t(ps) Z(t)(A^2/ps^2) Z(t)/Z(0) D(t)(A^2/ps)
+#   msd_vacf.png         : MSD, VACF and D(t) for both msd algorithms
+#   summary printed at the end (D from the MSD slope and from the VACF)
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+for run in ${runs}
+do
+    echo "running ${run}"
+    rm -rf run_${run}
+    mkdir run_${run}
+    cd run_${run}
+    cp ${rootexample}/config/control_${run}.F .
+    cp ${rootexample}/config/POSFF .
+    ${exe} control_${run}.F > stdout
+    if [ ! -s MSDFF ] || [ ! -s VACFFF ]
+    then
+        echo "mdff failed in run_${run} : see run_${run}/stdout"
+        exit 1
+    fi
+    cd ..
+done
+echo "----------------------------------------"
+echo "diffusion coefficient D (A^2/ps), Rahman 1964 : ${drahman}"
+printf "%-12s %14s %14s\n" msdalgo "D(MSD slope)" "D(VACF, 2 ps)"
+for run in ${runs}
+do
+    dmsd=$(awk -v t1=${tfit1} -v t2=${tfit2} '$1 !~ /^#/ && $1 > t1 && $1 < t2 {n++; sx+=$1; sy+=$2; sxx+=$1*$1; sxy+=$1*$2}
+           END {if (n>1) printf "%.4f", (n*sxy-sx*sy)/(n*sxx-sx*sx)/6.0; else print "n/a"}' run_${run}/MSDFF)
+    dvacf=$(awk '$1 !~ /^#/ {d=$4} END {printf "%.4f", d}' run_${run}/VACFFF)
+    printf "%-12s %14s %14s\n" ${run} ${dmsd} ${dvacf}
+done
+echo "----------------------------------------"
+echo "what to look at (see README) :"
+echo "  MSD : ballistic (t^2) below ~0.2 ps, then linear 6 D t ; same curve for both algorithms"
+echo "  VACF: negative dip near 0.4 ps (cage effect), D(t) reaches a plateau"
+echo "  D from the MSD slope = D from the VACF = ~${drahman} A^2/ps"
+
+if command -v gnuplot > /dev/null
+then
+cat > plot.gnu << eof
+set termoption noenhanced
+set format y "%g"
+set multiplot layout 1,3 title "Example 24 : liquid argon, 94.4 K (256 atoms)"
+set key top left font ",8"
+set xlabel "t (ps)"
+set ylabel "MSD (A2)"
+set logscale xy
+p for [r in "${runs}"] 'run_'.r.'/MSDFF' u 1:2 w lp ps 0.5 title r, 6*${drahman}*x w l lc 0 dt 2 title "6 D(Rahman) t"
+unset logscale
+set key top right
+set ylabel "Z(t)/Z(0)"
+p 'run_otf_frenkel/VACFFF' u 1:3 w l title "VACF", 0 w l lc 0 notitle
+set key bottom right
+set ylabel "D(t) (A2/ps)"
+p for [r in "${runs}"] 'run_'.r.'/VACFFF' u 1:4 w l title r, ${drahman} w l lc 0 dt 2 title "Rahman 1964"
+unset multiplot
+eof
+    gnuplot -e "set terminal pngcairo size 1500,500; set output 'msd_vacf.png'" plot.gnu && echo "figure : msd_vacf.png"
+    if [ "${show}" = true ]
+    then
+        gnuplot -persist plot.gnu
+    fi
+else
+    echo "gnuplot not found : data are in run_<msdalgo>/MSDFF and VACFFF"
+fi

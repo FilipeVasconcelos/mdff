@@ -39,6 +39,7 @@ MODULE vacf
   real(kind=dp)    :: tdifmax
 
   integer             :: tvacf , t0 
+  integer             :: ntdif         !< number of lags ( 0 .. tdifmax / dtime )
   real(kind=dp)    :: dtime 
 
   integer , dimension (:) , allocatable :: ttv0                           ! t0max
@@ -115,17 +116,19 @@ SUBROUTINE vacf_default_tag
  
 END SUBROUTINE vacf_default_tag
 
-! *********************** SUBROUTINE vacf_check_tag ****************************
-!
-! check vacf tag values
-!
 ! ******************************************************************************
 SUBROUTINE vacf_check_tag
 
+  USE constants,        ONLY :  time_unit
+
   implicit none
 
+  ! tdifmax is given in ps
+  tdifmax = tdifmax * time_unit
+  if ( it0 .lt. 1 ) it0 = 1
+
   return 
- 
+
 END SUBROUTINE vacf_check_tag
 
 
@@ -138,6 +141,7 @@ SUBROUTINE vacf_print_info(kunit)
 
   USE io,  ONLY :  ionode 
 
+  USE constants,        ONLY :  time_unit
   implicit none
 
   ! local
@@ -146,7 +150,7 @@ SUBROUTINE vacf_print_info(kunit)
   if ( ionode ) then
          blankline(kunit)
          WRITE ( kunit ,'(a)')           'velocity auto-correlation function   : '
-         WRITE ( kunit ,'(a,f10.4)')     'tdifmax                              = ',tdifmax
+         WRITE ( kunit ,'(a,f10.4)')     'tdifmax (ps)                         = ',tdifmax/time_unit
          WRITE ( kunit ,'(a,i5)')        'it0                                  = ',it0
          WRITE ( kunit ,'(a)')           'output file                          : VACFFF'
   endif
@@ -181,6 +185,7 @@ SUBROUTINE vacf_alloc
   t0 = 0
   tvacf = 0
   dtime = npropr * dt 
+  ntdif = FLOOR ( tdifmax / dtime + 1.0e-9_dp ) + 1
   do i = 1, tmax
     nvacf(i) = 0
     vacff(i) = 0
@@ -261,7 +266,8 @@ SUBROUTINE vacf_main
   endif 
   do t = 1, MIN ( t0 , t0max )
     dtt = tvacf - ttv0( t ) + 1
-    if ( dtt .lt. tmax .and. dtt * dtime .le. tdifmax) then 
+    ! dtt = lag + 1 , lags 0 .. tdifmax / dtime
+    if ( dtt .lt. tmax .and. dtt .le. ntdif ) then 
       nvacf ( dtt ) = nvacf ( dtt ) + 1
       do ia = 1 , natm 
         vacff ( dtt ) = vacff ( dtt ) + &
@@ -288,95 +294,56 @@ SUBROUTINE vacf_write_output
 
   USE config,   ONLY :  natm 
   USE io,       ONLY :  ionode , stdout , kunit_VACFFF  
+  USE constants,ONLY :  time_unit
   USE time,     ONLY :  vacftimetot2
   USE mpimdff
 
   implicit none
-  !INCLUDE 'mpif.h'
 
   ! local
-  integer :: ihbmax , i , ierr
-  real(kind=dp) :: vtime , dif
-  real(kind=dp) :: thmax
-  real(kind=dp) :: tauc , tau0 , errvacf 
-  complex(kind=dp)   ,dimension (:), allocatable :: in , out 
-  real(kind=dp) ,dimension (:), allocatable :: rout
+  integer :: i , ierr
+  real(kind=dp) :: z , z0 , zprev , dif , dtps , tlast
   real(kind=dp) :: ttt1 , ttt2
 
 #ifdef MPI
   ttt1 = MPI_WTIME(ierr)
 #endif
-  
-  allocate ( in ( tmax ) , out ( tmax ) , rout ( tmax ) ) 
 
-
-
-  OPEN ( UNIT = kunit_VACFFF , FILE = 'VACFFF' ) 
-
-  ! =======================================
-  ! velocity auto-correlation function
-  ! =======================================
-  if ( tvacf .ne. 0 ) then 
-    ! =======================================
-    ! correlation time (for error estimate)
-    ! =======================================
-    tauc = 0
+  ! ===========================================================================
+  !  VACFFF : t (ps)  Z(t) = <v(0).v(t)> (A^2/ps^2)  Z(t)/Z(0)  D(t) (A^2/ps)
+  !  with D(t) = 1/3 int_0^t Z (trapezoidal rule) : D is the plateau of D(t)
+  !  ( before : time and Z in internal units, a 1/t column and an FFT of the
+  !    whole zero-padded array written against the time axis )
+  ! ===========================================================================
+  if ( ionode .and. tvacf .ne. 0 ) then 
+    OPEN ( UNIT = kunit_VACFFF , FILE = 'VACFFF' ) 
+    WRITE ( kunit_VACFFF , '(a)' ) '# t(ps)  Z(t)=<v(0).v(t)>(A^2/ps^2)  Z(t)/Z(0)  D(t)=1/3*int_0^t Z (A^2/ps)'
+    dtps  = dtime / time_unit
+    z0    = 0.0_dp
+    zprev = 0.0_dp
+    dif   = 0.0_dp
+    tlast = 0.0_dp
     do i = 1 , tmax
-      if ( nvacf ( i ) * natm .ne. 0 ) then 
-        tauc = tauc + ( vacff ( i ) / ( natm * nvacf ( i ) ) ) ** 2 * dtime
+      if ( nvacf ( i ) .eq. 0 ) exit
+      z = vacff ( i ) / ( REAL ( natm , kind = dp ) * REAL ( nvacf ( i ) , kind = dp ) ) * time_unit * time_unit
+      if ( i .eq. 1 ) then
+        z0 = z
+      else
+        dif = dif + 0.5_dp * ( zprev + z ) * dtps / 3.0_dp
       endif
+      zprev = z
+      tlast = REAL ( i - 1 , kind = dp ) * dtps
+      WRITE ( kunit_VACFFF , '(4e16.8)' ) tlast , z , z / z0 , dif
     enddo 
-    ! =======================================
-    ! normalisation
-    ! =======================================
-    if ( nvacf ( 1 ) * natm .ne. 0 ) tauc = tauc / ( vacff ( 1 ) / ( natm * nvacf ( 1 ) ) ** 2 )
-    dif = 0
-    ! =======================================
-    ! total averaging time:
-    ! =======================================
-    tau0 = dtime*it0*t0
-    errvacf = SQRT ( 2.0_dp * tauc * ( vacff ( 1 ) / ( natm * nvacf ( 1 ) ) ** 2 / tau0 ) )
-    thmax = 0
-    ihbmax = 0
-
-    ! =======================
-    !  normalisation
-    ! =======================
-    do i = 1 , tmax
-     if ( nvacf ( i ) .ne. 0 ) then
-       vacff ( i ) = vacff ( i ) / ( natm * nvacf ( i ) )
-     endif
-    enddo
-    ! ========
-    !   FFT
-    ! ========
-    in  = vacff
-    CALL fft_1D_complex ( in , out , tmax )
-    rout = REAL ( out , kind = dp) 
-
-    do i = 1 , tmax
-      vtime = dtime * ( i - 1 )
-      if ( nvacf ( i ) .ne. 0 ) then 
-        dif = dif + vacff ( i ) * dtime
-        WRITE ( kunit_VACFFF , '(4e16.8)' ) vtime, vacff ( i ) , 1.0_dp / vtime , rout ( i ) 
-        if ( vtime .gt. thmax ) then 
-          ihbmax = nvacf ( i )
-          thmax = vtime
-        endif 
-      endif 
-    enddo 
-
-    if ( ionode ) then
-      WRITE ( stdout , 99002) tauc
-      WRITE ( stdout , 99004 ) tvacf , t0 , dtime , dtime * it0 , dif/3.0_dp
-      WRITE ( stdout , '(a)' ) 'Diffusion calculated with conventional scheme '
-      WRITE ( stdout , 99001 ) 2 * dtime , nvacf(3) , thmax , ihbmax 
-    endif
+    CLOSE (kunit_VACFFF)
+    blankline(stdout)
+    WRITE ( stdout , '(a)' )          'velocity auto-correlation function : VACFFF'
+    WRITE ( stdout , '(a,i8)' )       '   number of samples        : ', tvacf
+    WRITE ( stdout , '(a,i8)' )       '   number of time origins   : ', t0
+    WRITE ( stdout , '(a,f8.5,a)' )   '   time between samples     : ', dtps , ' ps'
+    WRITE ( stdout , '(a,f8.5,a)' )   '   time between origins     : ', dtps * it0 , ' ps'
+    WRITE ( stdout , '(a,f8.3,a,e12.5,a,e12.5,a)' ) '   diffusion coef. D(t=',tlast,' ps) = ',dif,' A^2/ps = ',dif*1.0e-4_dp,' cm^2/s'
   endif 
-
-  CLOSE (kunit_VACFFF)
-
-  deallocate ( in , out , rout )
 
 #ifdef MPI
   ttt2 = MPI_WTIME(ierr)
@@ -385,17 +352,6 @@ SUBROUTINE vacf_write_output
 
   RETURN
 
-99001 FORMAT ('Number of samples for tmin = ', f8.3, ' is : ', i10, /, &
-              'Number of samples for tmax = ', f8.3, ' is : ', i10)
-99002 FORMAT ('Decorrelation time ', e12.4)
-99004 FORMAT ('Velocity auto correlation function and mean square dis.:',&
-             /, '   Number of samples       : ', i8, /, &
-                '   Number of t=0           : ', i8, /, &
-                '   Timestep between samples: ', f8.3, /, &
-                '   Timestep between t=0    : ', f8.5, /, &
-                '   Diffusion coef.         : ', f8.5)
- 
- 
 END SUBROUTINE vacf_write_output
 
 
