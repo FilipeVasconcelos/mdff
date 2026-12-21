@@ -910,6 +910,24 @@ Parameter        &  Type              &          Short Description              
 \verb?BDbmhftd(X,Y)?         
                  & (REAL)             &  damping terms of dispersion contribution only \verb?lbmhftd=.TRUE.?                & \verb?0.0? \\
 \hline
+\rule[-0.75cm]{0cm}{1.5cm}
+\verb?D24bmhft(X,Y)?         
+                 & (REAL)             & short-range repulsive wall $D_{24}/r^{24}$ added to the potential
+                                        with X,Y = 1 , 2 \ldots \verb?ntype? [eV\AA$^{24}$] (CHIK)                        & \verb?0.0? \\
+\hline
+\rule[-0.75cm]{0cm}{1.5cm}
+\verb?lsmooth_bmhft?         
+                 & (LOGICAL)          & shift and smooth the potential at \verb?cutshortrange? ($r_c$) :
+                                        $V_s(r) = (V(r)-V(r_c)) \exp(-\gamma^2/(r-r_c)^2)$ (CHIK)                         & \verb?.FALSE.? \\
+\hline
+\rule[-0.75cm]{0cm}{1.5cm}
+\verb?gamma2_bmhft?          
+                 & (REAL)             & $\gamma^2$ of the smoothing function [\AA$^2$]                                     & \verb?0.05? \\
+\hline
+\rule[-0.75cm]{0cm}{1.5cm}
+                 &                    & when \verb?cutshortrange? is larger than half the smallest perpendicular width
+                                        of the cell, the bmhft(d) sum runs over the periodic images (no Verlet list)        & \\
+\hline
 \hline
 \rule[-0.75cm]{0cm}{1.5cm}
                  &                    & for polarizabilities                                                                &  \\

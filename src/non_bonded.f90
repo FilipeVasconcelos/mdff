@@ -114,6 +114,10 @@ MODULE non_bonded
   real(kind=dp) :: Cbmhftd  ( ntypemax , ntypemax )
   real(kind=dp) :: Dbmhftd  ( ntypemax , ntypemax )
   real(kind=dp) :: BDbmhftd ( ntypemax , ntypemax )
+  real(kind=dp) :: D24bmhft ( ntypemax , ntypemax )   !< short-range wall D24 / r^24 (eV A^24, CHIK)
+  logical       :: lsmooth_bmhft                      !< shift + smoothing (V(r)-V(rc)) exp(-gamma2/(r-rc)^2) (CHIK)
+  real(kind=dp) :: gamma2_bmhft                       !< gamma^2 of the smoothing function (A^2)
+  real(kind=dp) :: ucut_bmhft ( ntypemax , ntypemax ) !< V(rc) used by the shift
 
 
 CONTAINS
@@ -147,7 +151,10 @@ SUBROUTINE non_bonded_init
                          Bbmhftd       , &
                          Cbmhftd       , &
                          Dbmhftd       , &
-                         BDbmhftd
+                         BDbmhftd      , &
+                         D24bmhft      , &
+                         lsmooth_bmhft , &
+                         gamma2_bmhft
 
 
   ! ================================
@@ -221,6 +228,9 @@ SUBROUTINE non_bonded_default_tag
   Cbmhftd  = 0.0_dp
   Dbmhftd  = 0.0_dp
   BDbmhftd = 0.0_dp
+  D24bmhft = 0.0_dp
+  lsmooth_bmhft = .false.
+  gamma2_bmhft  = 0.05_dp
 
   return
 
@@ -286,10 +296,16 @@ SUBROUTINE non_bonded_check_tag
       Cbmhftd(:,it)  = Cbmhftd(it,:)
       Dbmhftd(:,it)  = Dbmhftd(it,:)
       BDbmhftd(:,it) = BDbmhftd(it,:)
+      D24bmhft(:,it) = D24bmhft(it,:)
     enddo
   endif
 
   if ( lbmhftd ) CALL get_TT_damp
+
+  if ( lsmooth_bmhft .and. gamma2_bmhft .le. 0.0_dp ) then
+    io_node WRITE ( stdout , '(a)' ) 'ERROR non_bondedtag : gamma2_bmhft should be > 0 with lsmooth_bmhft'
+    STOP
+  endif
 
   return 
 
@@ -409,6 +425,14 @@ SUBROUTINE non_bonded_print_info(kunit)
       WRITE ( kunit ,'(a)')             '                            /___       k!           '
       WRITE ( kunit ,'(a)')             '                             k=0                    '
       blankline(kunit)
+      WRITE ( kunit ,'(a)')             ' + D24 / r^24 (short-range wall, if D24 /= 0)        '
+      if ( lsmooth_bmhft ) then
+      blankline(kunit)
+      WRITE ( kunit ,'(a)')             ' shifted and smoothed (CHIK, EPL 82, 17001 (2008)) : '
+      WRITE ( kunit ,'(a)')             ' V_s(r) = ( V(r) - V(rc) ) exp ( - gamma2 / (r - rc)^2 )'
+      WRITE ( kunit ,100)               'gamma2 (A^2)                     = ',gamma2_bmhft
+      endif
+      blankline(kunit)
       do it1 = 1 , ntype
         do it2 = it1 , ntype
           lseparator(kunit,61)
@@ -421,6 +445,7 @@ SUBROUTINE non_bonded_print_info(kunit)
             WRITE ( kunit ,100)         'D                                = ',Dbmhftd ( it1 , it2 )
             if ( lbmhftd ) &
             WRITE ( kunit ,100)         'BD                               = ',BDbmhftd ( it1 , it2 )
+            WRITE ( kunit ,100)         'D24                              = ',D24bmhft ( it1 , it2 )
           else
             WRITE ( kunit ,110)         'A                                = ',Abmhftd ( it1 , it2 ) , '( ', Abmhftd ( it2 , it1 ), ' )'
             WRITE ( kunit ,110)         'B                                = ',Bbmhftd ( it1 , it2 ) , '( ', Bbmhftd ( it2 , it1 ), ' )'
@@ -428,6 +453,7 @@ SUBROUTINE non_bonded_print_info(kunit)
             WRITE ( kunit ,110)         'D                                = ',Dbmhftd ( it1 , it2 ) , '( ', Dbmhftd ( it2 , it1 ), ' )'
             if ( lbmhftd ) &
             WRITE ( kunit ,110)         'BD                               = ',BDbmhftd ( it1 , it2 ), '( ', BDbmhftd ( it2 , it1 ), ' )'
+            WRITE ( kunit ,110)         'D24                              = ',D24bmhft ( it1 , it2 ) , '( ', D24bmhft ( it2 , it1 ), ' )'
           endif
         enddo
       enddo
@@ -480,6 +506,7 @@ SUBROUTINE initialize_param_non_bonded
   real(kind=dp) :: sr ( ntype , ntype ) 
   real(kind=dp) :: srp ( ntype , ntype ) 
   real(kind=dp) :: srq ( ntype , ntype ) 
+  real(kind=dp) :: wcut
 
   rskinmax = 0.0_dp
   u_tail    = 0.0_dp
@@ -626,6 +653,16 @@ SUBROUTINE initialize_param_non_bonded
 !#endif
     enddo
   enddo
+  ! V(rc) for the shift of the bmhft(d) potential (CHIK)
+  ucut_bmhft = 0.0_dp
+  if ( lsmooth_bmhft ) then
+    do it = 1 , ntype
+      do jt = 1 , ntype
+        CALL bmhftd_pair ( it , jt , cutshortrange , ucut_bmhft ( it , jt ) , wcut , .false. )
+      enddo
+    enddo
+  endif
+
            pvtail = ptail /simu_cell%omega / 3.0d0 ! virial 
            ptail = pvtail /press_unit ! virial to pressure
            io_node write(stdout,'(a,e16.6)') 'long range correction (init) energy   ',u_tail
@@ -1078,26 +1115,25 @@ SUBROUTINE engforce_bmhftd_pbc
   USE constants,                ONLY :  press_unit
   USE config,                   ONLY :  natm , rx , ry , rz , fx , fy , fz, tau_nonb ,  &
                                         atype , itype , verlet_vdw , ntype , simu_cell , atom_dec
-  USE control,                  ONLY :  lvnlist , lbmhftd
+  USE control,                  ONLY :  lvnlist , cutshortrange
   USE thermodynamic,            ONLY :  u_bmhft , vir_bmhft , write_thermo
-  USE time,                     ONLY :  forcetimetot 
+  USE time,                     ONLY :  forcetimetot
   USE cell,                     ONLY :  kardir , dirkar
-  USE tt_damp,                  ONLY :  TT_damping_functions 
 
   implicit none
 
   ! local
   integer       :: ia , ja , j1 , je , jb !, ierr
   integer       :: p1 , p2
+  integer       :: nimg , n1 , n2 , n3
+  logical       :: lmultimage
   real(kind=dp) :: rxi , ryi , rzi
   real(kind=dp) :: rxij , ryij , rzij
   real(kind=dp) :: sxij , syij , szij
-  real(kind=dp) :: rijsq , d , erh 
+  real(kind=dp) :: sx0 , sy0 , sz0
+  real(kind=dp) :: rijsq , d , uij , wfac
   real(kind=dp) :: wij , fxij , fyij , fzij
-  real(kind=dp) :: f6 , f8
-  real(kind=dp) :: u , vir 
-  real(kind=dp) :: ir2, ir6 , ir7 , ir8 , ir9 , ir6d ,ir8d 
-  real(kind=dp) :: fdiff6, fdiff8
+  real(kind=dp) :: u , vir , wmin
 
   u   = 0.0_dp
   vir = 0.0_dp
@@ -1106,9 +1142,19 @@ SUBROUTINE engforce_bmhftd_pbc
   fz  = 0.0_dp
   tau_nonb = 0.0d0
 
+  ! ==========================================================================
+  !  minimum image convention when the cut-off is lower than half the
+  !  smallest perpendicular width of the cell, else explicit sum over the
+  !  periodic images (small cells, e.g. CHIK with rc = 6.5 A and 24 atoms)
+  ! ==========================================================================
+  wmin = MIN ( simu_cell%WA , simu_cell%WB , simu_cell%WC )
+  lmultimage = ( cutshortrange .gt. 0.5_dp * wmin )
+  nimg = 0
+  if ( lmultimage ) nimg = CEILING ( cutshortrange / wmin + 0.5_dp )
+
 !  if ( lvnlist ) CALL vnlistcheck ( verlet_vdw )
   ! ======================================
-  !         cartesian to direct 
+  !         cartesian to direct
   ! ======================================
   CALL kardir ( natm , rx , ry , rz , simu_cell%B )
 
@@ -1119,87 +1165,56 @@ SUBROUTINE engforce_bmhftd_pbc
     ! =====================================
     !  verlet list : ja index in point arrays
     ! =====================================
-    if ( lvnlist ) then
+    if ( lvnlist .and. .not. lmultimage ) then
       jb = verlet_vdw%point( ia )
       je = verlet_vdw%point( ia + 1 ) - 1
     else
       ! ====================================
-      !         else all ja   
+      !         else all ja
       ! ====================================
       jb = 1
       je = natm
     endif
     do j1 = jb, je
-      if ( lvnlist ) then
+      if ( lvnlist .and. .not. lmultimage ) then
         ja = verlet_vdw%list ( j1 )
       else
         ja = j1
       endif
-      if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and. ja .gt. ia ) ) then
-!      if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and.  ( ( ia .gt. ja .and. ( MOD ( ia + ja , 2 ) .eq. 0 ) ) .or. &
-!                                                                      ( ia .lt. ja .and. ( MOD ( ia + ja , 2 ) .ne. 0 ) ) ) ) ) then
-        rxij = rxi - rx ( ja )
-        ryij = ryi - ry ( ja )
-        rzij = rzi - rz ( ja )
-        sxij = rxij - nint ( rxij )
-        syij = ryij - nint ( ryij )
-        szij = rzij - nint ( rzij )
-        rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-        p1 = itype ( ia )
-        p2 = itype ( ja )
-        if ( Abmhftd(p1,p2) .eq. 0.0_dp ) cycle
-        if ( rijsq .lt. rcutsq(p1,p2) ) then
-
-          ir2 = 1.0_dp / rijsq
-          d = SQRT(rijsq)
-          erh = Abmhftd(p1,p2) * EXP ( - Bbmhftd(p1,p2) * d )
-          ir6 = ir2 * ir2 * ir2 
-          ir8 = ir6 * ir2
-          ir6 = ir6 * Cbmhftd(p1,p2) 
-          ir8 = ir8 * Dbmhftd(p1,p2) 
-          if ( lbmhftd ) then
-            CALL TT_damping_functions ( BDbmhftd(p1,p2), 1.0_dp , d , f6 , fdiff6, 6 ) 
-            CALL TT_damping_functions ( BDbmhftd(p1,p2), 1.0_dp , d , f8 , fdiff8, 8 ) 
-            ir6d = ir6 * f6
-            ir8d = ir8 * f8
-          else
-            !print*,'here in non_bonded'
-            fdiff6 = 0.0_dp
-            fdiff8 = 0.0_dp
-            ir6d = ir6
-            ir8d = ir8
-          endif
-          ir7 = 6.0_dp * ir6d / d 
-          ir9 = 8.0_dp * ir8d / d
-          u = u + erh - ir6d - ir8d 
-          wij  =  Bbmhftd(p1,p2) * erh - ir7 - ir9 + ir6 * fdiff6 + ir8 * fdiff8 
-          wij  = wij / d 
-          fxij = wij * rxij
-          fyij = wij * ryij
-          fzij = wij * rzij
-          vir  = vir + ( rxij * fxij + ryij * fyij + rzij * fzij )
-          fx ( ia ) = fx ( ia ) + fxij
-          fy ( ia ) = fy ( ia ) + fyij
-          fz ( ia ) = fz ( ia ) + fzij
-          fx ( ja ) = fx ( ja ) - fxij
-          fy ( ja ) = fy ( ja ) - fyij
-          fz ( ja ) = fz ( ja ) - fzij
-          ! stress tensor
-          tau_nonb(1,1) = tau_nonb(1,1) + ( rxij * fxij + rxij * fxij )
-          tau_nonb(1,2) = tau_nonb(1,2) + ( rxij * fyij + ryij * fxij ) 
-          tau_nonb(1,3) = tau_nonb(1,3) + ( rxij * fzij + rzij * fxij )
-          tau_nonb(2,1) = tau_nonb(2,1) + ( ryij * fxij + rxij * fyij ) 
-          tau_nonb(2,2) = tau_nonb(2,2) + ( ryij * fyij + ryij * fyij ) 
-          tau_nonb(2,3) = tau_nonb(2,3) + ( ryij * fzij + rzij * fyij ) 
-          tau_nonb(3,1) = tau_nonb(3,1) + ( rzij * fxij + rxij * fzij )
-          tau_nonb(3,2) = tau_nonb(3,2) + ( rzij * fyij + ryij * fzij )
-          tau_nonb(3,3) = tau_nonb(3,3) + ( rzij * fzij + rzij * fzij ) 
+      p1 = itype ( ia )
+      p2 = itype ( ja )
+      if ( Abmhftd(p1,p2) .eq. 0.0_dp ) cycle
+      if ( .not. lmultimage ) then
+        if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and. ja .gt. ia ) ) then
+          rxij = rxi - rx ( ja )
+          ryij = ryi - ry ( ja )
+          rzij = rzi - rz ( ja )
+          sxij = rxij - nint ( rxij )
+          syij = ryij - nint ( ryij )
+          szij = rzij - nint ( rzij )
+          CALL bmhftd_add_pair ( ia , ja , sxij , syij , szij , 1.0_dp )
         endif
-     endif
-   enddo 
+      else
+        if ( ja .lt. ia ) cycle
+        sx0 = rxi - rx ( ja )
+        sy0 = ryi - ry ( ja )
+        sz0 = rzi - rz ( ja )
+        sx0 = sx0 - nint ( sx0 )
+        sy0 = sy0 - nint ( sy0 )
+        sz0 = sz0 - nint ( sz0 )
+        ! self images : each pair (n,-n) seen twice -> factor 1/2 (forces cancel)
+        wfac = 1.0_dp
+        if ( ja .eq. ia ) wfac = 0.5_dp
+        do n1 = -nimg , nimg
+          do n2 = -nimg , nimg
+            do n3 = -nimg , nimg
+              if ( ja .eq. ia .and. n1 .eq. 0 .and. n2 .eq. 0 .and. n3 .eq. 0 ) cycle
+              CALL bmhftd_add_pair ( ia , ja , sx0 + REAL(n1,kind=dp) , sy0 + REAL(n2,kind=dp) , sz0 + REAL(n3,kind=dp) , wfac )
+            enddo
+          enddo
+        enddo
+      endif
+    enddo
   enddo
   vir = vir/3.0_dp
   tau_nonb = tau_nonb / simu_cell%omega / press_unit * 0.5_dp
@@ -1216,7 +1231,7 @@ SUBROUTINE engforce_bmhftd_pbc
   CALL MPI_ALL_REDUCE_DOUBLE ( tau_nonb( 3, : ) , 3  )
 
   ! ======================================
-  !         direct to cartesian 
+  !         direct to cartesian
   ! ======================================
   CALL dirkar ( natm , rx , ry , rz , simu_cell%A )
 
@@ -1225,7 +1240,102 @@ SUBROUTINE engforce_bmhftd_pbc
 
   return
 
+CONTAINS
+
+  ! pair (ia,ja) at direct separation (sx,sy,sz), weighted by wf
+  SUBROUTINE bmhftd_add_pair ( ia , ja , sx , sy , sz , wf )
+
+    implicit none
+    integer       :: ia , ja
+    real(kind=dp) :: sx , sy , sz , wf
+
+    rxij = sx * simu_cell%A(1,1) + sy * simu_cell%A(1,2) + sz * simu_cell%A(1,3)
+    ryij = sx * simu_cell%A(2,1) + sy * simu_cell%A(2,2) + sz * simu_cell%A(2,3)
+    rzij = sx * simu_cell%A(3,1) + sy * simu_cell%A(3,2) + sz * simu_cell%A(3,3)
+    rijsq = rxij * rxij + ryij * ryij + rzij * rzij
+    if ( rijsq .ge. rcutsq(p1,p2) ) return
+    d = SQRT ( rijsq )
+    CALL bmhftd_pair ( p1 , p2 , d , uij , wij , lsmooth_bmhft )
+    u    = u + wf * uij
+    fxij = wij * rxij
+    fyij = wij * ryij
+    fzij = wij * rzij
+    vir  = vir + wf * ( rxij * fxij + ryij * fyij + rzij * fzij )
+    fx ( ia ) = fx ( ia ) + fxij
+    fy ( ia ) = fy ( ia ) + fyij
+    fz ( ia ) = fz ( ia ) + fzij
+    fx ( ja ) = fx ( ja ) - fxij
+    fy ( ja ) = fy ( ja ) - fyij
+    fz ( ja ) = fz ( ja ) - fzij
+    ! stress tensor
+    tau_nonb(1,1) = tau_nonb(1,1) + wf * ( rxij * fxij + rxij * fxij )
+    tau_nonb(1,2) = tau_nonb(1,2) + wf * ( rxij * fyij + ryij * fxij )
+    tau_nonb(1,3) = tau_nonb(1,3) + wf * ( rxij * fzij + rzij * fxij )
+    tau_nonb(2,1) = tau_nonb(2,1) + wf * ( ryij * fxij + rxij * fyij )
+    tau_nonb(2,2) = tau_nonb(2,2) + wf * ( ryij * fyij + ryij * fyij )
+    tau_nonb(2,3) = tau_nonb(2,3) + wf * ( ryij * fzij + rzij * fyij )
+    tau_nonb(3,1) = tau_nonb(3,1) + wf * ( rzij * fxij + rxij * fzij )
+    tau_nonb(3,2) = tau_nonb(3,2) + wf * ( rzij * fyij + ryij * fzij )
+    tau_nonb(3,3) = tau_nonb(3,3) + wf * ( rzij * fzij + rzij * fzij )
+
+  END SUBROUTINE bmhftd_add_pair
+
 END SUBROUTINE engforce_bmhftd_pbc
+
+! *********************** SUBROUTINE bmhftd_pair *******************************
+!> \brief
+!! bmhft(d) pair energy u and force factor w = - (dV/dr) / r at distance d
+!! V = A exp(-B r) - f6 C / r^6 - f8 D / r^8 + D24 / r^24
+!! with lsm : V_s = ( V(r) - V(rc) ) exp ( - gamma2 / ( r - rc )^2 )  (CHIK)
+! ******************************************************************************
+SUBROUTINE bmhftd_pair ( p1 , p2 , d , u , w , lsm )
+
+  USE control,                  ONLY :  lbmhftd , cutshortrange
+  USE tt_damp,                  ONLY :  TT_damping_functions
+
+  implicit none
+
+  integer       :: p1 , p2
+  real(kind=dp) :: d , u , w
+  logical       :: lsm
+
+  ! local
+  real(kind=dp) :: ir2 , ir6 , ir8 , ir24 , ir6d , ir8d , erh
+  real(kind=dp) :: f6 , f8 , fdiff6 , fdiff8 , dvdr , s , g , dgdr
+
+  ir2 = 1.0_dp / ( d * d )
+  erh = Abmhftd(p1,p2) * EXP ( - Bbmhftd(p1,p2) * d )
+  ir6 = ir2 * ir2 * ir2
+  ir8 = ir6 * ir2
+  ir24 = ir8 * ir8 * ir8 * D24bmhft(p1,p2)
+  ir6 = ir6 * Cbmhftd(p1,p2)
+  ir8 = ir8 * Dbmhftd(p1,p2)
+  if ( lbmhftd ) then
+    CALL TT_damping_functions ( BDbmhftd(p1,p2), 1.0_dp , d , f6 , fdiff6, 6 )
+    CALL TT_damping_functions ( BDbmhftd(p1,p2), 1.0_dp , d , f8 , fdiff8, 8 )
+    ir6d = ir6 * f6
+    ir8d = ir8 * f8
+  else
+    fdiff6 = 0.0_dp
+    fdiff8 = 0.0_dp
+    ir6d = ir6
+    ir8d = ir8
+  endif
+  u    = erh - ir6d - ir8d + ir24
+  ! - dV/dr
+  dvdr = Bbmhftd(p1,p2) * erh - 6.0_dp * ir6d / d - 8.0_dp * ir8d / d + ir6 * fdiff6 + ir8 * fdiff8 + 24.0_dp * ir24 / d
+  if ( lsm ) then
+    s    = d - cutshortrange
+    g    = EXP ( - gamma2_bmhft / ( s * s ) )
+    dgdr = g * 2.0_dp * gamma2_bmhft / ( s * s * s )
+    dvdr = dvdr * g - ( u - ucut_bmhft(p1,p2) ) * dgdr
+    u    = ( u - ucut_bmhft(p1,p2) ) * g
+  endif
+  w = dvdr / d
+
+  return
+
+END SUBROUTINE bmhftd_pair
 
 ! *********************** SUBROUTINE engforce_morse_pbc ************************
 !
