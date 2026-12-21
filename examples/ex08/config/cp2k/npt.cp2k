@@ -1,0 +1,91 @@
+# Example 8 : LJ argon, NPT (isotropic, MTK barostat + Nose-Hoover chains), CP2K (FIST) reference
+# same parameters as mdff (control_md_*) and DL_POLY (CONTROL_*)
+# PRESS is set by the run script : target pressure minus the LJ tail pressure,
+# which CP2K does not include (mdff and DL_POLY do)
+@SET PRESS 0.0
+&GLOBAL
+  PROJECT_NAME argon
+  RUN_TYPE     MD
+  PRINT_LEVEL  LOW
+&END GLOBAL
+&MOTION
+  &MD
+    ENSEMBLE    NPT_I
+    STEPS       40000
+    TIMESTEP    1.0                 ! fs  (mdff dt = 0.001 ps)
+    TEMPERATURE 85.0                ! K
+    &BAROSTAT
+      PRESSURE [GPa] ${PRESS}
+      TIMECON  1000.0               ! fs  (mdff timesca_baro = 1 ps)
+    &END BAROSTAT
+    &THERMOSTAT
+      TYPE NOSE
+      REGION GLOBAL
+      &NOSE
+        LENGTH  2                   ! chain of 2 thermostats (mdff nhc_n = 2)
+        YOSHIDA 1
+        MTS     1
+        TIMECON 1000.0              ! fs  (mdff timesca_thermo = 1 ps)
+      &END NOSE
+    &END THERMOSTAT
+  &END MD
+  &PRINT
+    &TRAJECTORY
+      &EACH
+        MD 10
+      &END EACH
+    &END TRAJECTORY
+    &CELL
+      &EACH
+        MD 10
+      &END EACH
+    &END CELL
+    &STRESS
+      &EACH
+        MD 10
+      &END EACH
+    &END STRESS
+    &VELOCITIES  OFF
+    &END VELOCITIES
+    &RESTART_HISTORY OFF
+    &END RESTART_HISTORY
+  &END PRINT
+&END MOTION
+&FORCE_EVAL
+  METHOD FIST
+  STRESS_TENSOR ANALYTICAL
+  &MM
+    &FORCEFIELD
+      SHIFT_CUTOFF .FALSE.          ! truncated, not shifted (as mdff and DL_POLY)
+      &CHARGE
+        ATOM   Ar
+        CHARGE 0.0
+      &END CHARGE
+      &NONBONDED
+        &LENNARD-JONES
+          ATOMS   Ar Ar
+          EPSILON [eV] 0.010323576
+          SIGMA   [angstrom] 3.405
+          RCUT    [angstrom] 8.5
+        &END LENNARD-JONES
+      &END NONBONDED
+    &END FORCEFIELD
+    &POISSON
+      &EWALD
+        EWALD_TYPE NONE
+      &END EWALD
+    &END POISSON
+  &END MM
+  &SUBSYS
+    &CELL
+      ABC 22.8776 22.8776 22.8776
+    &END CELL
+    &TOPOLOGY
+      COORD_FILE_NAME   argon.xyz
+      COORD_FILE_FORMAT XYZ
+    &END TOPOLOGY
+    &KIND Ar
+      MASS 39.95
+    &END KIND
+  &END SUBSYS
+&END FORCE_EVAL

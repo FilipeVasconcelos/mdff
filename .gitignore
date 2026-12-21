@@ -92,6 +92,9 @@ examples/ex03/ex03.png
 examples/ex06/ex06.png
 examples/ex06/ex06_gr.png
 examples/ex06/plot_gr
+examples/ex08/ex08.png
+examples/ex08/ex08_gr.png
+examples/ex08/plot_gr
 
 # ex22 run outputs (reference data are in config/dft)
 /examples/ex22/md/

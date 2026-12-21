@@ -1,1 +1,20 @@
-Example 08  : NPT_I lennard jones argon (against DLPOLY)
+ex08 : NPT (isotropic barostat, Nose-Hoover chains), Lennard-Jones liquid argon,
+        256 atoms at 85 K, three runs of 40 ps at P = 0, 0.05 and 0.1 GPa,
+        compared with DL_POLY and CP2K.
+
+./run          runs the code, DL_POLY (DLPOLY.Z) and CP2K (cp2k.ssmp) if found in PATH
+               (about 10 min), then writes
+                 <code>/thermo_<i>.dat : t T H/N U/N P V for run i
+                 <code>/gr_<i>.dat     : g(r) for run i
+                 ex08.png, ex08_gr.png : time evolution and g(r)
+               and prints the equation of state rho(P), the compressibility from the
+               volume fluctuations and the g(r) peak.
+ex08.ipynb     notebook (French) : MTK barostat, equation of state, compressibility,
+               g(r); identical in mdff and mdff23.
+
+Integrator npt-nhcnp (Martyna, Tuckerman, Tobias, Klein, Mol. Phys. 87, 1117 (1996)).
+The LJ tail correction is included in the pressure that drives the barostat (mdff,
+mdff23 and DL_POLY). CP2K has none: the run script gives its barostat the target
+pressure minus the tail pressure.
+At 85 K real argon freezes above a few MPa: at 0.05 and 0.1 GPa the liquid is supercooled.
+Results (mdff, DL_POLY, CP2K): rho = 1.41, 1.52, 1.58 g/cm3 at 0, 0.05, 0.1 GPa within 1 %.

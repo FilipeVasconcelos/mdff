@@ -6,6 +6,7 @@
         lreduced      = .false.
         lwrite_restart= .true.
         lnmlj         = .true.
+        seed          = 12345     ! fixed seed: reproducible initial velocities
         lvnlist       = .false.
         ltraj         = .true.
         itraj_start   = 0 

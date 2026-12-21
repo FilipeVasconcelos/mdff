@@ -1,88 +1,167 @@
 #!/bin/bash
-# ====================================================
+# =====================================================
 # user settings
-export OMP_NUM_THREADS=1
-description="Example 08 : NPT_I lennard jones argon (against DLPOLY,CP2K)"
-example=${description%:*}
-execp2k=cp2k
-exemdff=mdff.x
-exedlpoly=DLPOLY.X
-cp2k=true
+description="Example 8: NPT (isotropic barostat, Nose-Hoover chains) Lennard-Jones liquid argon, 85 K"
+exemdff=mdff.x                   # name in PATH or full path
+exedlpoly=DLPOLY.Z              # DL_POLY_5 (DLPOLY.X for DL_POLY 4)
+execp2k=cp2k.ssmp               # or cp2k.psmp
 mdff=true
 dlpoly=true
-# ====================================================
+cp2k=true
+show=false                      # true: also open the figures in a gnuplot window
+export OMP_NUM_THREADS=4
+# =====================================================
+# three runs at 85 K, one per pressure (GPa); run i uses control_md_i / CONTROL_i
+press=(0.0 0.05 0.1)
+# CP2K has no LJ tail correction: its barostat is given the target pressure minus the
+# tail pressure P_lr = 16pi/3 rho^2 eps sig^3 [2/3 (sig/rc)^9 - (sig/rc)^3], evaluated at the
+# density reached with mdff and DL_POLY (0.0214, 0.0228, 0.0238 A^-3) -> -0.032 -0.036 -0.040 GPa
+presscp2k=(0.0321 0.0863 0.1396)
+# outputs:
+#   <code>/thermo_<i>.dat : t(ps) T(K) H/N U/N (meV/atom) P(GPa) V(A^3) H/N-H/N(1 ps)
+#                           H = conserved quantity of the NPT dynamics
+#   <code>/gr_<i>.dat     : r(A) g(r)   (mdff/cp2k: computed by mdff from the trajectory)
+#   ex08.png    : density, T, P and H versus time;   ex08_gr.png : g(r) at the three pressures
+#   summary printed at the end (equation of state, compressibility)
 rootexample=${PWD}
-ensemble=npt
-echo "--------------------------------------------------------------"
-echo -e ${description} 
-echo "--------------------------------------------------------------"
-for code in dlpoly cp2k mdff
+example=${description%:*}
+natm=256
+tprod=10                        # averages over t > tprod ps
+echo "----------------------------------------------------------"
+echo -e ${description}
+echo "----------------------------------------------------------"
+# LJ tail corrections per atom at density rho = n/V: U_lr/N = cu*rho (meV), P_lr = cp*rho^2 (GPa)
+read cu cp <<< $(awk 'BEGIN{pi=atan2(0,-1); eps=0.010323576; sig=3.405; rc=8.5; x3=(sig/rc)^3;
+     printf "%.9f %.9f", 8*pi/3*eps*sig^3*(x3^3/3-x3)*1e3, 16*pi/3*eps*sig^3*(2*x3^3/3-x3)*160.21766}')
+
+for code in mdff dlpoly cp2k
 do
-    if ${!code}
+    ${!code} || continue
+    exe=exe${code}
+    if ! command -v ${!exe} > /dev/null
     then
-        exe=exe${code}
-        echo "running ${code} test ${example}"
-        rm -rf ${code} 
-        mkdir -p ${code}
-        cd ${code}
-        if [ ${code} == "cp2k" ]
-        then
-            cp ${rootexample}/config/argon*.inp .
-	    cp ${rootexample}/config/control_gr.F .
-            for run in 1 2 3
-            do
-	        mpirun -np 2 ${!exe} -i argon_${run}.inp -o argon_${run}.out
-                xyztoff -i argon-pos-1.xyz 
-	        mpirun -np 2 ${exemdff} control_gr.F > /dev/null
-                mv GRTFF GRTFF_${run}.${ensemble}
-                rm argon-pos-1.xyz
-            done
-        fi
-        if [ ${code} == "dlpoly" ]
-        then
-	    cp ${rootexample}/config/CONFIG .
-	    cp ${rootexample}/config/CONTROL* .
-	    cp ${rootexample}/config/FIELD .
-            for run in 1 2 3
-            do 
-                cp CONTROL_${run} CONTROL
-	        ${!exe} 
-	        tail -n +4 RDFDAT > RDFDAT_${run}.${ensemble}
-            done
-        fi
-        if [ ${code} == "mdff" ]
-        then
-	    cp ${rootexample}/config/control_* .
-	    cp ${rootexample}/config/POSFF .
-            for run in 1 2 3
-            do
-	        mpirun -np 2 ${!exe} control_md_${run}.F > stdout_md
-	        mpirun -np 2 ${!exe} control_gr.F > /dev/null
-                mv GRTFF GRTFF_${run}.${ensemble}
-            done
-        fi
-        cd ..
+        echo "${code}: executable ${!exe} not found, skipped"
+        continue
     fi
+    rm -rf ${code}
+    mkdir ${code}
+    cd ${code}
+    for i in 1 2 3
+    do
+        echo "running ${code} test ${example}, P = ${press[i-1]} GPa"
+        case ${code} in
+        mdff)
+            cp ${rootexample}/config/control_* ${rootexample}/config/POSFF .
+            ${exemdff} control_md_${i}.F > stdout_md_${i}
+            ${exemdff} control_gr.F > stdout_gr_${i} 2> /dev/null
+            # OSZIFF: two lines per step (1: step t Etot Ekin Utot ... 2: step T P Pvir_nb Pvir_coul Omega Htot)
+            awk -v n=${natm} '$1 ~ /^[0-9]+$/ { if (++k % 2) { t=$2; u=$5 }
+                 else printf "%9.3f %10.4f %12.5f %12.5f %10.5f %11.3f\n", t, $2, $7/n*1e3, u/n*1e3, $3, $6 }' \
+                 OSZIFF > thermo_${i}.dat
+            awk '!/^#/ {print $1, $2}' GRTFF > gr_${i}.dat
+            mv OSZIFF OSZIFF_${i}; mv TRAJFF TRAJFF_${i}
+            ;;
+        dlpoly)
+            cp ${rootexample}/config/{CONTROL_${i},FIELD,CONFIG} .
+            cp CONTROL_${i} CONTROL
+            ${!exe} > stdout_${i}
+            # STATIS: header "step time nval", then values: conserved energy #1, T #2,
+            # configurational energy #3, volume #19, press(katm) #27
+            awk -v n=${natm} 'NR<3 {next} nv==0 { t=$2; nv=$3; i=0; next }
+                 { for (j=1; j<=NF; j++) v[++i]=$j; if (i>=nv) { nv=0;
+                   printf "%9.3f %10.4f %12.5f %12.5f %10.5f %11.3f\n", t, v[2], v[1]/n*1e3, v[3]/n*1e3, v[27]*0.101325, v[19] } }' \
+                 STATIS > thermo_${i}.dat
+            awk 'NR>3 && NF==3 {print $1, $2}' RDFDAT > gr_${i}.dat
+            for f in OUTPUT STATIS RDFDAT REVCON; do mv ${f} ${f}_${i}; done
+            ;;
+        cp2k)
+            cp ${rootexample}/config/cp2k/* ${rootexample}/config/control_gr.F .
+            sed "s/^@SET PRESS .*/@SET PRESS ${presscp2k[i-1]}/" npt.cp2k > npt_${i}.cp2k
+            ${!exe} -i npt_${i}.cp2k -o npt_${i}.out
+            # .ener: step t(fs) Ekin T U H (hartree); .cell: ... volume (last column);
+            # .stress: tensor in bar. U and P get the LJ tail at the instantaneous density.
+            awk -v n=${natm} -v cu=${cu} -v cp=${cp} 'BEGIN{ha=27.211386245988e3}
+                 FILENAME==ARGV[1] { if (!/^#/) v[$1]=$NF; next }
+                 FILENAME==ARGV[2] { if (!/^#/) p[$1]=($3+$7+$11)/3e4; next }
+                 /^#/ || !($1 in p) {next}
+                 { r=n/v[$1]; printf "%9.3f %10.4f %12.5f %12.5f %10.5f %11.3f\n", $2/1000, $4, $6*ha/n, $5*ha/n+cu*r, p[$1]+cp*r*r, v[$1] }' \
+                 argon-1.cell argon-1.stress argon-1.ener > thermo_${i}.dat
+            # g(r) from the CP2K trajectory (cell read frame by frame), computed by the code
+            ln -sf argon-1.cell argon-pos-1.cell  # cell file name expected by both versions of xyztoff
+            ${rootexample}/../../bin/xyztoff -i argon-pos-1.xyz -o TRAJFF > /dev/null
+            ${exemdff} control_gr.F > stdout_gr_${i} 2> /dev/null
+            awk '!/^#/ {print $1, $2}' GRTFF > gr_${i}.dat
+            for f in argon-1.ener argon-1.cell argon-1.stress argon-pos-1.xyz; do mv ${f} ${f%.*}_${i}.${f##*.}; done
+            rm -f argon-pos-1.cell TRAJFF argon-1.restart*
+            ;;
+        esac
+    done
+    cd ${rootexample}
 done
 
-cat > comp_dlpoly.gr << eof
-#!/usr/bin/gnuplot --persist 
-reset
-set term x11 font 'Consola,28' linewidth 3
-p for [i=1:3] 'mdff/GRTFF_'.i.'.npt' w l title "MDFF".i,\
-  for [i=1:3] 'cp2k/GRTFF_'.i.'.npt' w l title "CP2K".i
-pause -1
+# ---------------------------------------------------------------------------
+# figures
+plots=""
+for code in mdff dlpoly cp2k
+do
+    [ -s ${code}/thermo_3.dat ] || continue
+    plots="${plots} ${code}"
+    # column 7: H relative to its value at t = 1 ps (H at step 0 is not defined the same way in every code)
+    for i in 1 2 3
+    do
+        awk 'NR==FNR { if (!h && $1>=1) h=$3; next } { print $0, sprintf("%10.5f", $3-h) }' \
+            ${code}/thermo_${i}.dat ${code}/thermo_${i}.dat > tmp.dat && mv tmp.dat ${code}/thermo_${i}.dat
+    done
+done
+[ -z "${plots}" ] && { echo "no result to plot"; exit 1; }
+cat > plot << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : (c eq "cp2k") ? "#f47230" : "#00b894"
+dt(i) = (i == 1) ? 1 : (i == 2) ? 2 : 3
+f(c,i) = c."/thermo_".i.".dat"
+set multiplot layout 2,2 title "Example 8: LJ liquid argon, 256 atoms, NPT at 85 K;  P = 0 (solid), 0.05 (dashed), 0.1 GPa (dotted)"
+set grid; set xlabel "time (ps)"; unset key
+set ylabel "density (g/cm^3)"
+plot for [c in codes] for [i=1:3] f(c,i) u 1:(${natm}*39.948/0.602214076/\$6) w l lw 1 dt dt(i) lc rgb col(c) t c." ".i
+set ylabel "T (K)";     plot for [c in codes] for [i=1:3] f(c,i) u 1:2 w l lw 1 dt dt(i) lc rgb col(c), 85 w l dt 2 lc rgb "#666666"
+set ylabel "P (GPa)";   plot for [c in codes] for [i=1:3] f(c,i) u 1:5 every 10 w l lw 1 dt dt(i) lc rgb col(c)
+set ylabel "H/N - H/N(t=1 ps), conserved (meV/atom)"; set key bottom left box opaque
+plot for [c in codes] for [i=1:3] f(c,i) u 1:(\$1>=1 ? \$7 : 1/0) w l lw 1.5 dt dt(i) lc rgb col(c) t (i==1 ? c : "")
+unset multiplot
 eof
-chmod u+x comp_dlpoly.gr
-./comp_dlpoly.gr
+cat > plot_gr << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : (c eq "cp2k") ? "#f47230" : "#00b894"
+set title "Example 8: g(r) of liquid argon at 85 K (shifted by 0, 1, 2 for P = 0, 0.05, 0.1 GPa)"
+set grid; set xlabel "r (A)"; set ylabel "g(r) + shift"; set xrange [2:8.5]; set key top right
+plot for [c in codes] for [i=1:3] c."/gr_".i.".dat" u 1:(\$2+i-1) w l lw 2 lc rgb col(c) t (i==1 ? c : ""), \
+     for [i=1:3] i w l dt 2 lc rgb "#666666" notitle
+eof
+gnuplot -e 'set term pngcairo size 1200,800 font ",10"; set output "ex08.png"' plot && echo "figure: ex08.png"
+gnuplot -e 'set term pngcairo size 800,600 font ",10"; set output "ex08_gr.png"' plot_gr && echo "figure: ex08_gr.png"
+${show} && gnuplot -persist -e 'set term x11' plot plot_gr
 
-cat > comp_cp2k.gr << eof
-#!/usr/bin/gnuplot --persist 
-reset
-set term x11 font 'Consola,28' linewidth 3
-p for [i=1:3] 'mdff/GRTFF_'.i.'.npt' w l title "MDFF".i,\\
-  for [i=1:3] 'cp2k/GRTFF_'.i.'.npt' w l title "CP2K".i
-pause -1
-eof
-chmod u+x comp_cp2k.gr
-./comp_cp2k.gr
+# ---------------------------------------------------------------------------
+# summary
+echo
+echo "averages for t > ${tprod} ps; err = statistical error on rho (3 blocks of 10 ps)"
+echo "kT = isothermal compressibility from the volume fluctuations, <dV^2>/(kB T <V>):"
+echo "     fluctuations converge slowly, expect differences of a factor 2 between runs"
+printf "%-8s %7s %8s %7s %9s %10s %7s %8s %9s %11s %12s\n" code "P(GPa)" "<P>GPa" "<T>(K)" "<V>(A^3)" "rho(g/cm3)" "err" "sV(A^3)" "kT(1/GPa)" "<U>/N(meV)" "g(r) peak"
+for code in ${plots}
+do
+    for i in 1 2 3
+    do
+        peak=$(awk '$2>g {g=$2; r=$1} END {printf "%.2f A %.2f", r, g}' ${code}/gr_${i}.dat)
+        awk -v c=${code} -v ps=${press[i-1]} -v t0=${tprod} -v n=${natm} -v pk="${peak}" '$1>t0 { k++; t+=$2; u+=$4; p+=$5; v+=$6; v2+=$6^2; b=int(($1-t0)/10); if (b>2) b=2; bv[b]+=$6; bn[b]++ }
+             END { V=v/k; sv=sqrt(v2/k-V^2); kt=sv^2/(8.617333262e-5*(t/k)*V)/160.21766; rho=n*39.948/0.602214076/V;
+                   for (j=0; j<3; j++) { r=n*39.948/0.602214076/(bv[j]/bn[j]); e+=(r-rho)^2 }
+                   printf "%-8s %7.2f %8.4f %7.2f %9.1f %10.4f %7.4f %8.1f %9.2f %11.3f %12s\n", c, ps, p/k, t/k, V, rho, sqrt(e/6), sv, kt, u/k, pk }' \
+             ${code}/thermo_${i}.dat
+    done
+done
+echo "(the codes start from different random velocities: compare averages, fluctuations and g(r),"
+echo " not the curves step by step. Real liquid argon at 85 K, 1 bar: about 1.41 g/cm3;
+ above a few MPa at 85 K argon should freeze: at 0.05 and 0.1 GPa the liquid is supercooled)"
