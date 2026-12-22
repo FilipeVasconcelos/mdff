@@ -1,0 +1,134 @@
+#!/bin/bash
+# =====================================================
+# user settings
+description="Example 12: PIM (polarizable ions) liquid SiO2, 102 ions, NVT at 2500 K"
+exemdff=mdff.x                   # name in PATH or full path
+execp2k=cp2k.ssmp               # or cp2k.psmp
+mdff=true
+cp2k=true                       # CP2K reference: about 10 min with 4 threads
+show=false                      # true: also open the figures in a gnuplot window
+export OMP_NUM_THREADS=4
+# =====================================================
+# outputs:
+#   <code>/thermo.dat : t(ps) T(K) H/N U/N (eV/ion) P(GPa)   (H = conserved quantity)
+#   <code>/GRTFF, NRTFF : g(r) and running coordination n(r), computed by the code
+#                         (for CP2K: from the CP2K trajectory)
+#   ex12.png    : T, U - U(0), H - H(0) and P versus time;  ex12_gr.png : partial g(r)
+#   summary printed at the end
+# details: ex12.ipynb, pim_theorie.ipynb
+rootexample=${PWD}
+example=${description%:*}
+nion=102; no=68; nsi=34
+teq=0.5                         # averages over t > teq ps
+echo "----------------------------------------------------------"
+echo -e ${description}
+echo "----------------------------------------------------------"
+for code in mdff cp2k
+do
+    ${!code} || continue
+    exe=exe${code}
+    if ! command -v ${!exe} > /dev/null
+    then
+        echo "${code}: executable ${!exe} not found, skipped"
+        continue
+    fi
+    echo "running ${code} test ${example}"
+    rm -rf ${code}
+    mkdir ${code}
+    cd ${code}
+    case ${code} in
+    mdff)
+        cp ${rootexample}/config/mdff/control_md.F ${rootexample}/config/mdff/control_gr.F ${rootexample}/config/mdff/POSFF .
+        ${exemdff} control_md.F > stdout_md
+        ${exemdff} control_gr.F > stdout_gr 2> /dev/null
+        # OSZIFF: two lines per step (1: step t Etot Ekin Utot ... 2: step T P Pvir_nb Pvir_coul Omega Htot)
+        awk -v n=${nion} '$1 ~ /^[0-9]+$/ { if (++k % 2) { t=$2; u=$5 }
+             else printf "%9.4f %10.2f %12.6f %12.6f %10.4f\n", t, $2, $7/n, u/n, $3 }' OSZIFF > thermo.dat
+        ;;
+    cp2k)
+        cp ${rootexample}/config/cp2k/input_pim.cp2k ${rootexample}/config/cp2k/*.POT .
+        cp ${rootexample}/config/mdff/control_gr.F .
+        ${!exe} -i input_pim.cp2k -o output_pim.cp2k
+        # .ener: step t(fs) Ekin T U H (hartree); pressure from "MD| Pressure [bar]" (instantaneous)
+        awk -v n=${nion} 'BEGIN{ha=27.211386245988}
+             FILENAME==ARGV[1] { if (/MD_INI\| Pressure \[bar\]/) p[0]=$NF; if (/MD\| Step number/) s=$NF;
+                                 if (/MD\| Pressure \[bar\]/) p[s]=$4; next }
+             /^#/ || !($1 in p) {next}
+             { printf "%9.4f %10.2f %12.6f %12.6f %10.4f\n", $2/1000, $4, $6*ha/n, $5*ha/n, p[$1]*1e-4 }' \
+             output_pim.cp2k SiO2-1.ener > thermo.dat
+        # g(r) from the CP2K trajectory, computed by the code
+        ln -sf SiO2-1.cell SiO2-pos-1.cell        # cell file name expected by both versions of xyztoff
+        ${rootexample}/../../bin/xyztoff -i SiO2-pos-1.xyz -o TRAJFF > /dev/null
+        ${exemdff} control_gr.F > stdout_gr 2> /dev/null
+        ;;
+    esac
+    cd ${rootexample}
+done
+
+# ---------------------------------------------------------------------------
+# figures
+plots=""
+for code in mdff cp2k
+do
+    [ -s ${code}/thermo.dat ] && [ -s ${code}/GRTFF ] && plots="${plots} ${code}"
+done
+[ -z "${plots}" ] && { echo "no result to plot"; exit 1; }
+cat > plot << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : "#f47230"
+set multiplot layout 2,2 title "Example 12: PIM liquid SiO2, 102 ions, NVT at 2500 K (same initial configuration)"
+set grid; set xlabel "time (ps)"; set key top right
+set ylabel "T (K)"
+plot for [c in codes] c."/thermo.dat" u 1:2 w l lw 1 lc rgb col(c) t c, 2500 w l dt 2 lc rgb "#666666" notitle
+unset key
+set ylabel "U/N - U/N(0) (eV/ion)"
+plot for [c in codes] c."/thermo_rel.dat" u 1:6 w l lw 1 lc rgb col(c)
+set ylabel "H/N - H/N(t_1), conserved (meV/ion)"
+plot for [c in codes] c."/thermo_rel.dat" u 1:7 w l lw 1.5 lc rgb col(c)
+set ylabel "P (GPa)"
+plot for [c in codes] c."/thermo.dat" u 1:5 w l lw 1 lc rgb col(c)
+unset multiplot
+eof
+cat > plot_gr << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : "#f47230"
+set multiplot layout 1,3 title "Example 12: partial g(r) of liquid SiO2 at 2500 K"
+set grid; set xlabel "r (A)"; set xrange [1:5.3]; set key top right
+set title "Si-O"; plot for [c in codes] c."/GRTFF" u 1:4 w l lw 2 lc rgb col(c) t c
+unset key
+set title "O-O";  plot for [c in codes] c."/GRTFF" u 1:3 w l lw 2 lc rgb col(c)
+set title "Si-Si"; plot for [c in codes] c."/GRTFF" u 1:5 w l lw 2 lc rgb col(c)
+unset multiplot
+eof
+# U and H are drawn relative to their first value: U differs between codes by a constant
+# (Ewald conventions); H relative to its value at the first step after t = 0
+for c in ${plots}
+do
+    awk 'NR==FNR { if (FNR==1) u0=$4; if (!h && $1>0) { h0=$3; h=1 }; next }
+         { printf "%s %12.6f %10.4f\n", $0, $4-u0, ($3-h0)*1e3 }' ${c}/thermo.dat ${c}/thermo.dat > ${c}/thermo_rel.dat
+done
+gnuplot -e 'set term pngcairo size 1200,800 font ",10"; set output "ex12.png"' plot && echo "figure: ex12.png"
+gnuplot -e 'set term pngcairo size 1350,450 font ",10"; set output "ex12_gr.png"' plot_gr && echo "figure: ex12_gr.png"
+${show} && gnuplot -persist -e 'set term x11' plot plot_gr
+
+# ---------------------------------------------------------------------------
+# summary
+echo
+echo "averages for t > ${teq} ps (canonical sT/<T> = sqrt(2/3N) = $(awk -v n=${nion} 'BEGIN{printf "%.3f", sqrt(2/(3*n))}'))"
+printf "%-6s %9s %7s %13s %8s %16s %10s %10s %10s\n" code "<T>(K)" "sT/<T>" "<U>/N(eV)" "<P>GPa" "drift H(meV/ps)" "Si-O peak" "O-O peak" "O per Si"
+for code in ${plots}
+do
+    # g(r) first peaks (Si-O col 4, O-O col 3) and number of O around Si at the first Si-O minimum (< 2.6 A)
+    gr=$(awk '!/^#/ { if ($4>g4) {g4=$4; r4=$1} if ($3>g3) {g3=$3; r3=$1} } END {printf "%.2f %.2f", r4, r3}' ${code}/GRTFF)
+    rmin=$(awk -v rp=${gr%% *} '!/^#/ && $1>rp && $1<2.6 { if (m=="" || $4<m) {m=$4; r=$1} } END {print r}' ${code}/GRTFF)
+    nsio=$(awk -v r=${rmin} -v no=${no} -v nsi=${nsi} '!/^#/ && $1>=r {printf "%.2f", $4*no/nsi; exit}' ${code}/NRTFF)
+    awk -v c=${code} -v t0=${teq} -v gr="${gr}" -v nsio=${nsio} '$1>t0 { k++; t+=$2; t2+=$2^2; u+=$4; p+=$5 }
+         { x+=$1; x2+=$1^2; h+=$3; xh+=$1*$3; m++ }
+         END { st=sqrt(t2/k-(t/k)^2); slope=(xh/m-x/m*h/m)/(x2/m-(x/m)^2)*1e3; split(gr, g, " ");
+               printf "%-6s %9.1f %7.3f %13.4f %8.2f %16.2f %8.2f A %8.2f A %10.2f\n", c, t/k, st/(t/k), u/k, p/k, slope, g[1], g[2], nsio }' \
+         ${code}/thermo.dat
+done
+echo "(<U> differs between codes by a constant from the Ewald conventions; both runs start"
+echo " from the same configuration but diverge after a few hundred steps: compare averages and g(r))"
