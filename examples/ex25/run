@@ -1,0 +1,83 @@
+#!/bin/bash
+# =====================================================
+# Example 25 : relaxation of a distorted fcc argon crystal (256 atoms)
+# positions (lbfgs, sastry) and cell (m1qn3, optvar = 'all')
+# (same example as mdff23 examples/ex25)
+# =====================================================
+description="Example 25: relaxation of a distorted fcc argon crystal\npositions (lbfgs, sastry) then positions + cell (m1qn3)"
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+show=false                      # true: also open the figure in a gnuplot window
+runs="lbfgs sastry cell"
+nat=256                         # 4x4x4 fcc cells
+# =====================================================
+# outputs:
+#   run_<run>/ISTHFF, ISCFF : energy, pressure, iterations and relaxed structure
+#   run_<run>/conv.dat      : step  U(eV)  (U-U_final)/N (eV/atom)
+#   relax.png               : energy per atom along the three runs, convergence
+#   summary printed at the end
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+for run in ${runs}
+do
+    echo "running ${run}"
+    rm -rf run_${run}
+    mkdir run_${run}
+    cd run_${run}
+    cp ${rootexample}/config/control_${run}.F .
+    cp ${rootexample}/config/TRAJFF .
+    ${exe} control_${run}.F > stdout
+    if [ ! -s ISTHFF ] || ! grep -q "final energy" stdout
+    then
+        echo "mdff failed in run_${run} : see run_${run}/stdout"
+        exit 1
+    fi
+    # energy at each printed step (sastry : 4th column, lbfgs / m1qn3 : 3rd),
+    # trial points of the line searches (energy above the lowest so far) are skipped
+    ufinal=$(awk '$1 !~ /^#/ {u=$2} END {printf "%.12f", u}' ISTHFF)
+    awk -v run=${run} -v uf=${ufinal} -v n=${nat} '/its       grad/ {on=1; next} /final energy/ {on=0}
+         on && $1 ~ /^[0-9]+$/ {u = (run=="sastry") ? $4 : $3; u+=0;
+         if (k==0 || u <= umin) {umin=u; k++; printf "%6d %20.12f %14.6e\n", k, u, (u-uf)/n}}' stdout > conv.dat
+    cd ..
+done
+echo "----------------------------------------"
+echo "fcc Lennard-Jones crystal without cut-off : a = 5.2496 A, U = -0.0889 eV/atom (-8.610 eps)"
+printf "%-8s %6s %6s %14s %10s %12s\n" run iter neng "U (eV/atom)" "a (A)" "P (GPa)"
+for run in ${runs}
+do
+    # P in ISTHFF is in eV/A^3 ; V = det of the cell in ISCFF (lines 3 to 5)
+    v=$(awk 'NR>=3 && NR<=5 {a[NR-2,1]=$1; a[NR-2,2]=$2; a[NR-2,3]=$3}
+        END {printf "%.10f", a[1,1]*(a[2,2]*a[3,3]-a[2,3]*a[3,2]) - a[1,2]*(a[2,1]*a[3,3]-a[2,3]*a[3,1]) + a[1,3]*(a[2,1]*a[3,2]-a[2,2]*a[3,1])}' run_${run}/ISCFF)
+    awk -v run=${run} -v n=${nat} -v v=${v} '$1 !~ /^#/ {u=$2; p=$4; it=$5; ne=$6}
+        END {printf "%-8s %6d %6d %14.8f %10.6f %12.4e\n", run, it, ne, u/n, (v<0?-v:v)^(1/3)/4, p*160.21766208}' run_${run}/ISTHFF
+done
+echo "----------------------------------------"
+echo "what to look at (see README) :"
+echo "  lbfgs and sastry : same relaxed energy (perfect fcc at a = 5.6 A)"
+echo "  cell             : lower energy, a = 5.26 A ; P is not 0 because the tail"
+echo "                     correction pressure is not -dU_tail/dV for a truncated potential"
+
+if command -v gnuplot > /dev/null
+then
+cat > plot.gnu << eof
+set termoption noenhanced
+set format y "%g"
+set multiplot layout 1,2 title "Example 25 : relaxation of a distorted fcc argon crystal (256 atoms)"
+set xlabel "step"
+set ylabel "U (eV/atom)"
+set key top right
+p for [r in "${runs}"] 'run_'.r.'/conv.dat' u 1:(\$2/${nat}) w lp ps 0.6 title r
+set ylabel "U - U(final) (eV/atom)"
+set logscale y
+p for [r in "lbfgs sastry"] 'run_'.r.'/conv.dat' u 1:(\$3>0?\$3:1/0) w lp ps 0.6 title r
+unset multiplot
+eof
+    gnuplot -e "set terminal pngcairo size 1300,550; set output 'relax.png'" plot.gnu && echo "figure : relax.png"
+    if [ "${show}" = true ]
+    then
+        gnuplot -persist plot.gnu
+    fi
+else
+    echo "gnuplot not found : data are in run_<run>/conv.dat"
+fi

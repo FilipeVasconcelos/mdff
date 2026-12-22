@@ -140,7 +140,7 @@ END SUBROUTINE get_kpath
 !! FMV
 ! ******************************************************************************
 
-SUBROUTINE kpoint_sum_init( km , alpha ) 
+SUBROUTINE kpoint_sum_init( km , alpha , quiet ) 
 
   USE config,           ONLY :  simu_cell 
   USE constants,        ONLY :  tpi
@@ -149,12 +149,18 @@ SUBROUTINE kpoint_sum_init( km , alpha )
   
   ! global
   TYPE ( kmesh ), intent(inout) :: km
+  logical, intent(in), optional :: quiet  !< no output (cell relaxation : called at each step)
 
   ! local
   integer :: nx , ny , nz , nk , nymin , nzmin 
   real(kind=dp) :: kx, ky, kz, kk , alpha , alpha2
+  logical :: lprint
 
+  lprint = .true.
+  if ( present ( quiet ) ) lprint = .not. quiet
+  if ( lprint ) then
   io_node WRITE ( stdout      ,'(a,a,a)') 'generate k-points arrays (full) ',km%meshlabel,' mesh'
+  endif
 
   alpha2 = alpha * alpha
 
@@ -200,7 +206,9 @@ SUBROUTINE kpoint_sum_init( km , alpha )
   !  organized kpt arrays 
   ! ======================
   call reorder_kpt ( km ) 
+  if ( lprint ) then
   io_node WRITE ( stdout      ,'(a,i8)') '(full) kpt arrays sorted',nk
+  endif
 
   return
 

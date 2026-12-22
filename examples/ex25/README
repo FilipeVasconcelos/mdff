@@ -1,0 +1,52 @@
+Example 25: relaxation of a distorted fcc argon crystal, positions and cell
+
+256 Ar atoms (Lennard-Jones, epsilon = 0.010323 eV, sigma = 3.405 A, cut-off 8.5 A,
+linear truncation, long range correction) : 4x4x4 fcc cells with a = 5.6 A, every atom
+displaced at random by ~0.1 A (config/TRAJFF). Three runs :
+  run_lbfgs  : positions at fixed cell, L-BFGS
+  run_sastry : positions at fixed cell, conjugate gradient with line minimizations by
+               cubic extrapolation of the potential (S. Sastry)
+  run_cell   : positions and cell, m1qn3 (optalgo = 'm1qn3', optvar = 'all') :
+               positions then cell, alternated until the energy does not change
+
+Cell relaxation : the cell and the positions follow a homogeneous deformation
+M = 1 + eps (9 components) of the starting configuration, A = M A0 and r = M r0 (the
+reduced coordinates are kept). The gradient of the energy is
+dE/dM = W M^-T  with  W_ab = - V tau_ab - U_tail delta_ab
+(tau : stress tensor of the pair, Ewald and PIM interactions, U_tail : long range
+correction of the energy). The Ewald k-vectors and the long range correction follow
+the cell. The external pressure is 0.
+
+Keywords : &opttag : optalgo (lbfgs, sastry, m1qn3), optvar (pos, cel, all), ncycle, epsrel_lbfgs, epsrel_m1qn3, nopt_print
+
+Outputs :
+  run_<run>/ISTHFF : energy, gradient, pressure (eV/A^3), iterations, energy evaluations
+  run_<run>/ISCFF  : relaxed structure (cell and positions)
+  run_<run>/conv.dat : step  U(eV)  (U-U_final)/N (eV/atom)
+  relax.png          : energy per atom along the three runs, convergence of lbfgs and sastry
+  a summary printed at the end of ./run : iterations, U/atom, lattice parameter a, pressure
+
+What to look at :
+  - lbfgs and sastry give the same energy, -0.0748777 eV/atom : the perfect fcc
+    crystal at a = 5.6 A (the cell is fixed)
+  - run_cell : -0.0829796 eV/atom, a = 5.2610 A. Without cut-off the fcc Lennard-Jones
+    crystal has a = 1.5417 sigma = 5.2496 A and U = -8.610 epsilon = -0.0889 eV/atom :
+    the cut-off at 2.5 sigma with linear truncation shifts the energy up, the lattice
+    parameter is 0.2 % larger
+  - the pressure of the relaxed cell is -0.026 GPa, not 0 : the long range correction
+    of the pressure (virial beyond the cut-off) is not -dU_tail/dV for a truncated
+    potential. The minimised function is the energy, so -dU/dV = 0 at the minimum,
+    P = P_tail - U_tail/V. Without long range correction (e.g. Ewald + PIM in ex13) P = 0
+  - the two codes give the same energies and lattice parameter (1e-8 eV/atom) ;
+    the number of iterations depends on the minimiser
+
+same example as mdff23 examples/ex25
+
+more details in config/ :
+control_lbfgs.F
+control_sastry.F
+control_cell.F
+TRAJFF
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
