@@ -290,7 +290,7 @@ SUBROUTINE non_bonded_check_tag
       sigmalj (:,it)   = sigmalj (it,:)
       plj     (:,it)   = plj     (it,:)
       qlj     (:,it)   = qlj     (it,:)
-      ! bhmftd
+      ! bmhftd
       Abmhftd(:,it)  = Abmhftd(it,:)
       Bbmhftd(:,it)  = Bbmhftd(it,:)
       Cbmhftd(:,it)  = Cbmhftd(it,:)
@@ -412,7 +412,7 @@ SUBROUTINE non_bonded_print_info(kunit)
       blankline(kunit)
       lseparator(kunit,61)
       WRITE ( kunit ,'(a)')             'BMHFTD potential'
-      WRITE ( kunit ,'(a)')             'Born-Huggins-Meyer-Fumi-Tossi + Damping'
+      WRITE ( kunit ,'(a)')             'Born-Mayer-Huggins-Fumi-Tosi + Damping'
       lseparator(kunit,61)
       blankline(kunit)
       WRITE ( kunit ,'(a)')             '                                  C              D  '
