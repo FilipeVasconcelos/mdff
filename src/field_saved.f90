@@ -338,7 +338,7 @@ SUBROUTINE field_check_tag
       sigmalj (:,it)   = sigmalj (it,:)
       plj     (:,it)   = plj     (it,:)
       qlj     (:,it)   = qlj     (it,:)
-      ! bhmftd
+      ! bmhftd
       Abmhftd(:,it)  = Abmhftd(it,:)
       Bbmhftd(:,it)  = Bbmhftd(it,:)
       Cbmhftd(:,it)  = Cbmhftd(it,:)
@@ -884,7 +884,7 @@ SUBROUTINE field_print_info ( kunit , quiet )
       blankline(kunit)
       lseparator(kunit)
       WRITE ( kunit ,'(a)')             'BMHFTD potential'
-      WRITE ( kunit ,'(a)')             'Born-Huggins-Meyer-Fumi-Tossi + Damping'
+      WRITE ( kunit ,'(a)')             'Born-Mayer-Huggins-Fumi-Tosi + Damping'
       lseparator(kunit)
       blankline(kunit)
       WRITE ( kunit ,'(a)')             '                                  C              D  '

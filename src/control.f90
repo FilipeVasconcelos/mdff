@@ -52,8 +52,8 @@ MODULE control
   logical,           SAVE :: lreduced         !< print reduced units ( see reduced_units subroutine in constants.f90 )
   logical,           SAVE :: lreducedN        !< print reduced thermo quantites by the number of atoms (natm)
   logical,           SAVE :: lnmlj            !< n-m lennard-jones potential
-  logical,           SAVE :: lbmhft           !< born huggins Mayer potential
-  logical,           SAVE :: lbmhftd          !< born huggins Mayer potential + damping
+  logical,           SAVE :: lbmhft           !< Born-Mayer-Huggins-Fumi-Tosi potential
+  logical,           SAVE :: lbmhftd          !< Born-Mayer-Huggins-Fumi-Tosi potential + damping
   logical,           SAVE :: lharm            !< harmonic oscilaltor ( to test integration )
   logical,           SAVE :: lmorse           !< morse potential 
   logical,           SAVE :: lcoulomb         !< coulombic potential
