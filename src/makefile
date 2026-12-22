@@ -35,7 +35,7 @@ INSTALL_DIR=/home/filipe/dev/mdff/bin
 $(info instalation dir: : $(shell readlink -f $(INSTALL_DIR)) )
 # List of executable to be built within the package
 EXE= mdff.x 
-BRANCH=$(shell git branch | grep "*" | awk '{print $$2}' )
+BRANCH=$(shell git rev-parse --abbrev-ref HEAD 2>/dev/null)
 $(info branch :  $(BRANCH))
 
 # =====================================================

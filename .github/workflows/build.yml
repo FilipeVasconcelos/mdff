@@ -1,0 +1,43 @@
+name: Compilation
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gfortran:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installer gfortran + OpenMPI
+        run: ./install_deps.sh --gnu
+      # pas de "make -j" : l'ordre de compilation des modules est celui de OBJ
+      - name: Compiler
+        working-directory: src
+        run: |
+          make FC=mpif90 \
+               FCFLAGS="-O2 -ffree-line-length-0 -std=legacy" \
+               CPPDEFS='-DHOST=\"ci\" -Dtiming -DBRANCH=\"ci\" -DMPI -DGFORTRAN'
+
+  ifx:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installer ifx + Intel MPI + MKL
+        run: ./install_deps.sh --intel
+      # options par défaut du makefile
+      - name: Compiler
+        working-directory: src
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          make FC=mpiifx
