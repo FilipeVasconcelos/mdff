@@ -11,7 +11,7 @@ FIELD      (DLPOLY)
 input.cp2k (CP2K)
 
 execute : 
-./run
+./run          prints U and P with and without the long range correction for each code
 
 
 ex00.ipynb (in French) explains the example and compares mdff, CP2K and DL_POLY
