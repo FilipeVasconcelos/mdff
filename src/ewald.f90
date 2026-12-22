@@ -53,7 +53,7 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
   USE ewald_rec,        ONLY :  multipole_ES_rec
   USE control,          ONLY :  lsurf
   USE constants,        ONLY :  tpi , piroot, coul_unit, press_unit
-  USE config,           ONLY :  natm, qia, rx ,ry ,rz, simu_cell, fx, fy, fz, tau, tau_coul, atype 
+  USE config,           ONLY :  natm, qia, rx ,ry ,rz, simu_cell, fx, fy, fz, tau_coul, atype 
   USE coulomb,          ONLY :  alphaES
   USE thermodynamic,    ONLY :  u_coul, u_pol, pvirial_coul
   USE time,             ONLY :  fcoultimetot1 , fcoultimetot2
@@ -233,7 +233,6 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
     fx       = fx + ( fx_rec  + fx_dir  + fx_surf                     ) * coul_unit
     fy       = fy + ( fy_rec  + fy_dir  + fy_surf                     ) * coul_unit
     fz       = fz + ( fz_rec  + fz_dir  + fz_surf                     ) * coul_unit
-    tau      = tau  + tau_coul
   else
     u_coul   =      ( u_dir   + u_rec   + u_self  + u_pol  ) * coul_unit
     ef       =      ( ef_dir  + ef_rec  + ef_self          ) 
@@ -242,7 +241,6 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
     fx       = fx + ( fx_rec  + fx_dir                     ) * coul_unit
     fy       = fy + ( fy_rec  + fy_dir                     ) * coul_unit
     fz       = fz + ( fz_rec  + fz_dir                     ) * coul_unit
-    tau      = tau  + tau_coul
   endif
 
   

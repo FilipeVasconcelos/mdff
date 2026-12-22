@@ -51,6 +51,7 @@ MODULE opt
   integer :: nmaxopt             !< number of configurations optimized  
   integer :: nperiodopt          !< (internal) period between optimized points
   integer :: nopt_print 
+  integer :: ncycle              !< optvar = 'all' : maximum number of positions / cell cycles
 
   real(kind=dp) :: epsrel_m1qn3  !< gradient stop criterion for m1qn3
   real(kind=dp) :: epsrel_lbfgs  !< gradient stop criterion for lbfgs
@@ -66,6 +67,14 @@ MODULE opt
   character(len=3) :: optvar    !< 
   character(len=3) :: optvar_allowed(3)
   data                 optvar_allowed  / 'pos' , 'cel' , 'all'/
+
+  ! =========================================
+  !  cell relaxation (optvar = 'cel') : homogeneous deformation M = 1 + eps
+  !  of the reference cell and positions, A = M A0 , r = M r0
+  ! =========================================
+  real(kind=dp)                            :: cel_A0 ( 3 , 3 ) , cel_omega0
+  real(kind=dp)                            :: cel_utail0 , cel_ptail0 , cel_pvtail0
+  real(kind=dp), dimension(:), allocatable :: cel_rx0 , cel_ry0 , cel_rz0
   
 
 CONTAINS
@@ -91,6 +100,7 @@ SUBROUTINE opt_init
                     lforce        , &
                     optvar        , &
                     opt_traj      , &
+                    ncycle        , &
                     nmaxopt       
 
   ! ===============================
@@ -149,6 +159,7 @@ SUBROUTINE opt_default_tag
   nopt_print   = 2
   optvar       = 'pos'
   opt_traj     = .false.
+  ncycle       = 20
 
   return 
  
@@ -168,6 +179,11 @@ SUBROUTINE opt_check_tag
   CALL check_allowed_tags( size( optalgo_allowed ), optalgo_allowed, optalgo, 'in optag','optalgo' ) 
 
   CALL check_allowed_tags( size( optvar_allowed ), optvar_allowed, optvar, 'in optag','optvar' ) 
+  ! the cell is only relaxed with m1qn3
+  if ( optvar .ne. 'pos' .and. optalgo .ne. 'm1qn3' ) then
+    io_node WRITE ( stdout , '(a)' ) 'ERROR optvar = cel or all needs optalgo = m1qn3'
+    STOP
+  endif
 
   nperiodopt = nconf/nmaxopt
   if ( nperiodopt .lt. 1) nperiodopt = 1
@@ -264,8 +280,8 @@ SUBROUTINE opt_main
   implicit none
 
   ! local 
-  integer           :: ia , it , ic, neng, iter, nopt , ierr, ii 
-  real(kind=dp)     :: phigrad, pressure0, pot0, Eis
+  integer           :: ia , it , ic, neng, iter, nopt , ierr, ii , itot
+  real(kind=dp)     :: phigrad, pressure0, pot0, Eis, Eprev
   real(kind=dp)     :: ttt1,ttt2
   real(kind=dp)     :: ttt1p,ttt2p
 
@@ -375,10 +391,21 @@ SUBROUTINE opt_main
         else if ( optvar == 'cel' ) then
           CALL m1qn3_driver ( iter, Eis , phigrad , 'cel' )
         else if ( optvar == 'all' ) then
-                do ii=1,5      
-          CALL m1qn3_driver ( iter, Eis , phigrad , 'pos' )      
-          CALL m1qn3_driver ( iter, Eis , phigrad , 'cel' )
+          ! positions and cell alternated until the energy does not change
+          Eprev = pot0
+          itot  = 0
+          do ii = 1 , ncycle
+            CALL m1qn3_driver ( iter, Eis , phigrad , 'pos' )
+            itot = itot + iter
+            CALL m1qn3_driver ( iter, Eis , phigrad , 'cel' )
+            itot = itot + iter
+            CALL calc_thermo
+            io_node WRITE ( stdout , '(a,i4,a,f20.12,a,f16.8,a,e12.4)' ) &
+            'cycle ',ii,' : U = ',Eis,'  V = ',simu_cell%omega,'  P = ',pressure_tot
+            if ( ABS ( Eis - Eprev ) .le. 1e-10_dp * ABS ( Eis ) ) exit
+            Eprev = Eis
           enddo
+          iter = itot ! total number of function calls
         endif
         neng = iter ! the number of function call is iter
 
@@ -1250,7 +1277,7 @@ END SUBROUTINE lbfgs_driver
 SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
 
   USE control,                  ONLY :  myrank , numprocs , lreducedN
-  USE config,                   ONLY :  natm , rx , ry , rz, fx ,fy ,fz , write_CONTFF, simu_cell , tau
+  USE config,                   ONLY :  natm , rx , ry , rz, fx ,fy ,fz , write_CONTFF, simu_cell
   USE thermodynamic,            ONLY :  u_tot , u_lj_r , calc_thermo
   USE engforce_driver,          ONLY :  engforce
   USE cell,                     ONLY :  lattice
@@ -1270,7 +1297,6 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
   character(len=3)                          :: normtype
   real                                      :: rzs(1)
   real(kind=dp)                             :: f , dxmin , df1 , epsrel , dzs(1)
-  real(kind=dp)                             :: strain(3,3) 
   real(kind=dp), dimension (:), allocatable :: x , g , dz
 
   ! external 
@@ -1283,7 +1309,7 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
     n = 3*natm
   else if (optvar_lc == 'cel' ) then
     n = 9
-    strain = 0.0_dp
+    CALL cel_reference
   endif
 
   ndz=4*n+5*(2*n+1)
@@ -1304,27 +1330,10 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
     X( 2 * natm + ia ) = rz( ia )
   enddo
   else if (optvar_lc == 'cel' ) then
-  ! ======
-  ! cell parameters
-  ! 
-!  X ( 1 ) = strain(1,1)
-!  X ( 2 ) = strain(2,2) 
-!  X ( 3 ) = strain(3,3) 
-!  X ( 4 ) = strain(2,1) 
-!  X ( 5 ) = strain(2,2) 
-!  X ( 6 ) = strain(2,3) 
-!  X ( 7 ) = strain(3,1) 
-!  X ( 8 ) = strain(3,2) 
-!  X ( 9 ) = strain(3,3) 
-  X ( 1 ) =  simu_cell%A(1,1) 
-  X ( 2 ) =  simu_cell%A(1,2) 
-  X ( 3 ) =  simu_cell%A(1,3) 
-  X ( 4 ) =  simu_cell%A(2,1) 
-  X ( 5 ) =  simu_cell%A(2,2) 
-  X ( 6 ) =  simu_cell%A(2,3) 
-  X ( 7 ) =  simu_cell%A(3,1) 
-  X ( 8 ) =  simu_cell%A(3,2) 
-  X ( 9 ) =  simu_cell%A(3,3) 
+  ! ===========================================
+  !  strain of the reference cell (eps = 0)
+  ! ===========================================
+  X ( 1:9 ) = 0.0_dp
   endif
 
 
@@ -1357,15 +1366,7 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
     G( 2* natm + ia ) =  - fz( ia )
   ENDDO
   else if (optvar_lc == 'cel' ) then
-  G ( 1 ) = tau(1,1) !* simu_cell%omega
-  G ( 2 ) = tau(1,2) !* simu_cell%omega
-  G ( 3 ) = tau(1,3) !* simu_cell%omega
-  G ( 4 ) = tau(2,1) !* simu_cell%omega
-  G ( 5 ) = tau(2,2) !* simu_cell%omega
-  G ( 6 ) = tau(2,3) !* simu_cell%omega
-  G ( 7 ) = tau(3,1) !* simu_cell%omega
-  G ( 8 ) = tau(3,2) !* simu_cell%omega
-  G ( 9 ) = tau(3,3) !* simu_cell%omega
+  CALL cel_gradient ( X , G )
   endif
 
 
@@ -1413,32 +1414,7 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
       rz( ia )   = X ( 2* natm + ia )
     enddo
     else if (optvar_lc == 'cel' ) then
-    !strain(1,1) = X ( 1 )
-    !strain(1,2) = X ( 2 )
-    !strain(1,3) = X ( 3 )
-    !strain(2,1) = X ( 4 )
-    !strain(2,2) = X ( 5 )
-    !strain(2,3) = X ( 6 )
-    !strain(3,1) = X ( 7 )
-    !strain(3,2) = X ( 8 )
-    !strain(3,3) = X ( 9 )
-
-    simu_cell%A(1,1) = X ( 1 )
-    simu_cell%A(1,2) = X ( 2 )
-    simu_cell%A(1,3) = X ( 3 )
-    simu_cell%A(2,1) = X ( 4 )
-    simu_cell%A(2,2) = X ( 5 )
-    simu_cell%A(2,3) = X ( 6 )
-    simu_cell%A(3,1) = X ( 7 )
-    simu_cell%A(3,2) = X ( 8 )
-    simu_cell%A(3,3) = X ( 9 )
-
-    !simu_cell%A = simu_cell%A +  strain
-    !simu_cell%A(1,1) = simu_cell%A(1,1)  + strain(1,1) 
-    !simu_cell%A(2,2) = simu_cell%A(2,2)  + strain(2,2) 
-    !simu_cell%A(3,3) = simu_cell%A(3,3)  + strain(3,3) 
-    CALL lattice ( simu_cell )
-    !print*,strain(1,1)
+    CALL cel_set_strain ( X )
     endif
 
 #ifdef debug
@@ -1474,20 +1450,10 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
     ENDDO
 
     else if (optvar_lc == 'cel' ) then
-    G ( 1 ) = tau(1,1) !* simu_cell%omega
-    G ( 2 ) = tau(1,2) !* simu_cell%omega 
-    G ( 3 ) = tau(1,3) !* simu_cell%omega
-    G ( 4 ) = tau(2,1) !* simu_cell%omega
-    G ( 5 ) = tau(2,2) !* simu_cell%omega
-    G ( 6 ) = tau(2,3) !* simu_cell%omega
-    G ( 7 ) = tau(3,1) !* simu_cell%omega
-    G ( 8 ) = tau(3,2) !* simu_cell%omega
-    G ( 9 ) = tau(3,3) !* simu_cell%omega
-
+    CALL cel_gradient ( X , G )
     phigrad=0.0_dp
     do ia = 1, 9
-      phigrad = phigrad + &
-                    G ( ia ) * G( ia )
+      phigrad = phigrad + G ( ia ) * G( ia )
     enddo
 
     endif
@@ -1524,10 +1490,140 @@ SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
   deallocate ( x )
   deallocate ( g )
   deallocate ( dz )
+  if ( optvar_lc == 'cel' ) deallocate ( cel_rx0 , cel_ry0 , cel_rz0 )
 
   return
 
 END SUBROUTINE m1qn3_driver
+
+! *********************** SUBROUTINE cel_reference *****************************
+!
+!> rief
+!! cell relaxation : the current cell and positions are the reference (eps = 0)
+!
+! ******************************************************************************
+SUBROUTINE cel_reference
+
+  USE config,                   ONLY :  natm , rx , ry , rz , simu_cell
+  USE thermodynamic,            ONLY :  u_tail , ptail , pvtail
+
+  implicit none
+
+  allocate ( cel_rx0 ( natm ) , cel_ry0 ( natm ) , cel_rz0 ( natm ) )
+  cel_A0      = simu_cell%A
+  cel_omega0  = simu_cell%omega
+  cel_rx0     = rx
+  cel_ry0     = ry
+  cel_rz0     = rz
+  cel_utail0  = u_tail
+  cel_ptail0  = ptail
+  cel_pvtail0 = pvtail
+
+  return
+
+END SUBROUTINE cel_reference
+
+! *********************** SUBROUTINE cel_set_strain ****************************
+!
+!> rief
+!! cell relaxation : A = M A0 (lattice vectors are the columns of A), r = M r0
+!! (reduced coordinates are kept) with M = 1 + eps ; Ewald k-points and the
+!! long range correction of the short range potential follow the cell
+!
+! ******************************************************************************
+SUBROUTINE cel_set_strain ( eps )
+
+  USE config,                   ONLY :  natm , rx , ry , rz , simu_cell , rhoN
+  USE cell,                     ONLY :  lattice
+  USE thermodynamic,            ONLY :  u_tail , ptail , pvtail
+  USE control,                  ONLY :  lcoulomb , longrange
+  USE coulomb,                  ONLY :  km_coul , alphaES
+  USE kspace,                   ONLY :  kpoint_sum_init
+
+  implicit none
+
+  real(kind=dp), intent(in) :: eps ( 9 )
+
+  integer       :: ia , a , b
+  real(kind=dp) :: M ( 3 , 3 ) , fv
+
+  do a = 1 , 3
+    do b = 1 , 3
+      M ( a , b ) = eps ( 3 * ( a - 1 ) + b )
+    enddo
+    M ( a , a ) = M ( a , a ) + 1.0_dp
+  enddo
+  simu_cell%A = MATMUL ( M , cel_A0 )
+  CALL lattice ( simu_cell )
+  rhoN = REAL ( natm , kind = dp ) / simu_cell%omega
+  do ia = 1 , natm
+    rx ( ia ) = M(1,1) * cel_rx0 ( ia ) + M(1,2) * cel_ry0 ( ia ) + M(1,3) * cel_rz0 ( ia )
+    ry ( ia ) = M(2,1) * cel_rx0 ( ia ) + M(2,2) * cel_ry0 ( ia ) + M(2,3) * cel_rz0 ( ia )
+    rz ( ia ) = M(3,1) * cel_rx0 ( ia ) + M(3,2) * cel_ry0 ( ia ) + M(3,3) * cel_rz0 ( ia )
+  enddo
+  if ( lcoulomb .and. longrange .eq. 'ewald' ) CALL kpoint_sum_init ( km_coul , alphaES , quiet = .true. )
+  fv = cel_omega0 / simu_cell%omega
+  u_tail = cel_utail0  * fv
+  ptail  = cel_ptail0  * fv * fv
+  pvtail = cel_pvtail0 * fv * fv
+
+  return
+
+END SUBROUTINE cel_set_strain
+
+! *********************** SUBROUTINE cel_gradient ******************************
+!
+!> rief
+!! cell relaxation : gradient of the total energy with respect to M = 1 + eps
+!! dE/deta_ab = - omega tau_ab - u_tail delta_ab for a small strain eta of the
+!! current configuration (tau in GPa : pressure tensor), dE/dM = (dE/deta) M^-T
+!
+! ******************************************************************************
+SUBROUTINE cel_gradient ( eps , g )
+
+  USE config,                   ONLY :  simu_cell , tau
+  USE constants,                ONLY :  press_unit
+  USE thermodynamic,            ONLY :  u_tail
+
+  implicit none
+
+  real(kind=dp), intent(in)  :: eps ( 9 )
+  real(kind=dp), intent(out) :: g ( 9 )
+
+  integer       :: a , b
+  real(kind=dp) :: M ( 3 , 3 ) , Minv ( 3 , 3 ) , W ( 3 , 3 ) , det
+
+  do a = 1 , 3
+    do b = 1 , 3
+      M ( a , b ) = eps ( 3 * ( a - 1 ) + b )
+      W ( a , b ) = - tau ( a , b ) * press_unit * simu_cell%omega
+    enddo
+    M ( a , a ) = M ( a , a ) + 1.0_dp
+    W ( a , a ) = W ( a , a ) - u_tail
+  enddo
+  det = M(1,1) * ( M(2,2) * M(3,3) - M(2,3) * M(3,2) ) &
+      - M(1,2) * ( M(2,1) * M(3,3) - M(2,3) * M(3,1) ) &
+      + M(1,3) * ( M(2,1) * M(3,2) - M(2,2) * M(3,1) )
+  Minv(1,1) =   ( M(2,2) * M(3,3) - M(2,3) * M(3,2) ) / det
+  Minv(1,2) = - ( M(1,2) * M(3,3) - M(1,3) * M(3,2) ) / det
+  Minv(1,3) =   ( M(1,2) * M(2,3) - M(1,3) * M(2,2) ) / det
+  Minv(2,1) = - ( M(2,1) * M(3,3) - M(2,3) * M(3,1) ) / det
+  Minv(2,2) =   ( M(1,1) * M(3,3) - M(1,3) * M(3,1) ) / det
+  Minv(2,3) = - ( M(1,1) * M(2,3) - M(1,3) * M(2,1) ) / det
+  Minv(3,1) =   ( M(2,1) * M(3,2) - M(2,2) * M(3,1) ) / det
+  Minv(3,2) = - ( M(1,1) * M(3,2) - M(1,2) * M(3,1) ) / det
+  Minv(3,3) =   ( M(1,1) * M(2,2) - M(1,2) * M(2,1) ) / det
+  ! g_ac = sum_b W_ab Minv_cb
+  W = MATMUL ( W , TRANSPOSE ( Minv ) )
+  do a = 1 , 3
+    do b = 1 , 3
+      g ( 3 * ( a - 1 ) + b ) = W ( a , b )
+    enddo
+  enddo
+
+  return
+
+END SUBROUTINE cel_gradient
 
 ! *********************** SUBROUTINE write_OPTFF *******************************
 !

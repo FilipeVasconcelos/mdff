@@ -60,3 +60,6 @@ ex23: LJ argon, the integrators nve-vv, nve-be, nve-lfq, nvt-and, nvt-nhc2, npe-
 
 ex24: liquid argon (Rahman 1964) : MSD and VACF on the fly (lmsd, lvacf),
       diffusion coefficient from the MSD slope and from the VACF (same as mdff23 ex24)
+
+ex25: relaxation of a distorted fcc argon crystal : positions (lbfgs, sastry), then
+      positions + cell (m1qn3, optvar = 'all'), lattice parameter (same as mdff23 ex25)
