@@ -20,9 +20,8 @@
 ! ======= Hardware =======
 
 ! *********************** SUBROUTINE init_random_seed **************************
-!> \brief
-!> initialisation of seed for the fortran random number generator RANDOM_NUMBER
-!> \note
+! initialisation of seed for the fortran random number generator RANDOM_NUMBER
+! note :
 !  modification for mpi execution to generate and propagates the same seed on
 !  all processes.
 ! ******************************************************************************
@@ -78,10 +77,9 @@ END SUBROUTINE
 
 
 ! *********************** SUBROUTINE init_random_seed_fixed ********************
-!> \brief
-!> initialisation of the fortran random number generator RANDOM_NUMBER with a
-!> fixed seed given by the user (control tag seed) : runs are reproducible.
-!> \note
+! initialisation of the fortran random number generator RANDOM_NUMBER with a
+! fixed seed given by the user (control tag seed) : runs are reproducible.
+! note :
 !  every MPI process uses the same seed (no reduction needed). The sequence
 !  depends on the compiler (gfortran and ifx RANDOM_NUMBER differ).
 ! ******************************************************************************
@@ -106,18 +104,14 @@ END SUBROUTINE init_random_seed_fixed
 
 
 ! *********************** SUBROUTINE knuth *************************************
-!> \brief
-!! Random variate from the standard normal distribution.
-!! The distribution is gaussian with zero mean and unit variance         
-!> \note
-!! Knuth D, The Art of Computer Programming , (2nd edition Addison-Wesley), 1978                                     
-!> \note
-!! Adapted from F.24 (Allen-Tildesley)
-!> \author
-!! Allen-Tildesley
-!> \param[in] mean mean value of the gaussian distribution
-!> \param[in] sigma variance value of the gaussian distribution
-!> \param[out] G random number from the gaussian distribution define by mean and sigma
+! Random variate from the standard normal distribution.
+! The distribution is gaussian with zero mean and unit variance
+! note : Knuth D, The Art of Computer Programming , (2nd edition Addison-Wesley), 1978
+! note : Adapted from F.24 (Allen-Tildesley)
+! author : Allen-Tildesley
+! [in] mean : mean value of the gaussian distribution
+! [in] sigma : variance value of the gaussian distribution
+! [out] G : random number from the gaussian distribution define by mean and sigma
 ! ******************************************************************************
 SUBROUTINE knuth ( G , mean , sigma )
 
@@ -157,13 +151,11 @@ SUBROUTINE knuth ( G , mean , sigma )
 END SUBROUTINE knuth 
 
 ! *********************** SUBROUTINE boxmuller_polar ***************************
-!> \brief
-!! Box-Muller polar method
-!> \note
-!! http://en.wikipedia.org/wiki/Box-Muller_transform
-!> \param[in] mean mean value of the gaussian distribution
-!> \param[in] sigma variance value of the gaussian distribution
-!> \param[out] G random number from the gaussian distribution define by mean and sigma
+! Box-Muller polar method
+! note : http://en.wikipedia.org/wiki/Box-Muller_transform
+! [in] mean : mean value of the gaussian distribution
+! [in] sigma : variance value of the gaussian distribution
+! [out] G : random number from the gaussian distribution define by mean and sigma
 ! ******************************************************************************
 
 SUBROUTINE boxmuller_polar (G, mean, sigma)
@@ -204,13 +196,11 @@ SUBROUTINE boxmuller_polar (G, mean, sigma)
 END SUBROUTINE boxmuller_polar
 
 ! *********************** SUBROUTINE boxmuller_basic ***************************
-!> \brief
-!! Box-Muller cartesian method
-!> \note
-!! http://en.wikipedia.org/wiki/Box-Muller_transform
-!> \param[in] mean mean value of the gaussian distribution
-!> \param[in] sigma variance value of the gaussian distribution
-!> \param[out] G random number from the gaussian distribution define by mean and sigma
+! Box-Muller cartesian method
+! note : http://en.wikipedia.org/wiki/Box-Muller_transform
+! [in] mean : mean value of the gaussian distribution
+! [in] sigma : variance value of the gaussian distribution
+! [out] G : random number from the gaussian distribution define by mean and sigma
 ! ******************************************************************************
 SUBROUTINE boxmuller_basic (G, mean, sigma)
   

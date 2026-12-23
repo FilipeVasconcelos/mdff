@@ -23,8 +23,7 @@
 !#define debug
 
 ! *********************** MODULE stochio ***************************************
-!> \brief 
-!! module related to stochiometry calculation ( calc = 'stochio' )
+! module related to stochiometry calculation ( calc = 'stochio' )
 ! ******************************************************************************
 MODULE stochio
 
@@ -141,7 +140,6 @@ END SUBROUTINE stochio_atomic_calc
 
   
 ! *********************** MODULE stochio_oxydes_calc **********************************
-!> \brief 
 ! ******************************************************************************
 SUBROUTINE stochio_oxydes_calc
 
@@ -374,7 +372,6 @@ SUBROUTINE stochio_oxydes_calc
 END SUBROUTINE stochio_oxydes_calc
 
 ! *********************** MODULE stochio_init **********************************
-!> \brief 
 ! ******************************************************************************
 SUBROUTINE stochio_init
 
@@ -444,7 +441,6 @@ END SUBROUTINE stochio_init
 
 
 ! *********************** MODULE stochio_default_tag ***************************
-!> \brief 
 ! ******************************************************************************
 SUBROUTINE stochio_default_tag
 
@@ -477,7 +473,6 @@ SUBROUTINE stochio_default_tag
 END SUBROUTINE stochio_default_tag
 
 ! *********************** MODULE stochio_check_tag *****************************
-!> \brief 
 ! ******************************************************************************
 SUBROUTINE stochio_check_tag
   

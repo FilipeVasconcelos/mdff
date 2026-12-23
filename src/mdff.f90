@@ -16,31 +16,29 @@
 ! Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 ! ===== fmV =====
 
-!> \mainpage
-!! ===============================================================\n
-!!                                                                \n
-!> \brief PARALLEL MOLECULAR DYNAMICS ...for fun                  \n
-!! This code perform molecular dynamics simulation with simple    \n
-!! non-bonding potentials ( Lennard-jones, Buckingham and Morse). \n
-!! It permits to calculate electric-field gradient (EFG) in a     \n
-!! point charge and dipole approximations using direct and Ewald  \n
-!! summation methods. More details in the manual svn/doc/mdff.tex \n
-!! (not complete yet) 
-!> \authors
-!! email : filipe.manuel.vasconcelos@gmail.com                    \n
-!! Based on different codes or books by:                          \n
-!! F. Affouard University of Lille                                \n
-!! S. Sastry   JNCASR                                             \n 
-!! D. Frenkel and B. Smit                                         \n  
-!! Allen-Tildesley                                                \n
-!! vasp: some features ;)                                         \n
-!> \date
-!! - sep2005-jun2006                                        
-!! - dec2007                                                        
-!! - jan2011                                                
-!! - jan2013                                                      \n
-!! - jan/mars2014                                                 \n
-!!
+! ===============================================================
+!
+! PARALLEL MOLECULAR DYNAMICS ...for fun
+! This code perform molecular dynamics simulation with simple
+! non-bonding potentials ( Lennard-jones, Buckingham and Morse).
+! It permits to calculate electric-field gradient (EFG) in a
+! point charge and dipole approximations using direct and Ewald
+! summation methods. More details in the manual doc/mdff.tex
+! authors :
+! email : filipe.manuel.vasconcelos@gmail.com
+! Based on different codes or books by:
+! F. Affouard University of Lille
+! S. Sastry   JNCASR
+! D. Frenkel and B. Smit
+! Allen-Tildesley
+! vasp: some features ;)
+! date :
+! - sep2005-jun2006
+! - dec2007
+! - jan2011
+! - jan2013
+! - jan/mars2014
+!
 !  ===============================================================
 !
 
@@ -197,8 +195,6 @@ PROGRAM main_MDFF
     ! 
     ! k-point parallelisation for lcoulomb calculation ( electric 
     ! field, electric field gradient ...
-    ! TODO make bounds global in a      !done october 2013 
-    ! specific module or where it used.
     ! ===========================================================
     if ( calc .eq. 'md' )                 CALL do_split ( natm       , myrank , numprocs , atom_dec , 'atoms' )
     if ( calc .eq. 'md' .and. lcoulomb )  CALL do_split ( km_coul%nk , myrank , numprocs , km_coul%kpt_dec  , 'k-pts' )

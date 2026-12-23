@@ -40,8 +40,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE pim
 
@@ -60,29 +59,29 @@ MODULE pim
   ! ============================================================  
 
   ! type dependent properties
-  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    !< dipole     polarizability if ldip_polar( it ) = .true. 
-  real(kind=dp)    :: poldip_iso ( ntypemax )          !< isotropic dipole polarizability if ldip_polar( it ) = .true.
-  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )!< quadrupole polarizability if lquad_polar( it ) = .true.
-  real(kind=dp)    :: polquad_iso ( ntypemax )         !< isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    ! dipole     polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: poldip_iso ( ntypemax )          ! isotropic dipole polarizability if ldip_polar( it ) = .true.
+  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )! quadrupole polarizability if lquad_polar( it ) = .true.
+  real(kind=dp)    :: polquad_iso ( ntypemax )         ! isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
 
 
   ! =====================================================
   !                 polarizability  
   ! =====================================================  
   real(kind=dp)    :: omegakO
-  real(kind=dp)    :: conv_tol_ind                                   !< convergence tolerance of the scf induced dipole calculation
-  integer          :: min_scf_pol_iter                               !< 
-  integer          :: max_scf_pol_iter                               !< 
-  integer          :: extrapolate_order                              !< 
-  logical          :: ldip_polar   ( ntypemax )                          !< induced moment from pola. Is this type of ion polarizable ?
-  logical          :: ldip_damping ( ntypemax , ntypemax , ntypemax) !< dipole damping 
-  real(kind=dp)    :: pol_damp_b ( ntypemax, ntypemax,ntypemax )     !< dipole damping : parameter b [length]^-1
-  real(kind=dp)    :: pol_damp_c ( ntypemax, ntypemax,ntypemax )     !< dipole damping : parameter c no units
-  integer          :: pol_damp_k ( ntypemax, ntypemax,ntypemax )     !< dipole damping : Tang-Toennies function order
-  logical          :: lquad_polar    ( ntypemax )                    !< induced quadrupole from pola
+  real(kind=dp)    :: conv_tol_ind                                   ! convergence tolerance of the scf induced dipole calculation
+  integer          :: min_scf_pol_iter                               ! 
+  integer          :: max_scf_pol_iter                               ! 
+  integer          :: extrapolate_order                              ! 
+  logical          :: ldip_polar   ( ntypemax )                          ! induced moment from pola. Is this type of ion polarizable ?
+  logical          :: ldip_damping ( ntypemax , ntypemax , ntypemax) ! dipole damping 
+  real(kind=dp)    :: pol_damp_b ( ntypemax, ntypemax,ntypemax )     ! dipole damping : parameter b [length]^-1
+  real(kind=dp)    :: pol_damp_c ( ntypemax, ntypemax,ntypemax )     ! dipole damping : parameter c no units
+  integer          :: pol_damp_k ( ntypemax, ntypemax,ntypemax )     ! dipole damping : Tang-Toennies function order
+  logical          :: lquad_polar    ( ntypemax )                    ! induced quadrupole from pola
 
 
-  character(len=4) :: algo_ext_dipole                  !< set the algorithm used to get induced moments from polarization 
+  character(len=4) :: algo_ext_dipole                  ! set the algorithm used to get induced moments from polarization 
   character(len=4) :: algo_ext_dipole_allowed(2)
   data                algo_ext_dipole_allowed       / 'poly','aspc'/
 
@@ -104,18 +103,18 @@ MODULE pim
   !  scf_kO_linmin              : (old scf_kO_v4_2) fixed point + line
   !                               minimisation between two successive iterates
   ! ==============================================================================
-  character(len=26) :: algo_moment_from_pola            !< set the algorithm used to get induced moments from polarization 
-  character(len=26) :: algo_moment_from_pola_allowed(6) !< set the algorithm used to get induced moments from polarization 
+  character(len=26) :: algo_moment_from_pola            ! set the algorithm used to get induced moments from polarization 
+  character(len=26) :: algo_moment_from_pola_allowed(6) ! set the algorithm used to get induced moments from polarization 
   data                 algo_moment_from_pola_allowed / 'scf' , 'scf_kO_precond' , 'scf_kO_precond_linmin' , &
                                                        'scf_kO_precond_linmin_aspc' , 'scf_kO_subspace' , 'scf_kO_linmin' /
   ! old names ( before 2026 ) still accepted in control files
   character(len=26) :: algo_moment_from_pola_old(5)
   data                 algo_moment_from_pola_old     / 'scf_kO_v1' , 'scf_kO_v2' , 'scf_kO_v3' , 'scf_kO_v4_1' , 'scf_kO_v4_2' /
   
-  logical, SAVE     :: ldip_wfc          !< calculate electrostatic contribution from dipolar momemt coming from wfc
-  logical, SAVE     :: lwrite_dip_wfc    !< write dipoles from wannier centers to file
-  integer           :: lwfc     ( ntypemax )            !< moment from wannier centers 
-  real(kind=dp)     :: rcut_wfc                         !< radius cut-off for WFs searching
+  logical, SAVE     :: ldip_wfc          ! calculate electrostatic contribution from dipolar momemt coming from wfc
+  logical, SAVE     :: lwrite_dip_wfc    ! write dipoles from wannier centers to file
+  integer           :: lwfc     ( ntypemax )            ! moment from wannier centers 
+  real(kind=dp)     :: rcut_wfc                         ! radius cut-off for WFs searching
 
 
 
@@ -123,8 +122,7 @@ MODULE pim
 CONTAINS
 
 ! *********************** SUBROUTINE field_default_tag *************************
-!> \brief
-!! set default values to field tags
+! set default values to field tags
 ! ******************************************************************************
 SUBROUTINE pim_default_tag
 
@@ -163,8 +161,7 @@ END SUBROUTINE pim_default_tag
 
 
 ! *********************** SUBROUTINE field_check_tag ***************************
-!> \brief
-!! check field tag values
+! check field tag values
 ! ******************************************************************************
 SUBROUTINE pim_check_tag
 
@@ -275,8 +272,7 @@ SUBROUTINE pim_check_tag
 END SUBROUTINE pim_check_tag
 
 ! *********************** SUBROUTINE field_init ********************************
-!> \brief
-!! force field initialisation
+! force field initialisation
 ! ******************************************************************************
 SUBROUTINE pim_init
 
@@ -350,8 +346,7 @@ SUBROUTINE pim_init
 END SUBROUTINE pim_init
 
 ! *********************** SUBROUTINE field_print_info **************************
-!> \brief
-!! print force field information to standard output
+! print force field information to standard output
 ! ******************************************************************************
 SUBROUTINE pim_print_info ( kunit )
 
@@ -417,34 +412,31 @@ END SUBROUTINE pim_print_info
 
 ! *********************** SUBROUTINE moment_from_WFc ***************************
 !
-!> \brief
-!!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
-!!  the listing of Wfc is done as for the verlet list
+!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
+!  the listing of Wfc is done as for the verlet list
 !
-!> \description  
-!!           wfc_point         : array of size natm+1 
-!!                               gives the starting and finishing index of array
-!!                               list for a given atom i
-!!                               jbegin = point(i)  jend = point(i+1) - 1
-!!           wfc_list          : index list of neighboring atoms
-!!
-!!  how to use it :
-!!                          do ia = 1, natm
-!!                            jbegin = wfc_point(i)
-!!                            jend = wfc_point(i+1) - 1
-!!                            do jvnl = jbegin , jend
-!!                              ja = wfc_list ( jvnl ) 
-!!                              then ia en ja are neighboors   
-!!                            enddo
-!!                          enddo
-!!
-!> \param[out] mu electric dipole 
+! description :
+!           wfc_point         : array of size natm+1
+!                               gives the starting and finishing index of array
+!                               list for a given atom i
+!                               jbegin = point(i)  jend = point(i+1) - 1
+!           wfc_list          : index list of neighboring atoms
 !
-!> \author
-!! FMV
+!  how to use it :
+!                          do ia = 1, natm
+!                            jbegin = wfc_point(i)
+!                            jend = wfc_point(i+1) - 1
+!                            do jvnl = jbegin , jend
+!                              ja = wfc_list ( jvnl )
+!                              then ia en ja are neighboors
+!                            enddo
+!                          enddo
 !
-!> \date 
-!! January 2013
+! [out] mu : electric dipole
+!
+! author : FMV
+!
+! date : January 2013
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_WFc ( mu )

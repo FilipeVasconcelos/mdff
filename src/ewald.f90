@@ -22,8 +22,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE ewald 
 
@@ -35,16 +34,13 @@ MODULE ewald
 CONTAINS
 
 ! *********************** SUBROUTINE multipole_ES ******************************
-!> \brief
-!! This subroutine calculates electric field, electric field gradient, 
-!! potential energy, virial, electric potential and forces at ions in
-!! a multipole expansion by Ewald summation
+! This subroutine calculates electric field, electric field gradient,
+! potential energy, virial, electric potential and forces at ions in
+! a multipole expansion by Ewald summation
 !
-!> \param[in]  mu electric dipole at ions
-!> \param[out] ef electric field
+! [in] mu : electric dipole at ions
+! [out] ef : electric field
 !
-!> \todo
-!! make it more condensed 
 ! ******************************************************************************
 SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
                           do_efield , do_efg , do_forces , do_stress , do_rec , do_dir , do_strucfact , use_ckrskr )
@@ -238,7 +234,7 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
 
   ! =====================================================
   !                  TOTAL and units
-  !  TODO : electric field has not the output unit !!!!
+  !  electric field has not the output unit !!!!
   !         it keeps internal units because of induced_moment 
   !         subroutine. Make dipole, polarisation, electric 
   !         field more coherent !!!

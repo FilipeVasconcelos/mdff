@@ -20,8 +20,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE block *****************************************
-!> \brief
-!! Module block averaging 
+! Module block averaging
 ! ******************************************************************************
 MODULE block
 
@@ -41,14 +40,11 @@ MODULE block
 CONTAINS
 
 ! *********************** SUBROUTINE block *************************************
-!> \brief
-!! calculates block averages using the method of Flyberg and Petersen
-!! JCP 91 (1989) pg 461
-!> \note
-!! it reads the file EQUILFF wich store all the thermodynamic quantities after
-!! equilibration step , or all if ( nequil = 0 )
-!> \note
-!! not tested
+! calculates block averages using the method of Flyberg and Petersen
+! JCP 91 (1989) pg 461
+! note : it reads the file EQUILFF wich store all the thermodynamic quantities after
+! equilibration step , or all if ( nequil = 0 )
+! note : not tested
 ! ******************************************************************************
 SUBROUTINE block_
 

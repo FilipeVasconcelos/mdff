@@ -22,8 +22,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE field 
 
@@ -37,11 +36,11 @@ MODULE field
   implicit none
 
   integer :: cccc=0
-  logical, SAVE     :: lwrite_dip        !< write dipoles 
-  logical, SAVE     :: lwrite_quad       !< write quadrupoles to QUADFF
-  logical, SAVE     :: lwrite_efg        !< write electric field gradient to EFGALL
-  logical, SAVE     :: lwrite_ef         !< write electric field s to EFALL
-  logical, SAVE     :: lefg_vasp_sign    !< NMRFF : sign convention of VASP / GULP ( - efg )
+  logical, SAVE     :: lwrite_dip        ! write dipoles 
+  logical, SAVE     :: lwrite_quad       ! write quadrupoles to QUADFF
+  logical, SAVE     :: lwrite_efg        ! write electric field gradient to EFGALL
+  logical, SAVE     :: lwrite_ef         ! write electric field s to EFALL
+  logical, SAVE     :: lefg_vasp_sign    ! NMRFF : sign convention of VASP / GULP ( - efg )
 
 
   ! ============================================================  
@@ -49,15 +48,14 @@ MODULE field
   ! ============================================================  
 
   ! type dependent properties
-  real(kind=dp)    :: mass     ( ntypemax )            !< masses ( not yet tested everywhere )
+  real(kind=dp)    :: mass     ( ntypemax )            ! masses ( not yet tested everywhere )
 
 
 
 CONTAINS
 
 ! *********************** SUBROUTINE field_default_tag *************************
-!> \brief
-!! set default values to field tags
+! set default values to field tags
 ! ******************************************************************************
 SUBROUTINE field_default_tag
 
@@ -87,8 +85,7 @@ END SUBROUTINE field_default_tag
 
 
 ! *********************** SUBROUTINE field_check_tag ***************************
-!> \brief
-!! check field tag values
+! check field tag values
 ! ******************************************************************************
 SUBROUTINE field_check_tag
 
@@ -108,8 +105,7 @@ SUBROUTINE field_check_tag
 END SUBROUTINE field_check_tag
 
 ! *********************** SUBROUTINE field_init ********************************
-!> \brief
-!! force field initialisation
+! force field initialisation
 ! ******************************************************************************
 SUBROUTINE field_init
 
@@ -192,8 +188,7 @@ SUBROUTINE field_init
 END SUBROUTINE field_init
 
 ! *********************** SUBROUTINE field_print_info **************************
-!> \brief
-!! print force field information to standard output
+! print force field information to standard output
 ! ******************************************************************************
 SUBROUTINE field_print_info ( kunit , quiet )
 
@@ -297,7 +292,6 @@ END SUBROUTINE field_print_info
 
 ! *********************** SUBROUTINE write_DIPFF ******************************
 !
-!>\brief
 ! write dipoles at ions to DIPFF file
 !
 ! ******************************************************************************
@@ -342,7 +336,6 @@ END SUBROUTINE write_DIPFF
 
 ! *********************** SUBROUTINE write_QUADFF ******************************
 !
-!>\brief
 ! write dipoles at ions to QUADFF file
 !
 ! ******************************************************************************
@@ -389,7 +382,6 @@ END SUBROUTINE write_QUADFF
 
 ! *********************** SUBROUTINE write_EFGALL ******************************
 !
-!>\brief
 ! write Electric Field Gradient at ions to EFGALL file
 !
 ! ******************************************************************************
@@ -453,12 +445,11 @@ END SUBROUTINE write_EFGALL
 
 ! *********************** SUBROUTINE write_NMRFF *******************************
 !
-!>\brief
 ! principal components of the electric field gradient at ions ( NMR ) 
 ! written to NMRFF : eigenvalues sorted as |vxx| <= |vyy| <= |vzz| and 
 ! asymmetry parameter eta = ( vxx - vyy ) / vzz
 !
-!>\note
+! note :
 ! lefg_vasp_sign = .true. : sign convention of VASP / GULP ( - efg )
 !
 ! ******************************************************************************
@@ -516,7 +507,6 @@ END SUBROUTINE write_NMRFF
 
 ! *********************** SUBROUTINE write_EFALL ******************************
 !
-!>\brief
 ! write configuration (pos,vel) to CONTFF file
 !
 ! ******************************************************************************

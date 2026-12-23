@@ -22,8 +22,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE control ***************************************
-!> \brief
-!! Module related to main parameters of the code
+! Module related to main parameters of the code
 ! ******************************************************************************
 MODULE control 
 
@@ -32,47 +31,47 @@ MODULE control
       
   implicit none
 
-  integer                 :: itraj_start      !< write trajectory from step itraj_start
-  integer                 :: itraj_period     !< write trajectory each itraj_period steps 
-  integer                 :: itraj_format     !< format of TRAJFF file ( = 0 BINARY, = 1 FORMATED)
-  integer                 :: iscff_format     !< format of ISCFF  file      0 = BINARY
-  integer                 :: iefall_format    !< format of EFALL  file  0 = BINARY
-  integer                 :: iefgall_format   !< format of EFGALL file  0 = BINARY
-  integer                 :: idipall_format   !< format of EFGALL file  0 = BINARY
-  integer,           SAVE :: seed             !< fixed seed of the random number generator (absent = random seed from clock)
-  integer, parameter      :: seed_unset = -huge(1) !< default value of seed : no seed given in the control file
-  character(len=8),  SAVE :: DATE             !< execution DATE
-  character(len=10), SAVE :: HOUR             !< execution HOUR
+  integer                 :: itraj_start      ! write trajectory from step itraj_start
+  integer                 :: itraj_period     ! write trajectory each itraj_period steps 
+  integer                 :: itraj_format     ! format of TRAJFF file ( = 0 BINARY, = 1 FORMATED)
+  integer                 :: iscff_format     ! format of ISCFF  file      0 = BINARY
+  integer                 :: iefall_format    ! format of EFALL  file  0 = BINARY
+  integer                 :: iefgall_format   ! format of EFGALL file  0 = BINARY
+  integer                 :: idipall_format   ! format of EFGALL file  0 = BINARY
+  integer,           SAVE :: seed             ! fixed seed of the random number generator (absent = random seed from clock)
+  integer, parameter      :: seed_unset = -huge(1) ! default value of seed : no seed given in the control file
+  character(len=8),  SAVE :: DATE             ! execution DATE
+  character(len=10), SAVE :: HOUR             ! execution HOUR
 
-  logical,           SAVE :: ltraj            !< save trajectory                                    
-  logical,           SAVE :: lstatic          !< no MD                                                
-  logical,           SAVE :: lvnlist          !< verlet list if .true.                            
-  logical,           SAVE :: lwrite_restart   !< control RESTART file
-  logical,           SAVE :: full_restart     !< full restart from RESTART file
-  logical,           SAVE :: lreduced         !< print reduced units ( see reduced_units subroutine in constants.f90 )
-  logical,           SAVE :: lreducedN        !< print reduced thermo quantites by the number of atoms (natm)
-  logical,           SAVE :: lnmlj            !< n-m lennard-jones potential
-  logical,           SAVE :: lbmhft           !< Born-Mayer-Huggins-Fumi-Tosi potential
-  logical,           SAVE :: lbmhftd          !< Born-Mayer-Huggins-Fumi-Tosi potential + damping
-  logical,           SAVE :: lharm            !< harmonic oscilaltor ( to test integration )
-  logical,           SAVE :: lmorse           !< morse potential 
-  logical,           SAVE :: lcoulomb         !< coulombic potential
-  logical,           SAVE :: lsurf            !< add surface contribution in electrostatic quantities  
-  logical,           SAVE :: ltest            !< testing flag
-  logical,           SAVE :: lcsvr            !< Stochastic velocity rescaling
-  logical,           SAVE :: lmsd             !< mean square displacement switch
-  logical,           SAVE :: lvacf            !< velocity auto-correlation function switch
+  logical,           SAVE :: ltraj            ! save trajectory                                    
+  logical,           SAVE :: lstatic          ! no MD                                                
+  logical,           SAVE :: lvnlist          ! verlet list if .true.                            
+  logical,           SAVE :: lwrite_restart   ! control RESTART file
+  logical,           SAVE :: full_restart     ! full restart from RESTART file
+  logical,           SAVE :: lreduced         ! print reduced units ( see reduced_units subroutine in constants.f90 )
+  logical,           SAVE :: lreducedN        ! print reduced thermo quantites by the number of atoms (natm)
+  logical,           SAVE :: lnmlj            ! n-m lennard-jones potential
+  logical,           SAVE :: lbmhft           ! Born-Mayer-Huggins-Fumi-Tosi potential
+  logical,           SAVE :: lbmhftd          ! Born-Mayer-Huggins-Fumi-Tosi potential + damping
+  logical,           SAVE :: lharm            ! harmonic oscilaltor ( to test integration )
+  logical,           SAVE :: lmorse           ! morse potential 
+  logical,           SAVE :: lcoulomb         ! coulombic potential
+  logical,           SAVE :: lsurf            ! add surface contribution in electrostatic quantities  
+  logical,           SAVE :: ltest            ! testing flag
+  logical,           SAVE :: lcsvr            ! Stochastic velocity rescaling
+  logical,           SAVE :: lmsd             ! mean square displacement switch
+  logical,           SAVE :: lvacf            ! velocity auto-correlation function switch
 
-  real(kind=dp),     SAVE :: cutlongrange     !< longrange cutoff
-  real(kind=dp),     SAVE :: cutshortrange    !< shortrange cutoff
-  real(kind=dp),     SAVE :: skindiff         !< verlet-list cutoff ( cutoff + skindiff )
+  real(kind=dp),     SAVE :: cutlongrange     ! longrange cutoff
+  real(kind=dp),     SAVE :: cutshortrange    ! shortrange cutoff
+  real(kind=dp),     SAVE :: skindiff         ! verlet-list cutoff ( cutoff + skindiff )
   TYPE(decomposition), SAVE :: kpt_dec
 
 
   ! =====================================================
   !   type of calculation : md, opt, vib, efg ...              
   ! =====================================================
-  character(len=60), SAVE :: calc             !< type of calculation : md, opt, vib, efg ...  
+  character(len=60), SAVE :: calc             ! type of calculation : md, opt, vib, efg ...  
   character(len=60), SAVE :: calc_allowed(14)    
   data calc_allowed / 'md'       , 'opt'     , 'vib'        , 'vib+fvib'       , 'vib+gmod' , &
                       'vib+band' , 'vib+dos' , 'efg'        , 'efg+acf'        , 'gr'       , &
@@ -81,7 +80,7 @@ MODULE control
   ! =====================================================
   ! algorithm for long-range calculation
   ! =====================================================
-  character(len=60), SAVE :: longrange        !< algorithm for long-range interaction  
+  character(len=60), SAVE :: longrange        ! algorithm for long-range interaction  
   character(len=60), SAVE :: longrange_allowed(1) 
   data longrange_allowed / 'ewald' /
 
@@ -89,7 +88,7 @@ MODULE control
   !   algorithm for gaussian distribution 
   !   (no fondamental difference just for fun)  
   ! =====================================================
-  character(len=60), SAVE :: dgauss           !< algorithm for gaussian distribution
+  character(len=60), SAVE :: dgauss           ! algorithm for gaussian distribution
   character(len=60), SAVE :: dgauss_allowed(3) 
   data dgauss_allowed / 'boxmuller_basic', 'boxmuller_polar' , 'knuth' /
 
@@ -117,9 +116,8 @@ CONTAINS
 
 ! *********************** SUBROUTINE control_init ******************************
 !
-!> \brief
-!! Initialization of control parameters.
-!! Set default values, read  and check consistenstency of control parameters
+! Initialization of control parameters.
+! Set default values, read  and check consistenstency of control parameters
 !
 ! ******************************************************************************
 SUBROUTINE control_init ( MDFF )
@@ -204,8 +202,7 @@ END SUBROUTINE control_init
 
 ! *********************** SUBROUTINE control_default_tag ***********************
 !
-!> \brief
-!! set default values to control tag
+! set default values to control tag
 !
 ! ******************************************************************************
 SUBROUTINE control_default_tag
@@ -258,8 +255,7 @@ END SUBROUTINE control_default_tag
 
 ! *********************** SUBROUTINE control_check_tag *************************
 !
-!> \brief
-!! check control tag values
+! check control tag values
 !
 ! ******************************************************************************
 SUBROUTINE control_check_tag
@@ -345,11 +341,9 @@ END SUBROUTINE control_check_tag
 
 ! *********************** SUBROUTINE control_print_info ************************
 !
-!> \brief
-!! print information to standard output about general parameters
+! print information to standard output about general parameters
 !
-!! \note
-!! should have more information about other control parameters
+! note : should have more information about other control parameters
 !
 ! ******************************************************************************
 SUBROUTINE control_print_info( kunit , MDFF )

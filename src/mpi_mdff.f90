@@ -7,8 +7,8 @@ MODULE mpimdff
   INCLUDE "mpif.h"
 #endif
 
-  integer,           SAVE :: myrank           !< rank of the actual proc   
-  integer,           SAVE :: numprocs         !< total number of procs    
+  integer,           SAVE :: myrank           ! rank of the actual proc   
+  integer,           SAVE :: numprocs         ! total number of procs    
 
   TYPE  :: decomposition 
     integer :: dim_data
@@ -21,18 +21,16 @@ CONTAINS
 
 ! *********************** SUBROUTINE do_split **********************************
 !
-!> \brief
-!! this routine split the number of atoms into np procs
-!! istart and iend are the atom index for myrank task
-!! new version mardi 15 oct
+! this routine split the number of atoms into np procs
+! istart and iend are the atom index for myrank task
+! new version mardi 15 oct
 !
-!> \param[in]  n     number of atoms
-!> \param[in]  mrank current task index
-!> \param[in]  np    number of mpi tasks
-!> \param[out] dec decomposition type look at definition in module mpimdff 
+! [in] n : number of atoms
+! [in] mrank : current task index
+! [in] np : number of mpi tasks
+! [out] dec : decomposition type look at definition in module mpimdff
 !
-!> \author
-!! FMV
+! author : FMV
 !
 ! ******************************************************************************
 SUBROUTINE do_split ( n , mrank , np , dec , lab )
@@ -40,9 +38,9 @@ SUBROUTINE do_split ( n , mrank , np , dec , lab )
   implicit none
 
   ! global
-  integer :: n       !< number of atoms to be splitted
-  integer :: np      !< number of mpi tasks
-  integer :: mrank   !< local index proc
+  integer :: n       ! number of atoms to be splitted
+  integer :: np      ! number of mpi tasks
+  integer :: mrank   ! local index proc
   character(len=5) :: lab
   TYPE (decomposition) :: dec
 

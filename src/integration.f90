@@ -28,23 +28,18 @@
 
 !================================================================================
 !
-!> \file
-!! all routines related to dynamical integration of phase-space 
-!> \brief
-!! this subroutines are not clear at all. need more documentation and references.
-!! example: leap-frog and verlet are not clearly distinguised
-!! to be rigorous I should test all of them and compare to existing codes
+! file : all routines related to dynamical integration of phase-space
+! this subroutines are not clear at all. need more documentation and references.
+! example: leap-frog and verlet are not clearly distinguised
+! to be rigorous I should test all of them and compare to existing codes
 ! 
 !================================================================================
 
 
 ! *********************** SUBROUTINE prop_leap_frog ****************************
 !
-!> \brief
 ! leap-frog algorithm  ( or verlet algorithm ) 
 !
-!> \todo
-!! leap-frog and verlet are not clearly distinguished !!
 !
 ! ******************************************************************************
 SUBROUTINE prop_leap_frog 
@@ -122,11 +117,8 @@ END SUBROUTINE prop_leap_frog
 
 ! *********************** SUBROUTINE prop_velocity_verlet **********************
 !
-!> \brief
-!! propagation for velocity-verlet algotithm (found a paper)
+! propagation for velocity-verlet algotithm (found a paper)
 !
-!> \todo
-!! test it relatively to prop_leap_frog
 !
 ! ******************************************************************************
 SUBROUTINE prop_velocity_verlet 
@@ -257,11 +249,9 @@ END SUBROUTINE
 
 ! *********************** SUBROUTINE nose_hoover_chain2 ************************
 !
-!> \brief
-!! Nose-Hoover two chains
+! Nose-Hoover two chains
 !
-!> \note
-!! adapted from Frenkel and Smit
+! note : adapted from Frenkel and Smit
 !
 ! ******************************************************************************
 SUBROUTINE nose_hoover_chain2 
@@ -314,11 +304,9 @@ END SUBROUTINE nose_hoover_chain2
 
 ! *********************** SUBROUTINE chain_nhc2 ********************************
 !
-!> \brief
-!! intermediate routine used by nose_hoover_chain2
+! intermediate routine used by nose_hoover_chain2
 !
-!> \note
-!! adapted from Frenkel and Smit
+! note : adapted from Frenkel and Smit
 !
 ! ******************************************************************************
 SUBROUTINE chain_nhc2 ( kin, vxi, xi , Q , L )
@@ -390,8 +378,7 @@ END SUBROUTINE chain_nhc2
 
 ! *********************** SUBROUTINE prop_pos_vel_verlet ***********************
 !
-!> \brief
-!! propagates position and position in the velet algorithm
+! propagates position and position in the velet algorithm
 !
 ! ******************************************************************************
 SUBROUTINE prop_pos_vel_verlet ( kin )
@@ -449,11 +436,9 @@ END SUBROUTINE prop_pos_vel_verlet
 
 ! *********************** SUBROUTINE beeman ************************************
 !
-!> \brief
-!! D. Beeman "Some multistep methods for use in molecular dynamics calculations",
+! D. Beeman "Some multistep methods for use in molecular dynamics calculations",
 !
-!> \note
-!! Journal of Computational Physics 20 pp. 130-139 (1976)
+! note : Journal of Computational Physics 20 pp. 130-139 (1976)
 !
 ! ******************************************************************************
 SUBROUTINE beeman 
@@ -533,7 +518,6 @@ END SUBROUTINE beeman
 
 ! *********************** SUBROUTINE nose_hoover_chain_n ***********************
 !
-!> \brief
 !
 ! ******************************************************************************
 SUBROUTINE nose_hoover_chain_n
@@ -610,7 +594,6 @@ END SUBROUTINE nose_hoover_chain_n
 
 ! *********************** SUBROUTINE chain_nhcn ***********************
 !
-!> \brief
 ! ref : 
 ! [1] Molecular Physics, (1996), v87, n5, p1117 Martyna and al.
 ! [2] Phys Lett. A, (1190), v150 n5,6,7, p262, Yoshida
@@ -708,7 +691,6 @@ END SUBROUTINE chain_nhcn
 
 ! *********************** SUBROUTINE chain_nhcnp ***********************
 !
-!> \brief
 ! ref : 
 ! [1] Molecular Physics, (1996), v87, n5, p1117 Martyna and al.
 ! [2] Phys Lett. A, (1190), v150 n5,6,7, p262, Yoshida
@@ -854,7 +836,6 @@ END SUBROUTINE chain_nhcnp
 
 ! *********************** SUBROUTINE nose_hoover_chain_n_p ***********************
 !
-!> \brief
 !
 ! ******************************************************************************
 SUBROUTINE nose_hoover_chain_n_p
@@ -957,8 +938,7 @@ END SUBROUTINE nose_hoover_chain_n_p
 
 ! *********************** SUBROUTINE prop_pos_vel_verlet ***********************
 !
-!> \brief
-!! propagates position and position in the velet algorithm
+! propagates position and position in the velet algorithm
 !
 ! ******************************************************************************
 SUBROUTINE prop_pos_vel_verlet_npt ( kin , xe , ve , xe0 , L , W )

@@ -40,8 +40,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE engforce_driver 
 
@@ -62,16 +61,16 @@ MODULE engforce_driver
   ! ============================================================  
 
   ! type dependent properties
-  real(kind=dp)    :: mass     ( ntypemax )            !< masses ( not yet tested everywhere )
-  real(kind=dp)    :: qch      ( ntypemax )            !< charges 
-  real(kind=dp)    :: dip      ( ntypemax , 3 )        !< dipoles 
-  real(kind=dp)    :: quad     ( ntypemax , 3 , 3 )    !< quadrupoles
-  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    !< dipole     polarizability if ldip_polar( it ) = .true. 
-  real(kind=dp)    :: poldip_iso ( ntypemax )          !< isotropic dipole polarizability if ldip_polar( it ) = .true.
-  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )!< quadrupole polarizability if lquad_polar( it ) = .true.
-  real(kind=dp)    :: polquad_iso ( ntypemax )         !< isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
-  real(kind=dp)    :: quad_nuc ( ntypemax )            !< quadrupolar moment nucleus NMR
-  logical          :: ldip_polar   ( ntypemax )                          !< induced moment from pola. Is this type of ion polarizable ?
+  real(kind=dp)    :: mass     ( ntypemax )            ! masses ( not yet tested everywhere )
+  real(kind=dp)    :: qch      ( ntypemax )            ! charges 
+  real(kind=dp)    :: dip      ( ntypemax , 3 )        ! dipoles 
+  real(kind=dp)    :: quad     ( ntypemax , 3 , 3 )    ! quadrupoles
+  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    ! dipole     polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: poldip_iso ( ntypemax )          ! isotropic dipole polarizability if ldip_polar( it ) = .true.
+  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )! quadrupole polarizability if lquad_polar( it ) = .true.
+  real(kind=dp)    :: polquad_iso ( ntypemax )         ! isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: quad_nuc ( ntypemax )            ! quadrupolar moment nucleus NMR
+  logical          :: ldip_polar   ( ntypemax )                          ! induced moment from pola. Is this type of ion polarizable ?
 
   INTERFACE 
 
@@ -93,9 +92,8 @@ CONTAINS
 
 ! *********************** SUBROUTINE engforce ***************************
 !
-!> \brief
-!! this subroutine is the main driver to perform the potential energy, forces 
-!! calculation 
+! this subroutine is the main driver to perform the potential energy, forces
+! calculation
 !
 ! ******************************************************************************
 SUBROUTINE engforce
@@ -159,7 +157,7 @@ SUBROUTINE engforce
      theta=0.0_dp
 
      ! this subroutine set the total dipole moment from :
-     ! static          (if given in control file dip TODO: read from DIPFF )
+     ! static          (if given in control file dip )
      ! wannier centers (if given in POSFF )
      ! induced         (if polar are set in control file)
      CALL get_dipole_moments ( mu , theta , didpim )

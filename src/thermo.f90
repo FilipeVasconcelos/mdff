@@ -21,8 +21,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE calc_thermo ***********************************
-!> \brief
-!! Module related to thermodynamic quantities
+! Module related to thermodynamic quantities
 ! ******************************************************************************
 MODULE thermodynamic
 
@@ -33,92 +32,91 @@ MODULE thermodynamic
 
   implicit none
 
-  real(kind=dp) :: h_tot          !< general conserved quantity (ensemble dependent) 
-  real(kind=dp) :: e_tot          !< total energy  ( potential + kinetic )
+  real(kind=dp) :: h_tot          ! general conserved quantity (ensemble dependent) 
+  real(kind=dp) :: e_tot          ! total energy  ( potential + kinetic )
   real(kind=dp) :: u_tot          ! total potential energy 
   
-  real(kind=dp) :: e_kin          !< kinetic energy
-  real(kind=dp) :: u_lj           !< potential energy from lennard_jones interaction
-  real(kind=dp) :: u_tail               !< long-range correction (energy) of short-range interaction 
-  real(kind=dp) :: u_morse        !< potential energy from morse interaction
-  real(kind=dp) :: u_bmhft        !< potential energy from bmhft interaction
+  real(kind=dp) :: e_kin          ! kinetic energy
+  real(kind=dp) :: u_lj           ! potential energy from lennard_jones interaction
+  real(kind=dp) :: u_tail               ! long-range correction (energy) of short-range interaction 
+  real(kind=dp) :: u_morse        ! potential energy from morse interaction
+  real(kind=dp) :: u_bmhft        ! potential energy from bmhft interaction
   real(kind=dp) :: u_coul
   real(kind=dp) :: u_pol 
-  real(kind=dp) :: u_harm         !< harmonic oscilaltor lharm  
-  real(kind=dp) :: e_nvt          !< Nose Hoover thermostat "energy" (conserved quantity) 
-  real(kind=dp) :: e_npt          !< Nose-Hoover-Andersen (thermostat+barostat) "energy" (conserved quantity) 
-  real(kind=dp) :: csvr_conint    !< CSVR Stochastic velocity rescaling (conserved quantity) 
+  real(kind=dp) :: u_harm         ! harmonic oscilaltor lharm  
+  real(kind=dp) :: e_nvt          ! Nose Hoover thermostat "energy" (conserved quantity) 
+  real(kind=dp) :: e_npt          ! Nose-Hoover-Andersen (thermostat+barostat) "energy" (conserved quantity) 
+  real(kind=dp) :: csvr_conint    ! CSVR Stochastic velocity rescaling (conserved quantity) 
 
   ! output (correct units and reduced or not )
-  real(kind=dp) :: e_kin_r        !< kinetic energy
-  real(kind=dp) :: temp_r         !< temperature ( from kinetic energy )  
-  real(kind=dp) :: u_lj_r         !< potential energy from lennard_jones interaction
-  real(kind=dp) :: u_tail_r       !< long-range correction (energy) of short-range interaction 
-  real(kind=dp) :: u_morse_r      !< potential energy from morse interaction
-  real(kind=dp) :: u_bmhft_r      !< potential energy from bmhft interaction
-  real(kind=dp) :: u_coul_r       !< potential energy from coulombic interaction 
-  real(kind=dp) :: e_nvt_r        !< further Nose Hoover energy for the conserved quantity 
-  real(kind=dp) :: e_npt_r        !< further Nose Hoover energy for the conserved quantity 
-  real(kind=dp) :: csvr_conint_r  !< CSVR Stochastic velocity rescaling (conserved quantity) 
+  real(kind=dp) :: e_kin_r        ! kinetic energy
+  real(kind=dp) :: temp_r         ! temperature ( from kinetic energy )  
+  real(kind=dp) :: u_lj_r         ! potential energy from lennard_jones interaction
+  real(kind=dp) :: u_tail_r       ! long-range correction (energy) of short-range interaction 
+  real(kind=dp) :: u_morse_r      ! potential energy from morse interaction
+  real(kind=dp) :: u_bmhft_r      ! potential energy from bmhft interaction
+  real(kind=dp) :: u_coul_r       ! potential energy from coulombic interaction 
+  real(kind=dp) :: e_nvt_r        ! further Nose Hoover energy for the conserved quantity 
+  real(kind=dp) :: e_npt_r        ! further Nose Hoover energy for the conserved quantity 
+  real(kind=dp) :: csvr_conint_r  ! CSVR Stochastic velocity rescaling (conserved quantity) 
 
 
-  real(kind=dp) :: vir_tot        !< total virial
-  real(kind=dp) :: vir_lj         !< virial of lj interaction
-  real(kind=dp) :: vir_morse      !< virial of morse interaction
-  real(kind=dp) :: vir_bmhft      !< virial of bmhft interaction
-  real(kind=dp) :: vir_coul_tot   !< virial of coulombic interaction
-!  real(kind=dp) :: vir_coul_qq    !< virial of coulombic interaction
-!  real(kind=dp) :: vir_coul_dd    !< virial of coulombic interaction
-!  real(kind=dp) :: vir_coul_qd    !< virial of coulombic interaction
+  real(kind=dp) :: vir_tot        ! total virial
+  real(kind=dp) :: vir_lj         ! virial of lj interaction
+  real(kind=dp) :: vir_morse      ! virial of morse interaction
+  real(kind=dp) :: vir_bmhft      ! virial of bmhft interaction
+  real(kind=dp) :: vir_coul_tot   ! virial of coulombic interaction
+!  real(kind=dp) :: vir_coul_qq    ! virial of coulombic interaction
+!  real(kind=dp) :: vir_coul_dd    ! virial of coulombic interaction
+!  real(kind=dp) :: vir_coul_qd    ! virial of coulombic interaction
 
-  real(kind=dp) :: pvirial_tot    !< virial correction to the pressure
-  real(kind=dp) :: pvirial_lj     !< virial correction to the pressure
-  real(kind=dp) :: pvirial_morse  !< virial correction to the pressure
-  real(kind=dp) :: pvirial_bmhft  !< virial correction to the pressure
-  real(kind=dp) :: pvirial_coul   !< virial correction to the pressure
-  real(kind=dp) :: pvirial_tot_r  !< virial correction to the pressure
-  real(kind=dp) :: pvirial_lj_r   !< virial correction to the pressure
-  real(kind=dp) :: pvirial_morse_r!< virial correction to the pressure
-  real(kind=dp) :: pvirial_bmhft_r!< virial correction to the pressure
-  real(kind=dp) :: pvirial_coul_r !< virial correction to the pressure
-  real(kind=dp) :: pvtail_r       !< long-range correction (virial) of short-range interaction
+  real(kind=dp) :: pvirial_tot    ! virial correction to the pressure
+  real(kind=dp) :: pvirial_lj     ! virial correction to the pressure
+  real(kind=dp) :: pvirial_morse  ! virial correction to the pressure
+  real(kind=dp) :: pvirial_bmhft  ! virial correction to the pressure
+  real(kind=dp) :: pvirial_coul   ! virial correction to the pressure
+  real(kind=dp) :: pvirial_tot_r  ! virial correction to the pressure
+  real(kind=dp) :: pvirial_lj_r   ! virial correction to the pressure
+  real(kind=dp) :: pvirial_morse_r! virial correction to the pressure
+  real(kind=dp) :: pvirial_bmhft_r! virial correction to the pressure
+  real(kind=dp) :: pvirial_coul_r ! virial correction to the pressure
+  real(kind=dp) :: pvtail_r       ! long-range correction (virial) of short-range interaction
 
 
-  real(kind=dp) :: pressure_tot   !< total pressure
-  real(kind=dp) :: pressure_lj    !< pressure from lj interactions
-  real(kind=dp) :: pressure_morse !< pressure from lj interactions
-  real(kind=dp) :: pressure_bmhft !< pressure from lj interactions
-  real(kind=dp) :: pressure_coul  !< pressure from coulombic interactions
-  real(kind=dp) :: pressure_tot_r !< total pressure
-  real(kind=dp) :: pressure_lj_r  !< pressure from lj interactions
-  real(kind=dp) :: pressure_morse_r  !< pressure from lj interactions
-  real(kind=dp) :: pressure_bmhft_r  !< pressure from lj interactions
-  real(kind=dp) :: pressure_coul_r!< pressure from coulombic interactions
+  real(kind=dp) :: pressure_tot   ! total pressure
+  real(kind=dp) :: pressure_lj    ! pressure from lj interactions
+  real(kind=dp) :: pressure_morse ! pressure from lj interactions
+  real(kind=dp) :: pressure_bmhft ! pressure from lj interactions
+  real(kind=dp) :: pressure_coul  ! pressure from coulombic interactions
+  real(kind=dp) :: pressure_tot_r ! total pressure
+  real(kind=dp) :: pressure_lj_r  ! pressure from lj interactions
+  real(kind=dp) :: pressure_morse_r  ! pressure from lj interactions
+  real(kind=dp) :: pressure_bmhft_r  ! pressure from lj interactions
+  real(kind=dp) :: pressure_coul_r! pressure from coulombic interactions
   
-  real(kind=dp)     :: ptail               !< long-range correction (pressure) of short-range interaction 
-  real(kind=dp)     :: pvtail = 0.0_dp     !< long-range correction (virial) of short-range interaction 
+  real(kind=dp)     :: ptail               ! long-range correction (pressure) of short-range interaction 
+  real(kind=dp)     :: pvtail = 0.0_dp     ! long-range correction (virial) of short-range interaction 
 
-  TYPE (accu) acc_e_tot          !< total energy  ( potential + kinetic ) 
-  TYPE (accu) acc_u_tot          !< total potential energy 
+  TYPE (accu) acc_e_tot          ! total energy  ( potential + kinetic ) 
+  TYPE (accu) acc_u_tot          ! total potential energy 
   
-  TYPE (accu) acc_e_kin_r        !< kinetic energy
-  TYPE (accu) acc_u_lj_r         !< potential energy from lennard_jones interaction
-  TYPE (accu) acc_u_coul_r       !< potential energy from coulombic interaction 
-  TYPE (accu) acc_temp_r         !< temperature ( from kinetic energy )  
+  TYPE (accu) acc_e_kin_r        ! kinetic energy
+  TYPE (accu) acc_u_lj_r         ! potential energy from lennard_jones interaction
+  TYPE (accu) acc_u_coul_r       ! potential energy from coulombic interaction 
+  TYPE (accu) acc_temp_r         ! temperature ( from kinetic energy )  
 
-  TYPE (accu) acc_vir_tot        !< total virial
-  TYPE (accu) acc_vir_lj         !< virial of lj interaction
-  TYPE (accu) acc_vir_coul       !< virial of coulombic interaction
+  TYPE (accu) acc_vir_tot        ! total virial
+  TYPE (accu) acc_vir_lj         ! virial of lj interaction
+  TYPE (accu) acc_vir_coul       ! virial of coulombic interaction
 
-  TYPE (accu) acc_pressure_tot   !< total pressure
-  TYPE (accu) acc_pressure_lj    !< pressure from lj interactions
-  TYPE (accu) acc_pressure_coul  !< pressure from coulombic interactions
+  TYPE (accu) acc_pressure_tot   ! total pressure
+  TYPE (accu) acc_pressure_lj    ! pressure from lj interactions
+  TYPE (accu) acc_pressure_coul  ! pressure from coulombic interactions
 
 CONTAINS
 
 ! *********************** SUBROUTINE calc_thermo *******************************
-!> \brief
-!! calculation of the main thermodynamic quantities 
+! calculation of the main thermodynamic quantities
 ! ******************************************************************************
 SUBROUTINE calc_thermo
 
@@ -218,8 +216,7 @@ END SUBROUTINE calc_thermo
 
 
 ! *********************** SUBROUTINE init_general_accumulator ******************
-!> \brief
-!! initializationj of accumulators
+! initializationj of accumulators
 ! ******************************************************************************
 SUBROUTINE init_general_accumulator
 
@@ -278,10 +275,8 @@ SUBROUTINE init_general_accumulator
 END SUBROUTINE init_general_accumulator
 
 ! *********************** SUBROUTINE general_accumulator ***********************
-!> \brief
-!! add values to accumulators
-!> \note
-!! not really used 
+! add values to accumulators
+! note : not really used
 ! ******************************************************************************
 SUBROUTINE general_accumulator
 
@@ -340,8 +335,7 @@ SUBROUTINE general_accumulator
 END SUBROUTINE general_accumulator
 
 ! *********************** SUBROUTINE write_thermo ******************************
-!> \brief
-!! write thermodynamic quantities to file OSZIFF or print to standard output 
+! write thermodynamic quantities to file OSZIFF or print to standard output
 ! ******************************************************************************
 SUBROUTINE write_thermo ( step , kunit , key )
 
@@ -435,8 +429,7 @@ SUBROUTINE write_thermo ( step , kunit , key )
 END SUBROUTINE write_thermo
 
 ! *********************** SUBROUTINE write_average_thermo **********************
-!> \brief
-!! write time average thermodynamic quantities to file OSZIFF or print to standard output 
+! write time average thermodynamic quantities to file OSZIFF or print to standard output
 ! ******************************************************************************
 
 SUBROUTINE write_average_thermo ( kunit )

@@ -24,11 +24,9 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE CONF ******************************************
-!> \brief 
-!> This module should deal with everything related to the current configuration
-!> positions, velocities, forces, density , box .... 
-!> \author
-!> FMV
+! This module should deal with everything related to the current configuration
+! positions, velocities, forces, density , box ....
+! author : FMV
 ! ******************************************************************************
 MODULE config
 
@@ -39,54 +37,54 @@ MODULE config
 
   implicit none
 
-  integer, PARAMETER                           :: ntypemax = 16      !< maximum number of types
-  integer, PARAMETER                           :: vnlmax   = 2000    !< maximum number of types
+  integer, PARAMETER                           :: ntypemax = 16      ! maximum number of types
+  integer, PARAMETER                           :: vnlmax   = 2000    ! maximum number of types
 
-  character(len=60), SAVE                      :: system             !< system name                                              
+  character(len=60), SAVE                      :: system             ! system name                                              
 
-  integer                                      :: natm               !< number of atoms
-  integer                                      :: ntype              !< number of types
-  integer                                      :: npairs             !< number of types pairs
-  integer, dimension(:),           allocatable :: itype              !< type of atome i array 
-  logical, dimension(:),           allocatable :: ipolar             !< .eq. 1 if polar 
-  integer, dimension(0:ntypemax)               :: natmi              !< number of atoms (per type)
+  integer                                      :: natm               ! number of atoms
+  integer                                      :: ntype              ! number of types
+  integer                                      :: npairs             ! number of types pairs
+  integer, dimension(:),           allocatable :: itype              ! type of atome i array 
+  logical, dimension(:),           allocatable :: ipolar             ! .eq. 1 if polar 
+  integer, dimension(0:ntypemax)               :: natmi              ! number of atoms (per type)
 
-  TYPE ( celltype )                            :: simu_cell          !< simulation cell
-  real(kind=dp)                                :: tau      ( 3 , 3 ) !< total stress tensor ( lennard-jones , morse ... )
-  real(kind=dp)                                :: tau_nonb ( 3 , 3 ) !< stress tensor ( lennard-jones , morse ... )
-  real(kind=dp)                                :: tau_coul ( 3 , 3 ) !< stress tensor coulombic
-  real(kind=dp)                                :: rhoN               !< number density N / V  (no units)
-  real(kind=dp)                                :: rho                !< mass density M / V  (g/cm^3)
+  TYPE ( celltype )                            :: simu_cell          ! simulation cell
+  real(kind=dp)                                :: tau      ( 3 , 3 ) ! total stress tensor ( lennard-jones , morse ... )
+  real(kind=dp)                                :: tau_nonb ( 3 , 3 ) ! stress tensor ( lennard-jones , morse ... )
+  real(kind=dp)                                :: tau_coul ( 3 , 3 ) ! stress tensor coulombic
+  real(kind=dp)                                :: rhoN               ! number density N / V  (no units)
+  real(kind=dp)                                :: rho                ! mass density M / V  (g/cm^3)
 
-  real(kind=dp), dimension(:)    , allocatable :: rx  , ry  , rz     !< positions
-  real(kind=dp), dimension(:)    , allocatable :: vx  , vy  , vz     !< velocities
-  real(kind=dp), dimension(:)    , allocatable :: fx  , fy  , fz     !< forces
-  real(kind=dp), dimension(:)    , allocatable :: fxs , fys , fzs    !< forces (previous step t-dt) beeman
-  real(kind=dp), dimension(:)    , allocatable :: rxs , rys , rzs    !< previous positions for leap-frog integrator
-  real(kind=dp), dimension(:)    , allocatable :: xs  , ys  , zs     !< last positions in verlet list
-  real(kind=dp), dimension(:)    , allocatable :: rix , riy , riz    !< positions in the center of mass reference 
+  real(kind=dp), dimension(:)    , allocatable :: rx  , ry  , rz     ! positions
+  real(kind=dp), dimension(:)    , allocatable :: vx  , vy  , vz     ! velocities
+  real(kind=dp), dimension(:)    , allocatable :: fx  , fy  , fz     ! forces
+  real(kind=dp), dimension(:)    , allocatable :: fxs , fys , fzs    ! forces (previous step t-dt) beeman
+  real(kind=dp), dimension(:)    , allocatable :: rxs , rys , rzs    ! previous positions for leap-frog integrator
+  real(kind=dp), dimension(:)    , allocatable :: xs  , ys  , zs     ! last positions in verlet list
+  real(kind=dp), dimension(:)    , allocatable :: rix , riy , riz    ! positions in the center of mass reference 
 
 
-  real(kind=dp), dimension(:)      , allocatable :: massia             !< mass on ion 
-  real(kind=dp), dimension(:)      , allocatable :: qia                !< charge on ion 
-  real(kind=dp), dimension(:)      , allocatable :: quadia_nuc         !< quadrupolar moment on ion
-  real(kind=dp), dimension(:,:)    , allocatable :: dipia              !< dipole on ion 
-  real(kind=dp), dimension(:,:)    , allocatable :: dipia_wfc          !< induced dipole on ion from Wannier centers
-  real(kind=dp), dimension(:,:,:)  , allocatable :: quadia             !< quadrupole on ion 
-  real(kind=dp), dimension(:,:,:)  , allocatable :: poldipia           !< dipole polarisability on ion
-  real(kind=dp), dimension(:,:,:,:), allocatable :: polquadia          !< quadrupole polarisability on ion
-  real(kind=dp), dimension(:,:,:)  , allocatable :: invpoldipia           !< polarisation on ion
+  real(kind=dp), dimension(:)      , allocatable :: massia             ! mass on ion 
+  real(kind=dp), dimension(:)      , allocatable :: qia                ! charge on ion 
+  real(kind=dp), dimension(:)      , allocatable :: quadia_nuc         ! quadrupolar moment on ion
+  real(kind=dp), dimension(:,:)    , allocatable :: dipia              ! dipole on ion 
+  real(kind=dp), dimension(:,:)    , allocatable :: dipia_wfc          ! induced dipole on ion from Wannier centers
+  real(kind=dp), dimension(:,:,:)  , allocatable :: quadia             ! quadrupole on ion 
+  real(kind=dp), dimension(:,:,:)  , allocatable :: poldipia           ! dipole polarisability on ion
+  real(kind=dp), dimension(:,:,:,:), allocatable :: polquadia          ! quadrupole polarisability on ion
+  real(kind=dp), dimension(:,:,:)  , allocatable :: invpoldipia           ! polarisation on ion
 
-  real(kind=dp), dimension(:)    , allocatable   :: phi_coul_tot       !< coulombic potential 
+  real(kind=dp), dimension(:)    , allocatable   :: phi_coul_tot       ! coulombic potential 
 
-  character(len=3), dimension(:) , allocatable   :: atype            !< atom type label  
-  character(len=3), dimension(0:ntypemax)        :: atypei           !< type label (per type)
-  character(len=3), dimension(:,:) , allocatable :: allowedmove      !< atom type label  
+  character(len=3), dimension(:) , allocatable   :: atype            ! atom type label  
+  character(len=3), dimension(0:ntypemax)        :: atypei           ! type label (per type)
+  character(len=3), dimension(:,:) , allocatable :: allowedmove      ! atom type label  
 
   TYPE(decomposition), SAVE :: atom_dec
 
   TYPE :: verlet_list 
-    integer, dimension(:),           allocatable :: list, point        !< vnlist info
+    integer, dimension(:),           allocatable :: list, point        ! vnlist info
     real(kind=dp)                                :: cut  
     character(len=4)                             :: listname
   END TYPE
@@ -104,10 +102,8 @@ MODULE config
 CONTAINS
 
 ! *********************** SUBROUTINE config_init *******************************
-!>\brief
-!> set default values, read and check consistenstency of conifig parameters
-!> \author
-!> FMV
+! set default values, read and check consistenstency of conifig parameters
+! author : FMV
 ! ******************************************************************************
 SUBROUTINE config_init 
 
@@ -138,7 +134,6 @@ END SUBROUTINE config_init
 
 ! *********************** SUBROUTINE config_print_info *************************
 !
-!>\brief
 ! print information to standard output about the starting configuration
 !
 ! ******************************************************************************
@@ -201,7 +196,6 @@ END SUBROUTINE config_print_info
 
 ! *********************** SUBROUTINE write_CONTFF ******************************
 !
-!>\brief
 ! write configuration (pos,vel) to CONTFF file
 !
 ! ******************************************************************************
@@ -253,8 +247,7 @@ END SUBROUTINE write_CONTFF
 
 
 ! *********************** SUBROUTINE config_alloc ******************************
-!> \brief
-!> allocation of principal arrays of the calculation
+! allocation of principal arrays of the calculation
 ! ******************************************************************************
 SUBROUTINE config_alloc
 
@@ -281,7 +274,7 @@ SUBROUTINE config_alloc
   allocate( polquadia ( 3 , 3 , 3  , natm ) )
   allocate( invpoldipia ( 3 , 3 , natm ) )
   allocate( ipolar ( natm ) )
-  allocate( phi_coul_tot ( natm ) ) !< only if we calculated coulombic interactions
+  allocate( phi_coul_tot ( natm ) ) ! only if we calculated coulombic interactions
 
   rx    = 0.0_dp
   ry    = 0.0_dp
@@ -323,8 +316,7 @@ END SUBROUTINE config_alloc
 
 
 ! *********************** SUBROUTINE config_dealloc ****************************
-!> \brief
-!! Deallocate config quantities (see config_alloc)
+! Deallocate config quantities (see config_alloc)
 ! ******************************************************************************
 SUBROUTINE config_dealloc
 
@@ -356,23 +348,18 @@ SUBROUTINE config_dealloc
   deallocate( polquadia ) 
   deallocate( invpoldipia ) 
   deallocate( ipolar ) 
-  deallocate( phi_coul_tot ) !< well only if we calculated coulombic interactions
+  deallocate( phi_coul_tot ) ! well only if we calculated coulombic interactions
 
   return 
 
 END SUBROUTINE config_dealloc
 
 ! *********************** SUBROUTINE center_of_mass ****************************
-!> \brief
-!! for the moment still here but should be moved somewhere else
-!! \param[in] ax, ay, az position vector
-!! \param[out] com center of mass
-!! \author
-!! unknown
-!! \note
-!! adapted from quantum-espresso
-!! \todo
-!! should depend on mass 
+! for the moment still here but should be moved somewhere else
+! [in] ax, ay, az position vector
+! [out] com : center of mass
+! author : unknown
+! note : adapted from quantum-espresso
 ! ******************************************************************************
 SUBROUTINE center_of_mass ( ax , ay , az , com )
 
@@ -409,10 +396,8 @@ END SUBROUTINE center_of_mass
 
 
 ! *********************** SUBROUTINE linear_momentum ***************************
-!> \brief
-!! Calculate the linear momentum (should be conserved along nve traj)
-!! \note
-!! not used so far
+! Calculate the linear momentum (should be conserved along nve traj)
+! note : not used so far
 ! ******************************************************************************
 SUBROUTINE linear_momentum
 
@@ -435,10 +420,8 @@ SUBROUTINE linear_momentum
 END SUBROUTINE linear_momentum
 
 ! *********************** SUBROUTINE angular_momentum **************************
-!> \brief
-!! Calculate the angular momentum (not conserved with pbc)
-!! \note
-!! not used so far
+! Calculate the angular momentum (not conserved with pbc)
+! note : not used so far
 ! ******************************************************************************
 SUBROUTINE angular_momentum ( Lx , Ly , Lz , normL )
 
@@ -465,12 +448,10 @@ END SUBROUTINE angular_momentum
 
 
 ! *********************** SUBROUTINE ions_reference_positions ******************
-!> \brief
-!! Calculate the real position of atoms relative to the center of mass (cdm)
-!! and store them in taui
-!! cdmi: initial position of the center of mass (cdm) in cartesian coor.  
-!! \note
-!! not used so far ... probably not working as well 
+! Calculate the real position of atoms relative to the center of mass (cdm)
+! and store them in taui
+! cdmi: initial position of the center of mass (cdm) in cartesian coor.
+! note : not used so far ... probably not working as well
 ! ******************************************************************************
 SUBROUTINE ions_reference_positions
 
@@ -492,12 +473,10 @@ END SUBROUTINE ions_reference_positions
 
 
 ! *********************** SUBROUTINE ions_displacement *************************
-!> \brief
-!! Calculate the sum of the quadratic displacements of the atoms in the ref.
-!! of cdm respect to the initial positions.
-!! \note
-!! not used so far
-!! tau_ref: starting position in center-of-mass ref. in real units
+! Calculate the sum of the quadratic displacements of the atoms in the ref.
+! of cdm respect to the initial positions.
+! note : not used so far
+! tau_ref: starting position in center-of-mass ref. in real units
 ! ******************************************************************************
 SUBROUTINE ions_displacement( dis, ax , ay , az )
 
@@ -537,8 +516,7 @@ SUBROUTINE ions_displacement( dis, ax , ay , az )
 END SUBROUTINE ions_displacement
 
 ! *********************** SUBROUTINE write_trajff_xyz **************************
-!> \brief
-!! write trajectory (pos, vel, for) to TRAJFF file
+! write trajectory (pos, vel, for) to TRAJFF file
 ! ******************************************************************************
 SUBROUTINE write_trajff_xyz
 
