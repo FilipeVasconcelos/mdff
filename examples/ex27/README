@@ -52,8 +52,9 @@ Reference results at zero pressure, npt (mdff, 10 K/ps, 4 independent glasses, 4
   One quench is not enough to know the density : +- 0.025 from one glass to another at
   100 K/ps, +- 0.015 at 10 K/ps. Change seed in run and average.
   same structure as at fixed volume : Si-O 1.630, O-O 2.660, Si-Si 3.122 A, Si-O-Si 149 deg
-  The glasses quenched at 2.20 g/cm3 and then relaxed at 300 K and P = 0 are denser (2.216, six
-  glasses) : the network keeps a memory of the volume imposed during the quench.
+  Glasses quenched at 2.20 g/cm3, then relaxed at 300 K and P = 0 : 2.223 at 10 K/ps, 2.219 at
+  100 K/ps (2 glasses each). At 10 K/ps this suggests that the network keeps a memory of the
+  imposed volume ; at 100 K/ps the difference is smaller than the scatter.
 
 Time : about 5 min at 100 K/ps on 4 cores (6 to 8 min for npt), 10 times more at 10 K/ps.
 The two codes follow the same trajectory from the same positions and velocities ; here the
