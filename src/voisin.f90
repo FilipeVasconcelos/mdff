@@ -532,7 +532,6 @@ SUBROUTINE sann
   real(kind=dp) :: rxi ,ryi ,rzi
   real(kind=dp) :: rxij ,ryij ,rzij
   real(kind=dp) :: sxij ,syij ,szij
-  real(kind=dp) :: rm , rm1  !     R(m) as in Eq.3 in the manuscript
 
   integer       , dimension (:)   , allocatable  :: Nb
   integer       , dimension (:)   , allocatable  :: natmi_cluster 
@@ -628,7 +627,7 @@ SUBROUTINE sann
           endif
           neighbor(ia,countneighbors(ia)) = ja
         ! create a list with the distance between ia and ja 
-          distance(ia,countneighbors(ia)) = dist
+          distance(ia,countneighbors(ia)) = sqrt(dist)
        endif
     enddo
   enddo
@@ -682,47 +681,11 @@ SUBROUTINE sann
 #endif
 
   do ia = 1 , natm
-    ! =================================== 
-    ! Step 3: 
-    ! start with 3 neighbours
     ! ===================================
-    m = 3
+    ! Step 3 to 6 :
+    ! number of neighbours m
     ! ===================================
-    ! Step 4: 
-    ! compute R(m) as in Eq.3 
-    ! ===================================
-    rm = 0
-    do im=1,m
-      rm = rm + distancesorted ( ia , im )
-    enddo
-    rm = rm/(m-2)
-    ! ===================================
-    ! compute r(m+1)
-    ! ===================================
-    do ja = 1 , countneighbors ( ia )      
-      rm1 = 0
-      do im = 1 , m
-        rm1 = rm1 + distancesorted ( ia , im )
-      enddo
-      rm1 = rm1/(m-2)
-      ! ===================================
-      ! Step 5:  
-      ! if rm > rm1     
-      ! ===================================
-      if ( rm .ge. rm1 ) then     
-        rm = rm1
-        ! ===================================
-        ! increase m
-        ! ===================================
-        m = m + 1
-      else
-      ! ==================================================
-      ! Step 6:
-      ! if rm < rm1, m is the final number of neighbours
-      ! ==================================================
-        exit
-      endif
-    enddo
+    CALL sann_nb ( ia , distancesorted ( ia , : ) , countneighbors ( ia ) , m )
     ! =============================================
     ! the final number of neighbours is m = Nb(i) 
     ! and the neighbours are  selectedneighbors
@@ -831,7 +794,7 @@ SUBROUTINE sann
               io_node WRITE ( stderr , '(a,4i12)' ) 'ERROR: out of bound neighbor in sann',countneighbors(ia),nmaxneigh,ia,ja
             endif
             neighbor(ia,countneighbors(ia)) = ja
-            distance(ia,countneighbors(ia)) = dist
+            distance(ia,countneighbors(ia)) = sqrt(dist)
          endif
       enddo
     enddo
@@ -854,25 +817,7 @@ SUBROUTINE sann
     !  Compute rm
     ! ================================
     do ia = 1 , natm
-      m = 3
-      rm = 0
-      do im=1,m
-        rm = rm + distancesorted ( ia , im )
-      enddo
-      rm = rm/(m-2)
-      do ja = 1 , countneighbors ( ia )
-        rm1 = 0
-        do im = 1 , m
-          rm1 = rm1 + distancesorted ( ia , im )
-        enddo
-        rm1 = rm1/(m-2)
-        if ( rm .ge. rm1 ) then
-          rm = rm1
-          m = m + 1
-        else
-          exit
-        endif
-      enddo
+      CALL sann_nb ( ia , distancesorted ( ia , : ) , countneighbors ( ia ) , m )
       ! =============================================
       ! the final number of neighbours is m = Nb(i) 
       ! and the neighbours are  selectedneighbors
@@ -955,6 +900,53 @@ SUBROUTINE sann
   return
 
 END SUBROUTINE sann 
+
+! *********************** SUBROUTINE sann_nb ***********************************
+!
+! number of neighbours of the SANN algorithm ( steps 3 to 6 )
+! J. Chem. Phys. 136, 234107 (2012)
+!
+! smallest m >= 3 such that
+!
+!   R(m) = sum_{j=1,m} r(j) / ( m - 2 )  <=  r(m+1)      Eq. 3
+!
+! where r(1) <= r(2) <= ... are the distances ( not the squares ) of the
+! candidates. The candidates must include the neighbour m + 1, the one which
+! stops the search.
+!
+! [in]  ia    : central atom ( error message only )
+! [in]  dsort : sorted distances of the candidates
+! [in]  ncand : number of candidates
+! [out] m     : number of neighbours
+! ******************************************************************************
+SUBROUTINE sann_nb ( ia , dsort , ncand , m )
+
+  implicit none
+
+  ! global
+  integer       , intent (in)  :: ia , ncand
+  real(kind=dp) , intent (in)  :: dsort ( nmaxneigh )
+  integer       , intent (out) :: m
+  ! local
+  real(kind=dp) :: sumr
+
+  m    = 3
+  sumr = dsort ( 1 ) + dsort ( 2 ) + dsort ( 3 )
+
+  do
+    if ( m + 1 .gt. ncand ) then
+      io_node WRITE ( stderr , '(a,i8,a,i6,a)' ) 'ERROR in sann : atom ', ia , ' has only ', ncand , &
+                                                 ' candidates, increase cutshortrange ( candidates within 0.75 * cutshortrange )'
+      STOP
+    endif
+    if ( sumr .le. REAL ( m - 2 , kind = dp ) * dsort ( m + 1 ) ) exit
+    m    = m + 1
+    sumr = sumr + dsort ( m )
+  enddo
+
+  return
+
+END SUBROUTINE sann_nb
 
 ! *********************** SUBROUTINE voronoi_construction **********************
 !

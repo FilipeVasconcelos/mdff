@@ -570,9 +570,10 @@ catastrophe the dipole-dipole tensor can be damped at short
 range~\cite{ChemPhys.59.341} (\kw{thole\_functions}): $F_1$ and $F_2$ of $T_{ab}$
 are replaced by the products of Table~\ref{tab:thole}, with $a$ the parameter
 and $s=(\alpha_i\alpha_j)^{1/6}$. For \kw{linear}, $F_1$ and $F_2$ are replaced (not
-multiplied), only when $r<as$: this function is not consistent with the Ewald sum.
-They apply to the energy and to the fields, not to the forces, and they are not
-validated.
+multiplied), only when $r<as$: this function is not consistent with the Ewald sum. For
+the other ones the product is an approximation, good when $\alpha r\ll1$, because the
+reciprocal part is not damped.
+They apply to the energy and to the fields, not to the forces.
 
 \begin{table}[h]
 \centering
@@ -582,13 +583,13 @@ validated.
 \midrule
 \kw{linear} & $r/(as)$ & $4u^3-3u^4$ & $u^4$ \\
 \kw{expon1} & $a(r/s)^3$ & $1-e^{-u}$ & $1-(1+u)e^{-u}$ \\
-\kw{expon2} & $a\,r\,s$ & $1-(1+u+\frac{u^2}{2})e^{-u}$ & $1-(1+u+\frac{u^2}{2}+\frac{u^3}{6})e^{-u}$ \\
-\kw{gauss} & $r/a$ & $\mathrm{erf}(u)-\frac{2u}{\sqrt{\pi}}e^{-u^2}$ & $\mathrm{erf}(u)-\frac{2u}{\sqrt{\pi}}e^{-u^2}\left(1+\frac{2u}{3}\right)$ \\
+\kw{expon2} & $ar/s$ & $1-(1+u+\frac{u^2}{2})e^{-u}$ & $1-(1+u+\frac{u^2}{2}+\frac{u^3}{6})e^{-u}$ \\
+\kw{gauss} & $r/a$ & $\mathrm{erf}(u)-\frac{2u}{\sqrt{\pi}}e^{-u^2}$ & $\mathrm{erf}(u)-\frac{2u}{\sqrt{\pi}}e^{-u^2}\left(1+\frac{2u^2}{3}\right)$ \\
 \bottomrule
 \end{tabular}
-\caption{Thole functions, as they are programmed. The usual forms are $u=ar/s$ for
-\kw{expon2}, and $1+2u^2/3$ in the last factor of \kw{gauss}: to be checked, see
-\src{src/TODO}.\label{tab:thole}}
+\caption{Thole functions~\cite{ChemPhys.59.341,JPCM.21.333102}. In each line the factor
+$f_2$ of $F_2$ follows from the factor $f_1$ of $F_1$, $f_2=f_1-\frac{r}{3}\frac{df_1}{dr}$.
+For \kw{gauss}, $a$ is a length and the polarisabilities do not enter.\label{tab:thole}}
 \end{table}
 
 \subsubsection{Dipoles from Wannier centres}
@@ -667,17 +668,24 @@ frequencies are $\omega_m=\sqrt{\lambda_m}$: \emph{the masses are not included},
 results are those of a system of unit masses. The first three modes are the
 translations.
 
-\paragraph{Band structure and density of states (\kw{vib+band}, \kw{vib+dos})} In a
-supercell of a crystal with inversion symmetry, the dynamical matrix is
+\paragraph{Band structure and density of states (\kw{vib+band}, \kw{vib+dos})} Each
+atom $p$ of the primitive cell must be declared as a type, even when several of them are
+of the same species: all the types have then the same number of atoms, $N_c$, which is the
+number of primitive cells in the supercell. The dynamical matrix is
+\begin{equation}
+ D_{pa,qb}(\kk)=\frac{1}{N_c}\sum_{i\in p}\sum_{j\in q}H_{ia,jb}\,
+ e^{i\kk\cdot(\rr_j-\rr_i)},
+\end{equation}
+with $\rr_j-\rr_i$ the minimum image. The sum includes the diagonal blocks of the Hessian ($i=j$, $p=q$),
+which contain the interactions with all the types. This matrix is Hermitian, and
+an inversion centre is not needed. With one atom in the primitive cell it becomes
 \begin{equation}
  D_{ab}(\kk)=-\frac{2}{N}\sum_i\sum_{j\neq i}H_{ia,jb}\,\sin^2\left(\frac{\kk\cdot\rr_{ij}}{2}\right).
 \end{equation}
 It is diagonalised along a line of the reciprocal space, or on a mesh of
-$(\kw{nkphon}+1)^3$ points of the Brillouin zone. This expression is that of a
-crystal with one atom in the primitive cell. For several atoms the code uses the
-same one for each block of two types (each atom of the primitive cell must then be
-declared as a type), without the separate diagonal term which is expected: to be checked, see
-\src{src/TODO}.
+$(\kw{nkphon}+1)^3$ points. The masses are not included, as above: with
+different masses the frequencies are not the physical ones. In the band structure an
+imaginary frequency is written as a negative number. The density of states is normalised to one.
 
 \paragraph{Vibrational free energy (\kw{vib+fvib})} The harmonic term
 \begin{equation}
@@ -791,8 +799,10 @@ still in construction.
   \begin{equation}
    R(m)=\frac{1}{m-2}\sum_{j=1}^{m}r_{ij}
   \end{equation}
-  decreases. With \kw{sannsq} a second selection is made on the result. The candidates are taken within $0.75\,r_c$. The current version sums
-  $r_{ij}^2$ instead of $r_{ij}$: to be checked, see \src{src/TODO}.
+  is larger than $r_{i,m+1}$, the distance of the next one. The candidates are taken within
+  $0.75\,r_c$, and the calculation stops if there are not enough of them to end the search.
+  With \kw{sannsq} a second selection is meant to give the second neighbours: it is not
+  finished, see \src{src/TODO}.
 \item[\kw{voronoi}] The neighbours are the ions whose Voronoi polyhedra share a face. Adapted
   from F.35 of Allen and Tildesley~\cite{B-ALLEN_TILDESLEY} to any cell. Beware of the
   degenerate cases, as the simple cubic and fcc crystals, where more than four polyhedra

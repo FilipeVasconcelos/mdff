@@ -521,7 +521,7 @@ SUBROUTINE vib_main
 #else
     io_node WRITE ( kunit_DOSKFF ,'(<6*ntype+3>f16.8)') &
 #endif
-    REAL ( i, kind = dp ) * resdos , ( REAL ( dostabktot(i,j) , kind = dp ) / ( 3.0 * nk * resdos * nconf ), j = 0 , 3*ntype )
+    REAL ( i, kind = dp ) * resdos , ( REAL ( dostabktot(i,j) , kind = dp ) / ( 3.0_dp * REAL ( ntype , kind = dp ) * nk * resdos * nconf ), j = 0 , 3*ntype )
   enddo
   io_node blankline(kunit_DOSKFF )
   io_node blankline(kunit_DOSKFF )
@@ -1319,43 +1319,30 @@ END SUBROUTINE generate_modes
 
 
 
-! *********************** SUBROUTINE band **************************************
+! *********************** SUBROUTINE dynmat_pairs ******************************
 !
-! calculates dispersion curve (band) in a given direction
+! list of the pairs of atoms used by dynmat ( both i,j and j,i )
+!
+! [out] npair : number of pairs
+! [out] ipair : ipair(1,:) = ia , ipair(2,:) = ja
+! [out] rpair : r_ja - r_ia  ( minimum image , cartesian )
 !
 ! ******************************************************************************
-SUBROUTINE band ( hess )
+SUBROUTINE dynmat_pairs ( npair , ipair , rpair )
 
-  USE config,           ONLY :  natm , rx , ry , rz , itype , simu_cell , ntype
-  USE control,          ONLY :  calc
-  USE constants,        ONLY :  tpi , pi
-  USE io,               ONLY :  kunit_DOSKFF
-  USE non_bonded,       ONLY :  rcutsq , sigsq , epsp , fc , uc 
-  USE kspace,           ONLY :  kpath , get_kpath
-  USE cell,             ONLY :  dirkar , kardir
-  USE time,             ONLY :  bandtimetot
+  USE config,           ONLY :  natm , natmi , rx , ry , rz , itype , simu_cell , ntype
+  USE non_bonded,       ONLY :  rcutsq
+  USE cell,             ONLY :  kardir , dirkar
 
   implicit none
 
-  ! global  
-  real(kind=dp)    :: hess(3 * natm,3 * natm)
+  ! global
+  integer                      , intent (out) :: npair
+  integer       , allocatable  , intent (out) :: ipair ( : , : )
+  real(kind=dp) , allocatable  , intent (out) :: rpair ( : , : )
   ! local
-  integer          :: ik , ia , ja , p1 , p2 , ierr
-  integer*4        :: info ,  lwork
-  real(kind=dp)    :: rxi , ryi , rzi 
-  real(kind=dp)    :: rxij , ryij , rzij , rijsq
-  real(kind=dp)    :: sxij, syij, szij
-  real(kind=dp)    :: sphase
-  real(kind=dp)    :: kx , ky , kz , kr
-  real(kind=dp), allocatable  :: tmphess ( : , : ) , hessij ( : , : )
-  real(kind=dp)    :: ww ( 3 ) , work ( 9 )
-  real(kind=dp)    :: ttt1 , ttt2 
-  TYPE (kpath)     :: kp
-  character(len=1) :: jobz , uplo
-
-#ifdef MPI
-  ttt1 = MPI_WTIME(ierr) ! timing info
-#endif
+  integer       :: ia , ja , it , istep
+  real(kind=dp) :: rij ( 3 ) , sij ( 3 )
 
   ! =====================================================
   ! WARNING : 
@@ -1378,8 +1365,171 @@ SUBROUTINE band ( hess )
   ! A 0.2 0.2 0.2    0.0 0.0 0.0   0.0 0.0 0.0
   ! B 0.5 0.5 0.5    0.0 0.0 0.0   0.0 0.0 0.0
   ! =====================================================
-  allocate ( tmphess( 3 * ntype , 3 * ntype ) )
-  allocate ( hessij ( 3 * ntype , 3 * ntype ) )
+  do it = 2 , ntype
+    if ( natmi ( it ) .ne. natmi ( 1 ) ) then
+      io_node WRITE ( stderr , '(a)' ) 'ERROR in vib module : vib+band and vib+dos need one type for each atom of the primitive cell'
+      io_node WRITE ( stderr , '(a)' ) '( all the types must have the same number of atoms )'
+      STOP
+    endif
+  enddo
+
+  ! ======================================
+  !         cartesian to direct 
+  ! ======================================
+  CALL kardir ( natm , rx , ry , rz , simu_cell%B )
+
+  ! first step : count the pairs , second step : store them
+  do istep = 1 , 2
+    npair = 0
+    do ia = 1 , natm
+      do ja = 1 , natm
+        if ( ia .eq. ja ) cycle
+        sij ( 1 ) = rx ( ja ) - rx ( ia )
+        sij ( 2 ) = ry ( ja ) - ry ( ia )
+        sij ( 3 ) = rz ( ja ) - rz ( ia )
+        sij = sij - nint ( sij )
+        rij = MATMUL ( simu_cell%A , sij )
+        if ( DOT_PRODUCT ( rij , rij ) .ge. rcutsq ( itype ( ia ) , itype ( ja ) ) ) cycle
+        npair = npair + 1
+        if ( istep .eq. 2 ) then
+          ipair ( 1 , npair ) = ia
+          ipair ( 2 , npair ) = ja
+          rpair ( : , npair ) = rij
+        endif
+      enddo
+    enddo
+    if ( istep .eq. 1 ) allocate ( ipair ( 2 , npair ) , rpair ( 3 , npair ) )
+  enddo
+
+  ! ======================================
+  !         direct to cartesian
+  ! ======================================
+  CALL dirkar ( natm , rx , ry , rz , simu_cell%A )
+
+  return
+
+END SUBROUTINE dynmat_pairs
+
+! *********************** SUBROUTINE dynmat ************************************
+!
+! dynamical matrix at the wave vector k and its eigenvalues ( omega^2 ).
+! The masses are not included ( as in the rest of the module ).
+!
+! p and q are two atoms of the primitive cell ( = two types ), Nc the number of
+! primitive cells in the supercell :
+!
+!  D_pa,qb (k) = 1/Nc sum_{i in p} sum_{j in q} H_ia,jb exp( i k.( r_j - r_i ) )
+!
+! The term i = j ( p = q ) is the diagonal block of the hessian,
+! H_ia,ib = - sum_{j/=i} H_ia,jb : each pair gives its phase to the block p,q and
+! removes H_ia,jb from the block p,p. With one atom in the primitive cell this
+! is the usual - 2/N sum H sin^2( k.r/2 ).
+!
+! D is hermitian, a crystal without inversion symmetry is possible.
+!
+! [in]  hess  : hessian matrix
+! [in]  k     : wave vector ( cartesian , with 2pi )
+! [in]  npair , ipair , rpair : see dynmat_pairs
+! [in]  n     : 3 * ntype
+! [out] ww    : eigenvalues, increasing order
+!
+! ******************************************************************************
+SUBROUTINE dynmat ( hess , k , npair , ipair , rpair , n , ww )
+
+  USE config,           ONLY :  natm , itype , ntype
+
+  implicit none
+
+  ! global
+  integer       , intent (in)  :: npair , n
+  real(kind=dp) , intent (in)  :: hess ( 3 * natm , 3 * natm )
+  real(kind=dp) , intent (in)  :: k ( 3 )
+  integer       , intent (in)  :: ipair ( 2 , npair )
+  real(kind=dp) , intent (in)  :: rpair ( 3 , npair )
+  real(kind=dp) , intent (out) :: ww ( n )
+  ! local
+  integer          :: ip , ia , ja , a , b , si , sj
+  integer*4        :: info , lwork
+  real(kind=dp)    :: kr , hab , sphase , cosm1 , sinkr
+  real(kind=dp)    :: dre ( n , n ) , dim ( n , n )
+  real(kind=dp)    :: rwork ( 3 * n )
+  complex(kind=dp) :: dk ( n , n ) , work ( 2 * n )
+
+  dre = 0.0_dp
+  dim = 0.0_dp
+
+  do ip = 1 , npair
+
+    ia = ipair ( 1 , ip )
+    ja = ipair ( 2 , ip )
+    si = 3 * itype ( ia ) - 3
+    sj = 3 * itype ( ja ) - 3
+
+    ! exp ( i kr ) = 1 + cosm1 + i sinkr
+    kr     = k ( 1 ) * rpair ( 1 , ip ) + k ( 2 ) * rpair ( 2 , ip ) + k ( 3 ) * rpair ( 3 , ip )
+    sphase = SIN ( 0.5_dp * kr )
+    cosm1  = - 2.0_dp * sphase * sphase
+    sinkr  = SIN ( kr )
+
+    do b = 1 , 3
+      do a = 1 , 3
+        hab = hess ( ia + ( a - 1 ) * natm , ja + ( b - 1 ) * natm )
+        if ( si .eq. sj ) then
+          dre ( si + a , si + b ) = dre ( si + a , si + b ) + hab * cosm1
+        else
+          dre ( si + a , sj + b ) = dre ( si + a , sj + b ) + hab * ( 1.0_dp + cosm1 )
+          dre ( si + a , si + b ) = dre ( si + a , si + b ) - hab
+        endif
+        dim ( si + a , sj + b ) = dim ( si + a , sj + b ) + hab * sinkr
+      enddo
+    enddo
+
+  enddo
+
+  ! natm / ntype = number of primitive cells
+  dk = CMPLX ( dre , dim , kind = dp ) * REAL ( ntype , kind = dp ) / REAL ( natm , kind = dp )
+
+  lwork = 2 * n
+  CALL ZHEEV ( 'N' , 'U' , n , dk , n , ww , work , lwork , rwork , info )
+  if ( info .ne. 0 ) then
+    io_node WRITE ( stderr ,'(a,i5)') 'ERROR in dynmat : improper termination. of ZHEEV info = ',info
+    STOP
+  endif
+
+  return
+
+END SUBROUTINE dynmat
+
+! *********************** SUBROUTINE band **************************************
+!
+! calculates dispersion curve (band) in a given direction
+!
+! ******************************************************************************
+SUBROUTINE band ( hess )
+
+  USE config,           ONLY :  natm , simu_cell , ntype
+  USE constants,        ONLY :  tpi
+  USE io,               ONLY :  kunit_DOSKFF
+  USE kspace,           ONLY :  kpath , get_kpath
+  USE time,             ONLY :  bandtimetot
+
+  implicit none
+
+  ! global  
+  real(kind=dp)    :: hess(3 * natm,3 * natm)
+  ! local
+  integer          :: ik , im , npair , ierr
+  integer          , allocatable :: ipair ( : , : )
+  real(kind=dp)    , allocatable :: rpair ( : , : )
+  real(kind=dp)    :: kd ( 3 ) , k ( 3 )
+  real(kind=dp)    :: ww ( 3 * ntype ) , freq ( 3 * ntype )
+  real(kind=dp)    :: ttt1 , ttt2 
+  TYPE (kpath)     :: kp
+  character(len=20) :: FMT
+
+#ifdef MPI
+  ttt1 = MPI_WTIME(ierr) ! timing info
+#endif
 
   ! ========================================
   !  generate kpath in structure kp
@@ -1389,101 +1539,38 @@ SUBROUTINE band ( hess )
 
   OPEN (UNIT = kunit_DOSKFF ,FILE = 'DOSKFF')
 
-  lwork = 9
-  jobz = 'V'
-  uplo = 'U'
+  CALL dynmat_pairs ( npair , ipair , rpair )
 
-  ! ======================================
-  !         cartesian to direct 
-  ! ======================================
-  CALL kardir ( natm , rx , ry , rz , simu_cell%B )
+  WRITE ( FMT , '(i0)' ) 3 * ntype
 
   ! ==================================
   !   loop on kpath index
   ! ==================================
   do ik = 1 , kp%nk
 
-    tmphess = 0.0_dp
-    hessij  = 0.0_dp
-    work    = 0.0_dp
-    ww      = 0.0_dp
-
     ! direct to kartesian times 2 * pi 
-    kx = tpi * ( kp%kptx(ik) * simu_cell%B(1,1) +  kp%kpty(ik) * simu_cell%B(1,2) + kp%kptz(ik) * simu_cell%B(1,3) ) * ncell
-    ky = tpi * ( kp%kptx(ik) * simu_cell%B(2,1) +  kp%kpty(ik) * simu_cell%B(2,2) + kp%kptz(ik) * simu_cell%B(2,3) ) * ncell
-    kz = tpi * ( kp%kptx(ik) * simu_cell%B(3,1) +  kp%kpty(ik) * simu_cell%B(3,2) + kp%kptz(ik) * simu_cell%B(3,3) ) * ncell
+    kd = (/ kp%kptx(ik) , kp%kpty(ik) , kp%kptz(ik) /)
+    k  = tpi * MATMUL ( simu_cell%B , kd ) * ncell
 
-    do ia = 1 , natm
+    CALL dynmat ( hess , k , npair , ipair , rpair , 3 * ntype , ww )
 
-      rxi = rx(ia)
-      ryi = ry(ia)
-      rzi = rz(ia)
+    ! an imaginary frequency is written as a negative number
+    do im = 1 , 3 * ntype
+      freq ( im ) = SIGN ( SQRT ( ABS ( ww ( im ) ) ) , ww ( im ) )
+    enddo
 
-      do ja = 1 , natm
-
-        rxij = rxi - rx ( ja )
-        ryij = ryi - ry ( ja )
-        rzij = rzi - rz ( ja )
-        sxij = rxij - nint ( rxij )
-        syij = ryij - nint ( ryij )
-        szij = rzij - nint ( rzij )
-        rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-        p1 = itype(ia)
-        p2 = itype(ja)
-
-        if (rijsq .lt. rcutsq(p1,p2)) then
-          kr =  kx * rxij + ky * ryij + kz * rzij
-          sphase = SIN ( 0.5_dp * kr )
-          sphase = sphase * sphase
-
-          tmphess ( 1 , 1 ) = tmphess ( 1 , 1 ) + hess ( ja            , ia            ) * sphase 
-          tmphess ( 2 , 2 ) = tmphess ( 2 , 2 ) + hess ( ja + natm     , ia + natm     ) * sphase
-          tmphess ( 3 , 3 ) = tmphess ( 3 , 3 ) + hess ( ja + 2 * natm , ia + 2 * natm ) * sphase
-          tmphess ( 1 , 2 ) = tmphess ( 1 , 2 ) + hess ( ja            , ia + natm     ) * sphase
-          tmphess ( 1 , 3 ) = tmphess ( 1 , 3 ) + hess ( ja            , ia + 2 * natm ) * sphase
-          tmphess ( 2 , 3 ) = tmphess ( 2 , 3 ) + hess ( ja + natm     , ia + 2 * natm ) * sphase
-
-        endif
-      enddo  ! j atom loop
-    enddo ! i atom loop
-
-    hessij ( 1 , 1 ) = - tmphess ( 1 , 1 ) * 2.0_dp / natm
-    hessij ( 2 , 2 ) = - tmphess ( 2 , 2 ) * 2.0_dp / natm
-    hessij ( 3 , 3 ) = - tmphess ( 3 , 3 ) * 2.0_dp / natm
-
-    hessij ( 1 , 2 ) = - tmphess ( 1 , 2 ) * 2.0_dp / natm
-    hessij ( 1 , 3 ) = - tmphess ( 1 , 3 ) * 2.0_dp / natm
-    hessij ( 2 , 3 ) = - tmphess ( 2 , 3 ) * 2.0_dp / natm
- 
-    hessij ( 2 , 1 ) = hessij ( 1 , 2 )
-    hessij ( 3 , 1 ) = hessij ( 1 , 3 )
-    hessij ( 3 , 2 ) = hessij ( 2 , 3 )
-
-    CALL DSYEV(jobz,uplo,3*ntype,hessij,3*ntype,ww,work,lwork,info)
-    if ( info .ne. 0 ) then
-      io_node WRITE ( stderr ,'(a,i5)') 'ERROR in band : improper termination. of DSYEV info = ',info
-      STOP
+    if ( ionode ) then
+      if ( MOD ( ik + 1 , 10 ) .eq. 0 ) &
+      WRITE ( stdout       ,'(i7,3f12.4,'//TRIM(FMT)//'f18.6)')  ik, kd , freq
+      WRITE ( kunit_DOSKFF ,'(i7,3f12.4,'//TRIM(FMT)//'f18.6)')  ik, kd , freq
     endif
 
-
-    if ( MOD ( ik + 1 , 10 ) .eq. 0 ) &
-    WRITE ( stdout ,'(i7,3f12.4,3f18.6)')        ik, kp%kptx ( ik ) , kp%kpty ( ik ) , kp%kptz ( ik ) , SQRT (ww(1)),SQRT (ww(2)), SQRT (ww(3))
-    WRITE ( kunit_DOSKFF ,'(i7,3f12.4,3f18.6)')  ik, kp%kptx ( ik ) , kp%kpty ( ik ) , kp%kptz ( ik ) , SQRT (ww(1)),SQRT (ww(2)), SQRT (ww(3))
   enddo
 
   CLOSE ( kunit_DOSKFF )
 
   deallocate ( kp%kptx , kp%kpty , kp%kptz  )
-  deallocate ( tmphess)
-  deallocate ( hessij )
-
-  ! ======================================
-  !         direct to cartesian
-  ! ======================================
-  CALL dirkar ( natm , rx , ry , rz , simu_cell%A )
+  deallocate ( ipair , rpair )
 
 #ifdef MPI
   ttt2 = MPI_WTIME ( ierr ) ! timing info
@@ -1501,15 +1588,9 @@ END SUBROUTINE band
 ! ******************************************************************************
 SUBROUTINE doskpt ( hess , eigenk , km )
 
-  USE config,           ONLY :  natm , rx , ry , rz , itype , simu_cell , ntype
-  USE control,          ONLY :  calc
-  USE constants,        ONLY :  tpi , pi
-  USE io,               ONLY :  kunit_IBZKPTFF , kunit_DKFF
-  USE non_bonded,       ONLY :  rcutsq , sigsq , epsp , fc , uc 
-  USE cell,             ONLY :  kardir , dirkar
+  USE config,           ONLY :  natm , ntype
   USE time,             ONLY :  doskpttimetot
   USE kspace,           ONLY :  kmesh
-  USE cell,             ONLY :  dirkar_1
 
   implicit none
 
@@ -1519,167 +1600,38 @@ SUBROUTINE doskpt ( hess , eigenk , km )
   real(kind=dp) , intent (out) :: eigenk( km%nk  , 3 * ntype)
 
   ! local
-  integer          :: wi , ierr , si , sj , im
-  integer          :: ik , ia , ja , p1 , p2
-  real(kind=dp)    :: rxi , ryi , rzi
-  real(kind=dp)    :: rxij , ryij , rzij , rijsq
-  real(kind=dp)    :: sxij , syij , szij
-  real(kind=dp)    :: sphase , ncell_tpi
-  real(kind=dp)    :: kr 
-  real(kind=dp)    :: kx , ky , kz
+  integer          :: ik , im , npair , ierr
+  integer          , allocatable :: ipair ( : , : )
+  real(kind=dp)    , allocatable :: rpair ( : , : )
+  real(kind=dp)    :: k ( 3 ) , ww ( 3 * ntype )
   real(kind=dp)    :: ttt1 , ttt2 
   real(kind=dp)    :: ttt1l , ttt2l ! inside loop
-  real(kind=dp) , allocatable  :: tmphess( : , : ) , hessij ( : , : ) , ww(:)
-  real(kind=dp)    :: work(9*ntype)
-  character(len=1) :: jobz, uplo
-  integer*4        :: info, lwork
-
-  ! trash
-  !integer          :: iiii
-
-  ! =====================================================
-  ! WARNING : 
-  ! we assume ntype to be 
-  ! the number of atoms in the primitiv cell 
-  ! in case of several inequivalent position 
-  ! of the same type, one could define a further 
-  ! identical type .
-  ! example :
-  ! let say there is 3 atoms in the primitiv cell
-  ! 2 differents types
-  ! in POSFF :
-  ! --------------------------------------------------
-  ! 3
-  ! cell  
-  ! 3 
-  ! A A B 
-  ! 1 1 1
-  ! A 0.0 0.0 0.0    0.0 0.0 0.0   0.0 0.0 0.0
-  ! A 0.2 0.2 0.2    0.0 0.0 0.0   0.0 0.0 0.0
-  ! B 0.5 0.5 0.5    0.0 0.0 0.0   0.0 0.0 0.0
-  ! =====================================================
-  allocate ( tmphess ( 3 * ntype , 3 * ntype ) )
-  allocate ( hessij  ( 3 * ntype , 3 * ntype ) )
-  allocate ( ww      ( 3 * ntype             ) )
 
 #ifdef MPI
-  ttt1 = MPI_WTIME(ierr) ! timing info
+  ttt1  = MPI_WTIME(ierr) ! timing info
+  ttt1l = ttt1
 #endif
 
-  lwork = 9*ntype
-  jobz = 'N'
-  uplo = 'U'
+  eigenk = 0.0_dp
 
-  ! some constants of the loop 
-  ncell_tpi = REAL( ncell , kind = dp ) * tpi
-
-  ! ======================================
-  !         cartesian to direct 
-  ! ======================================
-  CALL kardir ( natm , rx , ry , rz , simu_cell%B )
-
-  wi = 1
-        
-#ifdef MPI
-  ttt1l = MPI_WTIME(ierr) ! timing info
-#endif
+  CALL dynmat_pairs ( npair , ipair , rpair )
 
   do ik = km%kpt_dec%istart , km%kpt_dec%iend
 
-    kx = km%kptx(ik) * REAL( ncell , kind = dp )
-    ky = km%kpty(ik) * REAL( ncell , kind = dp )
-    kz = km%kptz(ik) * REAL( ncell , kind = dp )
+    k(1) = km%kptx(ik) * REAL( ncell , kind = dp )
+    k(2) = km%kpty(ik) * REAL( ncell , kind = dp )
+    k(3) = km%kptz(ik) * REAL( ncell , kind = dp )
 
-    tmphess = 0.0_dp
-    hessij  = 0.0_dp
-    work    = 0.0_dp
-    ww      = 0.0_dp
+    CALL dynmat ( hess , k , npair , ipair , rpair , 3 * ntype , ww )
+    eigenk ( ik , : ) = ww(:)
 
-    do ia = 1 , natm
-
-      rxi = rx ( ia )
-      ryi = ry ( ia )
-      rzi = rz ( ia )
-
-      do ja = 1 , natm
-
-        rxij = rxi - rx ( ja )
-        ryij = ryi - ry ( ja )
-        rzij = rzi - rz ( ja )
-        sxij = rxij - nint ( rxij )
-        syij = ryij - nint ( ryij )
-        szij = rzij - nint ( rzij )
-        rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-
-        p1 = itype(ia)
-        p2 = itype(ja)
-
-        if ( rijsq .lt. rcutsq(p1,p2) ) then
-          si = 3 * p1 - 3
-          sj = 3 * p2 - 3
-          kr =  kx * rxij + ky * ryij + kz * rzij
-          sphase = SIN ( 0.5_dp * kr )
-          sphase = sphase * sphase
-
-          tmphess ( 1 + si , 1 + sj ) = tmphess ( 1 + si , 1 + sj ) + hess ( ja            , ia            ) * sphase
-          tmphess ( 2 + si , 2 + sj ) = tmphess ( 2 + si , 2 + sj ) + hess ( ja + natm     , ia + natm     ) * sphase
-          tmphess ( 3 + si , 3 + sj ) = tmphess ( 3 + si , 3 + sj ) + hess ( ja + 2 * natm , ia + 2 * natm ) * sphase
-          tmphess ( 1 + si , 2 + sj ) = tmphess ( 1 + si , 2 + sj ) + hess ( ja            , ia + natm     ) * sphase
-          tmphess ( 1 + si , 3 + sj ) = tmphess ( 1 + si , 3 + sj ) + hess ( ja            , ia + 2 * natm ) * sphase
-          tmphess ( 2 + si , 3 + sj ) = tmphess ( 2 + si , 3 + sj ) + hess ( ja + natm     , ia + 2 * natm ) * sphase
-          tmphess ( 2 + sj , 1 + si ) = tmphess ( 2 + sj , 1 + si ) + hess ( ia + natm     , ja            ) * sphase
-          tmphess ( 3 + sj , 1 + si ) = tmphess ( 3 + sj , 1 + si ) + hess ( ia + 2 * natm , ja            ) * sphase
-          tmphess ( 3 + sj , 2 + si ) = tmphess ( 3 + sj , 2 + si ) + hess ( ia + 2 * natm , ja + natm     ) * sphase
-
-        endif
-      enddo  ! j atom loop
-    enddo ! i atom loop
-   
 #ifdef MPI
-    if ( MOD ( ik + 1 , km%kpt_dec%dim_data / 20 ) .eq. 0 ) then
+    if ( MOD ( ik + 1 , MAX ( 1 , km%kpt_dec%dim_data / 20 ) ) .eq. 0 ) then
       ttt2l = MPI_WTIME(ierr) ! timing info
       io_node WRITE ( stdout , 110 ) ' kpoints : ',int(ik*numprocs),' DOSKPT  ', ttt2l - ttt1l
       ttt1l = MPI_WTIME(ierr) ! timing info
     endif
 #endif
-
-    hessij = - tmphess * 2.0_dp / natm
-    
-    ! diagonalisation of the 3x3 matrix
-    CALL DSYEV(jobz,uplo,3*ntype,hessij,3*ntype,ww,work,lwork,info)
-    if ( info .ne. 0 ) then
-      io_node WRITE ( stderr ,'(a,i5)') 'ERROR in doskpt : improper termination. of DSYEV info = ', info
-      STOP 
-    endif
-
-
-    ! remove for the parallel version it was probably wrong anyway
-    !CALL dirkar_1 ( kx , ky , kz , simu_cell%B , ncell )
-    !do i = 1 , wi
-     ! if ( MOD ( ik , km%nk / 20 ) .eq. 0 ) then
-     !   if ( ALL(ww.ge.0.0d0,3*ntype)) then
-     !     WRITE ( stdout ,'(i7,3f12.4,<3*ntype>f18.6)')    ck, kx, ky, kz, ( SQRT ( ww ( im ) ) , im = 1 , 3 * ntype )
-     !   else
-     !     WRITE ( stdout ,'(a)')    'WARNING imaginary frequency'
-     !     WRITE ( stdout ,'(i7,3f12.4,<3*ntype>f18.6)')    ck, kx, ky, kz, ( ww ( im )  , im = 1 , 3 * ntype )
-     !     STOP
-     !   endif
-     !   
-     ! endif
-    !    if ( ALL(ww.ge.0.0d0,3*ntype)) then
-    !      WRITE ( kunit_DKFF ,'(i7,3f12.4,<3*ntype>f18.6)')    ck, kx, ky, kz, ( SQRT ( ww ( im ) ) , im = 1 , 3 * ntype )
-    !    else
-    !      WRITE ( stdout ,'(a)')    'WARNING imaginary frequency'
-    !      WRITE ( stdout ,'(i7,3f12.4,<3*ntype>f18.6)')    ck, kx, ky, kz, ( ww ( im )  , im = 1 , 3 * ntype )
-    !      STOP
-    !    endif
-    !  ck = ck + 1
-    !enddo
-
-   eigenk ( ik , : ) = ww(:)
 
   enddo !ik loop
 
@@ -1687,17 +1639,7 @@ SUBROUTINE doskpt ( hess , eigenk , km )
     CALL MPI_ALL_REDUCE_DOUBLE ( eigenk ( : , im ) , km%nk ) 
   enddo
 
-!  CLOSE ( kunit_IBZKPTFF )
-  !CLOSE ( kunit_DKFF )
-
-  deallocate ( tmphess )
-  deallocate ( hessij  )
-  deallocate ( ww  )
-
-  ! ======================================
-  !         direct to cartesian
-  ! ======================================
-  CALL dirkar ( natm , rx , ry , rz , simu_cell%A )
+  deallocate ( ipair , rpair )
 
 #ifdef MPI
   ttt2 = MPI_WTIME(ierr) ! timing info
