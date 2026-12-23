@@ -244,6 +244,7 @@ END SUBROUTINE distance_tab
 ! verlet list subroutine :
 ! Periodic boundaries condition version ( minimum image convention )
 ! Parallelized and tested
+! Linked cells when the box is large enough : O(N)
 ! 
 ! description :
 !
@@ -268,25 +269,23 @@ END SUBROUTINE distance_tab
 SUBROUTINE vnlist_pbc  
 
   USE constants,                ONLY :  dp
-  USE config,                   ONLY :  natm , rx , ry , rz , itype, ntype , simu_cell , vnlmax , atom_dec, verlet_vdw , verlet_coul
+  USE config,                   ONLY :  natm , rx , ry , rz , simu_cell , vnlmax , atom_dec, verlet_vdw , verlet_coul
   USE control,                  ONLY :  skindiff 
   USE cell,                     ONLY :  kardir , dirkar
-  USE io,                       ONLY :  ionode , stdout , stderr
+  USE io,                       ONLY :  ionode , stderr
 
   implicit none
 
   ! local
-  integer :: ia , ja
+  integer :: ia , ja , jc , k , ncand
   integer :: icount_vdw , icount_coul
-  integer :: k_vdw , k_coul
-  integer :: p1 , p2
-  real(kind=dp)  :: rskinsq_vdw , rskinsq_coul 
+  integer :: nc ( 3 ) , ic ( 3 ) , n1 , n2 , n3 , icell
+  logical :: lcell
+  integer       , dimension (:) , allocatable :: cell_start , cell_atom , cell_of , cand
+  real(kind=dp) , dimension (:) , allocatable :: sxc , syc , szc
+  real(kind=dp) :: rskinsq_vdw , rskinsq_coul , rskin , rskinsq
   real(kind=dp) :: rxi , ryi , rzi , rxij , ryij , rzij , rijsq , sxij , syij , szij 
-  !debug
-  !integer :: iv
 
-  verlet_vdw%list=0
-  verlet_coul%list=0
   verlet_vdw%point=0
   verlet_coul%point=0
 
@@ -294,11 +293,63 @@ SUBROUTINE vnlist_pbc
   rskinsq_vdw = rskinsq_vdw * rskinsq_vdw 
   rskinsq_coul = verlet_coul%cut + skindiff
   rskinsq_coul = rskinsq_coul * rskinsq_coul 
+  rskin   = MAX ( verlet_vdw%cut , verlet_coul%cut ) + skindiff
+  rskinsq = rskin * rskin
 
   ! ======================================
   !         cartesian to direct 
   ! ======================================
   CALL kardir ( natm , rx , ry , rz , simu_cell%B )
+
+  ! ==========================================================================
+  !  the box is divided in nc(1) x nc(2) x nc(3) cells not thinner than the 
+  !  largest cutoff + skin : the neighbours of an atom are in its own cell or 
+  !  in the 26 cells around. The cost is then O(N) instead of O(N^2).
+  !  With less than 3 cells along one direction, the same cell would be seen 
+  !  twice : we loop over all the atoms (small boxes).
+  !  No need for more cells than atoms (dilute systems).
+  ! ==========================================================================
+  nc ( 1 ) = INT ( MIN ( simu_cell%WA / rskin , REAL ( natm , kind = dp ) ) )
+  nc ( 2 ) = INT ( MIN ( simu_cell%WB / rskin , REAL ( natm , kind = dp ) ) )
+  nc ( 3 ) = INT ( MIN ( simu_cell%WC / rskin , REAL ( natm , kind = dp ) ) )
+  lcell = ALL ( nc .ge. 3 )
+  if ( lcell ) then
+    k  = MAX ( 3 , INT ( REAL ( natm , kind = dp ) ** ( 1.0_dp / 3.0_dp ) ) + 1 )
+    nc = MIN ( nc , k )
+  endif
+
+  allocate ( cand ( natm ) )
+
+  ! ==========================================================================
+  !  atoms sorted by cell (counting sort) : atoms of cell icell are 
+  !  cell_atom ( cell_start ( icell ) : cell_start ( icell + 1 ) - 1 ), 
+  !  sxc,syc,szc are their direct coordinates in the same order
+  ! ==========================================================================
+  if ( lcell ) then
+    allocate ( cell_start ( nc(1) * nc(2) * nc(3) + 1 ) )
+    allocate ( cell_atom ( natm ) , cell_of ( natm ) , sxc ( natm ) , syc ( natm ) , szc ( natm ) )
+    cell_start = 0
+    do ia = 1 , natm
+      CALL cell_index ( rx ( ia ) , ry ( ia ) , rz ( ia ) , nc , ic )
+      icell = 1 + ic ( 1 ) + nc ( 1 ) * ( ic ( 2 ) + nc ( 2 ) * ic ( 3 ) )
+      cell_of ( ia ) = icell
+      cell_start ( icell ) = cell_start ( icell ) + 1
+    enddo
+    ! end of each cell + 1 , then the loop on atoms brings it back to the start
+    cell_start ( 1 ) = cell_start ( 1 ) + 1
+    do icell = 2 , SIZE ( cell_start )
+      cell_start ( icell ) = cell_start ( icell ) + cell_start ( icell - 1 )
+    enddo
+    do ia = natm , 1 , -1
+      icell = cell_of ( ia )
+      k = cell_start ( icell ) - 1
+      cell_start ( icell ) = k
+      cell_atom ( k ) = ia
+      sxc ( k ) = rx ( ia )
+      syc ( k ) = ry ( ia )
+      szc ( k ) = rz ( ia )
+    enddo
+  endif
 
   icount_vdw = 1
   icount_coul = 1
@@ -307,51 +358,86 @@ SUBROUTINE vnlist_pbc
     rxi = rx ( ia )
     ryi = ry ( ia )
     rzi = rz ( ia )
-    k_vdw = 0
-    k_coul = 0
-    do ja = 1 , natm
-      if ( ( ia .gt. ja .and. ( MOD ( ia + ja , 2 ) .eq. 0 ) ) .or. &
-           ( ia .lt. ja .and. ( MOD ( ia + ja , 2 ) .ne. 0 ) ) ) then
+    verlet_vdw%point(ia)  = icount_vdw
+    verlet_coul%point(ia) = icount_coul
 
-        rxij = rxi - rx ( ja )
-        ryij = ryi - ry ( ja )
-        rzij = rzi - rz ( ja )
-        sxij = rxij - nint ( rxij )
-        syij = ryij - nint ( ryij )
-        szij = rzij - nint ( rzij )
-        rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-        p1 = itype ( ia )
-        p2 = itype ( ja )
-        !vdw sphere
-        if ( rijsq .le. rskinsq_vdw ) then
-          icount_vdw = icount_vdw + 1
-          k_vdw = k_vdw + 1
-          if ( icount_vdw .lt. 1 .or. icount_vdw - 1 .gt. vnlmax*natm ) then
-            io_node WRITE ( stderr , '(a,2i12,f48.8)' ) 'ERROR: out of bound list in vnlist_pbc',icount_vdw-1,vnlmax*natm
-            STOP
-          endif
-          verlet_vdw%list(icount_vdw-1) = ja
+    ! ================================================
+    !  candidates : atoms closer than the largest skin
+    ! ================================================
+    ncand = 0
+    if ( lcell ) then
+      CALL cell_index ( rxi , ryi , rzi , nc , ic )
+      do n3 = -1 , 1
+        do n2 = -1 , 1
+          do n1 = -1 , 1
+            icell = 1 + MODULO ( ic ( 1 ) + n1 , nc ( 1 ) ) + nc ( 1 ) * ( MODULO ( ic ( 2 ) + n2 , nc ( 2 ) ) &
+                      + nc ( 2 ) * MODULO ( ic ( 3 ) + n3 , nc ( 3 ) ) )
+            do jc = cell_start ( icell ) , cell_start ( icell + 1 ) - 1
+              rxij = rxi - sxc ( jc )
+              ryij = ryi - syc ( jc )
+              rzij = rzi - szc ( jc )
+              sxij = rxij - nint ( rxij )
+              syij = ryij - nint ( ryij )
+              szij = rzij - nint ( rzij )
+              rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
+              ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
+              rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
+              if ( rxij * rxij + ryij * ryij + rzij * rzij .gt. rskinsq ) cycle
+              ja = cell_atom ( jc )
+              if ( .not. pair_owner ( ia , ja ) ) cycle
+              ncand = ncand + 1
+              cand ( ncand ) = ja
+            enddo
+          enddo
+        enddo
+      enddo
+      ! increasing index : same list as with the loop over all the atoms
+      CALL sort_index ( cand , ncand )
+    else
+      do ja = 1 , natm
+        if ( .not. pair_owner ( ia , ja ) ) cycle
+        ncand = ncand + 1
+        cand ( ncand ) = ja
+      enddo
+    endif
+
+    do k = 1 , ncand
+      ja = cand ( k )
+      rxij = rxi - rx ( ja )
+      ryij = ryi - ry ( ja )
+      rzij = rzi - rz ( ja )
+      sxij = rxij - nint ( rxij )
+      syij = ryij - nint ( ryij )
+      szij = rzij - nint ( rzij )
+      rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
+      ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
+      rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
+      rijsq = rxij * rxij + ryij * ryij + rzij * rzij
+      !vdw sphere
+      if ( rijsq .le. rskinsq_vdw ) then
+        if ( icount_vdw .gt. vnlmax*natm ) then
+          io_node WRITE ( stderr , '(a,2i12)' ) 'ERROR: out of bound list in vnlist_pbc',icount_vdw,vnlmax*natm
+          STOP
         endif
-        ! coul sphere
-        if ( rijsq .le. rskinsq_coul ) then
-          icount_coul = icount_coul + 1
-          k_coul = k_coul + 1
-          if ( icount_coul .lt. 1 .or. icount_coul - 1 .gt. vnlmax*natm ) then
-            io_node WRITE ( stderr , '(a,2i12,f48.8)' ) 'ERROR: out of bound list in vnlist_pbc',icount_coul-1,vnlmax*natm
-            STOP
-          endif
-          verlet_coul%list(icount_coul-1) = ja
+        verlet_vdw%list(icount_vdw) = ja
+        icount_vdw = icount_vdw + 1
+      endif
+      ! coul sphere
+      if ( rijsq .le. rskinsq_coul ) then
+        if ( icount_coul .gt. vnlmax*natm ) then
+          io_node WRITE ( stderr , '(a,2i12)' ) 'ERROR: out of bound list in vnlist_pbc',icount_coul,vnlmax*natm
+          STOP
         endif
+        verlet_coul%list(icount_coul) = ja
+        icount_coul = icount_coul + 1
       endif
     enddo
-    verlet_vdw%point(ia)  = icount_vdw-k_vdw
-    verlet_coul%point(ia) = icount_coul-k_coul
   enddo
   verlet_vdw%point(atom_dec%iend + 1 ) = icount_vdw
   verlet_coul%point(atom_dec%iend + 1 )= icount_coul
+
+  if ( lcell ) deallocate ( cell_start , cell_atom , cell_of , sxc , syc , szc )
+  deallocate ( cand )
 
   ! ======================================
   !         direct to cartesian
@@ -359,6 +445,48 @@ SUBROUTINE vnlist_pbc
   CALL dirkar ( natm , rx , ry , rz , simu_cell%A )
 
   return
+
+CONTAINS
+
+  ! each pair is owned by only one of its two atoms, chosen from the parity of 
+  ! the sum of the indexes : same number of pairs for each atom on average
+  PURE LOGICAL FUNCTION pair_owner ( ia , ja )
+    integer , intent(in) :: ia , ja
+    pair_owner = ( ia .gt. ja .and. ( MOD ( ia + ja , 2 ) .eq. 0 ) ) .or. &
+                 ( ia .lt. ja .and. ( MOD ( ia + ja , 2 ) .ne. 0 ) )
+  END FUNCTION pair_owner
+
+  ! cell ( 0 : nc - 1 ) of an atom from its direct coordinates (any image)
+  PURE SUBROUTINE cell_index ( sx , sy , sz , nc , ic )
+    real(kind=dp) , intent(in)  :: sx , sy , sz
+    integer       , intent(in)  :: nc ( 3 )
+    integer       , intent(out) :: ic ( 3 )
+    ic ( 1 ) = MIN ( INT ( ( sx - FLOOR ( sx ) ) * nc ( 1 ) ) , nc ( 1 ) - 1 )
+    ic ( 2 ) = MIN ( INT ( ( sy - FLOOR ( sy ) ) * nc ( 2 ) ) , nc ( 2 ) - 1 )
+    ic ( 3 ) = MIN ( INT ( ( sz - FLOOR ( sz ) ) * nc ( 3 ) ) , nc ( 3 ) - 1 )
+  END SUBROUTINE cell_index
+
+  ! sort v(1:n) in increasing order (shell sort, n is about 100)
+  PURE SUBROUTINE sort_index ( v , n )
+    integer , intent(inout) :: v ( : )
+    integer , intent(in)    :: n
+    integer :: i , j , gap , tmp , ig
+    integer , parameter :: gaps(6) = (/ 301 , 132 , 57 , 23 , 10 , 4 /)
+    do ig = 1 , 7
+      gap = 1
+      if ( ig .le. 6 ) gap = gaps ( ig )
+      do i = gap + 1 , n
+        tmp = v ( i )
+        j = i
+        do while ( j .gt. gap )
+          if ( v ( j - gap ) .le. tmp ) exit
+          v ( j ) = v ( j - gap )
+          j = j - gap
+        enddo
+        v ( j ) = tmp
+      enddo
+    enddo
+  END SUBROUTINE sort_index
 
 END SUBROUTINE vnlist_pbc
 

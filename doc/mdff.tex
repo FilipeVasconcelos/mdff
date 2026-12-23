@@ -312,7 +312,11 @@ stored once: the pair $(i,j)$ belongs to $i$ if $i>j$ and $i+j$ is even, or if
 $i<j$ and $i+j$ is odd. In this way the lists have all about the same length, which
 balances the work between the processes. The displacements since the last construction are
 calculated at each step, and the list is built again when the sum of the two
-largest ones is greater than $\Delta$~\cite{B-ALLEN_TILDESLEY}. There is one list
+largest ones is greater than $\Delta$~\cite{B-ALLEN_TILDESLEY}. The box is divided in
+cells not thinner than $r_c+\Delta$ (with the largest of the two cutoffs), and the neighbours of an ion are searched in its
+own cell and in the 26 cells around: the cost of the construction is proportional to
+$N$~\cite{B-ALLEN_TILDESLEY}. When the box has less than three cells along one
+direction, all the pairs are tested. There is one list
 for the short-range potentials and one for the real part of the Ewald sum. The
 atoms are distributed over the MPI processes (atom decomposition) and the forces
 are summed.
