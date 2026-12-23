@@ -1,5 +1,5 @@
 ! EFG tensor of every ion for the configurations of TRAJFF (Ewald sum)
-! unit of the EFG : e / sigma_AA^3 with q_A = 1, q_B = -4 ; file NMRFF : principal
+! unit of the EFG : e / sigma_AA^3 with q_A = 1 ; file NMRFF : principal
 ! components and eta, sign : positive along the axis
 ! towards a positive charge
 &controltag
@@ -13,7 +13,7 @@
         trajff_data  = 'rnn'
 &end
 &fieldtag
-        qch          = 1.0d0 -4.0d0
+        qch          = @QA@ @QB@
         lefg_vasp_sign = .true.     ! NMRFF, DT*FF : V_ab = + d2V / dx_a dx_b
 &end
 &coulombtag

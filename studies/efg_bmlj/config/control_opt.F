@@ -2,12 +2,9 @@
 &controltag
         calc          = 'opt'
         lnmlj         = .true.
-        lcoulomb      = @LCOUL@
-        longrange     = 'ewald'
         lreduced      = .true.
         lreducedN     = .true.
         cutshortrange = 2.5d0
-        cutlongrange  = 2.8d0
         lvnlist       = .false.
         trajff_data   = 'rnn'
 &end
@@ -21,13 +18,6 @@
 &fieldtag
         mass(1) = 1.0d0
         mass(2) = 1.0d0
-        qch     = @QA@ @QB@
-&end
-&coulombtag
-        lautoES = .true.
-        epsw    = 1.d-5
-&end
-&pimtag
 &end
 &non_bondedtag
         ctrunc       = 'linear'

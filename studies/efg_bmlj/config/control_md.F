@@ -1,14 +1,11 @@
-! BMLJ (Kob-Andersen A80B20), optionally with charges acting on the dynamics
-! reduced units (epsilon_AA, sigma_AA, m), rho = 1.2, NVT with the CSVR thermostat
+! BMLJ with the Kob-Andersen parameters, no charge in the dynamics
+! reduced units (epsilon_AA, sigma_AA, m), NVT with the CSVR thermostat
 &controltag
         calc          = 'md'
         lnmlj         = .true.
-        lcoulomb      = @LCOUL@
-        longrange     = 'ewald'
         lreduced      = .true.
         lreducedN     = .true.
         cutshortrange = 2.5d0
-        cutlongrange  = 2.8d0
         lvnlist       = .true.
         skindiff      = 0.3d0
         lcsvr         = .true.
@@ -34,13 +31,6 @@
 &fieldtag
         mass(1) = 1.0d0
         mass(2) = 1.0d0
-        qch     = @QA@ @QB@
-&end
-&coulombtag
-        lautoES = .true.
-        epsw    = 1.d-5
-&end
-&pimtag
 &end
 &non_bondedtag
         ctrunc       = 'linear'
