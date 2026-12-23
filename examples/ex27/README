@@ -1,6 +1,6 @@
-Example 27: amorphous silica at 2.20 g/cm3, melt-quench with the CHIK potential
+Example 27: amorphous silica, melt-quench with the CHIK potential, at 2.20 g/cm3 or at zero pressure
 
-648 ions (216 SiO2), box 21.397 A : the density of silica glass, 2.20 g/cm3 (fixed volume).
+648 ions (216 SiO2), box 21.397 A : the density of silica glass, 2.20 g/cm3.
 CHIK rigid ion potential : A. Carre, J. Horbach, S. Ispas, W. Kob, EPL 82, 17001 (2008),
 with the r^-24 wall and the smoothed cut-off at 6.5 A. Ewald sum, dt = 1.6 fs.
 
@@ -11,15 +11,22 @@ config/POSFF is a liquid equilibrated at 4000 K (20 ps). The run script :
   2. runs the glass at 300 K for 10 ps
   3. computes g(r) and the running coordination number n(r) (calc = 'gr')
 
-Keywords : lbmhft, lsmooth_bmhft, gamma2_bmhft, D24bmhft (CHIK), lcsvr, taucsvr, nequil
+Two kinds of quench (ensemble in run, or ENSEMBLE=npt ./run) :
+  nvt (default) : fixed volume, 2.20 g/cm3. The pressure of the glass is a result.
+  npt           : P = 0 (npt-nhcnp). The liquid is first relaxed at 4000 K and P = 0 (10 ps),
+                  then cooled. The density of the glass is a result, never imposed.
+                  Outputs in run_npt_<rate>/ and silica_npt.png.
+
+Keywords : lbmhft, lsmooth_bmhft, gamma2_bmhft, D24bmhft (CHIK), lcsvr, taucsvr, nequil (nvt) ;
+           npt-nhcnp, press, timesca_thermo, timesca_baro (npt)
 
 Outputs :
-  run_<rate>/quench.dat   : T  <T>(K)  <U>(eV/SiO2)  <P>(GPa) for each step of the quench
+  run_<rate>/quench.dat   : T  <T>(K)  <U>(eV/SiO2)  <P>(GPa)  <density>(g/cm3) for each step of the quench
   run_<rate>/glass/CONTFF : the glass
   run_<rate>/glass/GRTFF, NRTFF : g(r), n(r)
-  silica.png              : g(r), n(r), U(T), P(T)
+  silica.png              : g(r), n(r), U(T), P(T) (nvt) or density(T) (npt)
   a summary printed at the end of ./run : mean distances of the first shells, number of O
-  around a Si, Si-O-Si angle (from the mean Si-O and Si-Si distances), U and P
+  around a Si, Si-O-Si angle (from the mean Si-O and Si-Si distances), U, P and density
 
 What to look at :
   - tetrahedral network : 4.00 O around each Si, flat plateau of n(r) after the Si-O peak
@@ -28,7 +35,7 @@ What to look at :
     negative at 300 K (0 to -2 GPa, it changes from one glass to another)
   - rates="100 30 10" in run : a slower quench gives a lower energy, with nearly the same structure
 
-Reference results (mdff, mean of two independent glasses for each rate, 10 ps at 300 K) :
+Reference results at fixed volume, nvt (mdff, mean of two independent glasses for each rate, 10 ps at 300 K) :
   rate (K/ps)   U (eV/SiO2)  P (GPa)  Si-O    O-O     Si-Si (A)  Si-O-Si (deg)  Si with 4 O
   100           -40.406      -0.5     1.633   2.664   3.118      147            100 %
   30            -40.467      -0.1     1.631   2.660   3.121      149            99.8 %
@@ -37,7 +44,18 @@ Reference results (mdff, mean of two independent glasses for each rate, 10 ps at
 (here Si-O-Si is the mean of the angles measured in the configurations.
  Experiment : values quoted in arXiv:cond-mat/0212215 and arXiv:2403.10632)
 
-Time : about 5 min at 100 K/ps on 4 cores, 10 times more at 10 K/ps.
+Reference results at zero pressure, npt (mdff, 10 K/ps, 4 independent glasses, 40 ps at 300 K) :
+  density : 2.193, 2.178, 2.209, 2.176 g/cm3, mean 2.189 +- 0.008 (standard error)
+  100 K/ps, ./run with other seeds, 3 glasses for each code :
+  mdff 2.214, 2.179, 2.237, mdff23 2.242, 2.196, 2.208 g/cm3, mean 2.212 +- 0.010
+  experiment : 2.20 g/cm3
+  One quench is not enough to know the density : +- 0.025 from one glass to another at
+  100 K/ps, +- 0.015 at 10 K/ps. Change seed in run and average.
+  same structure as at fixed volume : Si-O 1.630, O-O 2.660, Si-Si 3.122 A, Si-O-Si 149 deg
+  The glasses quenched at 2.20 g/cm3 and then relaxed at 300 K and P = 0 are denser (2.216, six
+  glasses) : the network keeps a memory of the volume imposed during the quench.
+
+Time : about 5 min at 100 K/ps on 4 cores (6 to 8 min for npt), 10 times more at 10 K/ps.
 The two codes follow the same trajectory from the same positions and velocities ; here the
 velocities are random, so the glasses differ and the averages agree within their scatter.
 
@@ -45,6 +63,7 @@ same example as mdff23 examples/ex27
 
 more details in config/ :
 control_md.F   (template : @TEMP@, @NPAS@, @TPRINT@, @SEED@ are filled by run)
+control_npt.F  (same template, npt-nhcnp)
 control_gr.F
 POSFF
 

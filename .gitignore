@@ -108,5 +108,5 @@ examples/ex12/plot_gr
 
 # ex27 run outputs
 /examples/ex27/run_*/
-/examples/ex27/silica.png
+/examples/ex27/silica*.png
 /examples/ex27/plot.gnu
