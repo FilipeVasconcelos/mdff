@@ -21,7 +21,7 @@
 !#define debug
 ! ======= Hardware =======
 
-! *********************** MODULE rspace ****************************************
+! *********************** MODULE kspace ****************************************
 !> @brief
 !> module related to reciprocal space summation 
 !> @author

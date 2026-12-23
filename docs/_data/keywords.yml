@@ -101,8 +101,8 @@
   section: controltag
   type: logique
   defaut: ".false."
-  role: "Potentiel de [Morse](potentiels.html#morse)."
-  note: "Les paramètres sont lus et affichés, mais les forces ne sont pas calculées : l'appel n'est pas branché dans le code actuel. L'énergie reste nulle."
+  role: "Potentiel de [Morse](potentiels.html#morse), coupé à [[cutshortrange]] sans décalage."
+  exemples: [ex26]
 - id: lharm
   nom: lharm
   theme: calcul
@@ -740,6 +740,7 @@
   forme: "epsmor(i,j) = ε"
   unite: "eV"
   role: "Profondeur ε du puits de Morse ([[lmorse]])."
+  exemples: [ex26]
 - id: sigmamor
   nom: sigmamor
   theme: potentiels
@@ -750,6 +751,7 @@
   forme: "sigmamor(i,j) = σ"
   unite: "Å"
   role: "Distance d'équilibre σ du potentiel de Morse."
+  exemples: [ex26]
 - id: rhomor
   nom: rhomor
   theme: potentiels
@@ -760,6 +762,7 @@
   forme: "rhomor(i,j) = ρ"
   unite: "Å⁻¹"
   role: "Raideur ρ du potentiel de Morse."
+  exemples: [ex26]
 
 # ------------------------------------------------------------------ coulomb
 - id: qch
@@ -804,8 +807,7 @@
   defaut: "'ewald'"
   role: "Méthode de calcul des interactions coulombiennes."
   valeurs:
-    - {v: "'ewald'", d: "somme d'Ewald"}
-    - {v: "'direct'", d: "somme directe sur les images voisines"}
+    - {v: "'ewald'", d: "somme d'Ewald (seule valeur possible)"}
   exemples: [ex09, ex18, ex20]
 - id: lautoES
   nom: lautoES
@@ -851,8 +853,9 @@
   section: controltag
   type: logique
   defaut: ".false."
-  role: "Ajoute le terme de surface de la somme d'Ewald, pour un échantillon entouré de vide. Sans ce terme, l'échantillon est entouré d'un conducteur parfait."
-  exemples: [ex04]
+  role: "Ajoute le [terme de surface](coulomb.html#surface) de la somme d'Ewald, pour un échantillon sphérique entouré de vide : énergie, champ, forces et contrainte. Sans ce terme, l'échantillon est entouré d'un conducteur parfait."
+  note: "Le terme dépend du dipôle total de la boîte, donc de la position des ions dans la boîte : aucun ion ne doit traverser le bord de la boîte pendant le calcul. Il convient aux cristaux, pas aux liquides."
+  exemples: [ex04, ex28]
 - id: thole_functions
   nom: thole_functions
   theme: coulomb

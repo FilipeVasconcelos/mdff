@@ -50,6 +50,7 @@ SUBROUTINE restart_init ( MDFF )
   character(len=80)  :: MDFF
 
   ! local 
+  integer :: ncelldirect_unused
   integer :: i
   character(len=60) :: cpos
   character(len=20) :: FMT 
@@ -208,7 +209,7 @@ SUBROUTINE restart_init ( MDFF )
 
   READ( kunit_RESTART   ) lKA 
   READ( kunit_RESTART   ) ctrunc 
-  READ( kunit_RESTART   ) ncelldirect 
+  READ( kunit_RESTART   ) ncelldirect_unused ! direct summation removed, record kept for old RESTART files
   READ( kunit_RESTART   ) kES 
   READ( kunit_RESTART   ) alphaES 
   READ( kunit_RESTART   ) qlj 
@@ -307,6 +308,9 @@ SUBROUTINE write_RESTART
 
   implicit none
 
+  integer :: ncelldirect_unused
+
+  ncelldirect_unused = 2
   OPEN(kunit_RESTART, FILE='RESTART', form ='unformatted')
   ! reading RESTART (control parameters)
   WRITE( kunit_RESTART   ) lnmlj          
@@ -413,7 +417,7 @@ SUBROUTINE write_RESTART
   ! ... continue reading RESTART (field parameters)
   WRITE( kunit_RESTART   ) lKA 
   WRITE( kunit_RESTART   ) ctrunc 
-  WRITE( kunit_RESTART   ) ncelldirect 
+  WRITE( kunit_RESTART   ) ncelldirect_unused ! direct summation removed, record kept for old RESTART files
   WRITE( kunit_RESTART   ) kES 
   WRITE( kunit_RESTART   ) alphaES 
   WRITE( kunit_RESTART   ) qlj 

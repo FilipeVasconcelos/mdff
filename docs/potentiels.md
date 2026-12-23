@@ -51,7 +51,7 @@ donne les paramètres CHIK de la silice.
 
 <div class="formule">V(r) = ε e<sup>−2ρ (r − σ)</sup> − 2 ε e<sup>−ρ (r − σ)</sup></div>
 
-Attention, les forces de Morse ne sont pas calculées dans le code actuel : voir
-[[lmorse]].
+Le potentiel est coupé à [[cutshortrange]] sans décalage. L'[exemple ex26](https://github.com/FilipeVasconcelos/mdff/tree/master/examples/ex26)
+l'applique au cuivre, avec les paramètres de Girifalco et Weizer.
 
 {% include mots.html theme="potentiels" groupe="morse" %}
