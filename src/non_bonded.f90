@@ -502,7 +502,7 @@ SUBROUTINE initialize_param_non_bonded
   real(kind=dp) :: sr ( ntype , ntype ) 
   real(kind=dp) :: srp ( ntype , ntype ) 
   real(kind=dp) :: srq ( ntype , ntype ) 
-  real(kind=dp) :: wcut
+  real(kind=dp) :: wcut ( 1 )
 
   rskinmax = 0.0_dp
   u_tail    = 0.0_dp
@@ -654,7 +654,7 @@ SUBROUTINE initialize_param_non_bonded
   if ( lsmooth_bmhft ) then
     do it = 1 , ntype
       do jt = 1 , ntype
-        CALL bmhftd_pair ( it , jt , cutshortrange , ucut_bmhft ( it , jt ) , wcut , .false. )
+        CALL bmhftd_pairs ( 1 , it , (/ jt /) , (/ cutshortrange * cutshortrange /) , ucut_bmhft ( it , jt ) , wcut , .false. )
       enddo
     enddo
   endif
@@ -1145,30 +1145,34 @@ END SUBROUTINE engforce_nmlj_pbc_noshift
 
 
 ! *********************** SUBROUTINE engforce_bmhftd_pbc *****************
-
+!
+! total potential energy forces for each atoms for the bmhft(d) potential with
+! periodic boundaries conditions, with or without vnlist.
+!
+! For each atom ia, the work is divided in short loops that the compiler can
+! vectorize : pair_distances, pair_cutoff, bmhftd_pairs and pair_sum.
+!
+! ******************************************************************************
 SUBROUTINE engforce_bmhftd_pbc
 
   USE constants,                ONLY :  press_unit
   USE config,                   ONLY :  natm , rx , ry , rz , fx , fy , fz, tau_nonb ,  &
-                                        atype , itype , verlet_vdw , ntype , simu_cell , atom_dec
+                                        itype , ntype , simu_cell , atom_dec
   USE control,                  ONLY :  lvnlist , cutshortrange
-  USE thermodynamic,            ONLY :  u_bmhft , vir_bmhft , write_thermo
-  USE time,                     ONLY :  forcetimetot
+  USE thermodynamic,            ONLY :  u_bmhft , vir_bmhft
   USE cell,                     ONLY :  kardir , dirkar
 
   implicit none
 
   ! local
-  integer       :: ia , ja , j1 , je , jb !, ierr
-  integer       :: p1 , p2
-  integer       :: nimg , n1 , n2 , n3
+  integer       :: ia , it , ncand , npair
+  integer       :: nimg , n1 , n2 , n3 , img , img0 , k0
   logical       :: lmultimage
-  real(kind=dp) :: rxi , ryi , rzi
-  real(kind=dp) :: rxij , ryij , rzij
-  real(kind=dp) :: sxij , syij , szij
-  real(kind=dp) :: sx0 , sy0 , sz0
-  real(kind=dp) :: rijsq , d , uij , wfac
-  real(kind=dp) :: wij , fxij , fyij , fzij
+  integer       , dimension (:)   , allocatable :: jc , jl                      ! candidates, neighbours of ia
+  real(kind=dp) , dimension (:)   , allocatable :: xc , yc , zc                 ! distance vectors of the candidates
+  real(kind=dp) , dimension (:)   , allocatable :: xl , yl , zl , r2l , ul , wl ! same for the neighbours, r^2, energy and force / r
+  real(kind=dp) , dimension (:,:) , allocatable :: shift                        ! translations of the periodic images
+  real(kind=dp) :: rc2 ( ntype , ntype )
   real(kind=dp) :: u , vir , wmin
 
   u   = 0.0_dp
@@ -1177,6 +1181,10 @@ SUBROUTINE engforce_bmhftd_pbc
   fy  = 0.0_dp
   fz  = 0.0_dp
   tau_nonb = 0.0d0
+
+  ! pairs of types without interaction : no neighbour
+  rc2 = rcutsq ( 1:ntype , 1:ntype )
+  WHERE ( Abmhftd ( 1:ntype , 1:ntype ) .eq. 0.0_dp ) rc2 = 0.0_dp
 
   ! ==========================================================================
   !  minimum image convention when the cut-off is lower than half the
@@ -1187,73 +1195,50 @@ SUBROUTINE engforce_bmhftd_pbc
   lmultimage = ( cutshortrange .gt. 0.5_dp * wmin )
   nimg = 0
   if ( lmultimage ) nimg = CEILING ( cutshortrange / wmin + 0.5_dp )
+  allocate ( shift ( 3 , ( 2 * nimg + 1 )**3 ) )
+  img  = 0
+  img0 = 0
+  do n1 = -nimg , nimg
+    do n2 = -nimg , nimg
+      do n3 = -nimg , nimg
+        img = img + 1
+        if ( n1 .eq. 0 .and. n2 .eq. 0 .and. n3 .eq. 0 ) img0 = img
+        shift ( : , img ) = n1 * simu_cell%A(:,1) + n2 * simu_cell%A(:,2) + n3 * simu_cell%A(:,3)
+      enddo
+    enddo
+  enddo
 
-!  if ( lvnlist ) CALL vnlistcheck ( verlet_vdw )
   ! ======================================
   !         cartesian to direct
   ! ======================================
   CALL kardir ( natm , rx , ry , rz , simu_cell%B )
 
+  allocate ( jc ( natm ) , xc ( natm ) , yc ( natm ) , zc ( natm ) )
+  allocate ( jl ( natm ) , xl ( natm ) , yl ( natm ) , zl ( natm ) , r2l ( natm ) , ul ( natm ) , wl ( natm ) )
+
   do ia = atom_dec%istart , atom_dec%iend
-    rxi = rx ( ia )
-    ryi = ry ( ia )
-    rzi = rz ( ia )
-    ! =====================================
-    !  verlet list : ja index in point arrays
-    ! =====================================
-    if ( lvnlist .and. .not. lmultimage ) then
-      jb = verlet_vdw%point( ia )
-      je = verlet_vdw%point( ia + 1 ) - 1
-    else
-      ! ====================================
-      !         else all ja
-      ! ====================================
-      jb = 1
-      je = natm
-    endif
-    do j1 = jb, je
-      if ( lvnlist .and. .not. lmultimage ) then
-        ja = verlet_vdw%list ( j1 )
-      else
-        ja = j1
+    it = itype ( ia )
+    ! with the periodic images, the first candidate is ia itself
+    CALL pair_distances ( ia , lvnlist .and. .not. lmultimage , lmultimage , ncand , jc , xc , yc , zc )
+    do img = 1 , SIZE ( shift , 2 )
+      k0 = 1
+      if ( lmultimage .and. img .eq. img0 ) k0 = 2
+      CALL pair_cutoff ( k0 , ncand , jc , xc , yc , zc , shift ( : , img ) , rc2 ( it , : ) , npair , jl , xl , yl , zl , r2l )
+      if ( npair .eq. 0 ) cycle
+      CALL bmhftd_pairs ( npair , it , itype ( jl ( 1:npair ) ) , r2l , ul , wl , lsmooth_bmhft )
+      ! self images : each pair (n,-n) seen twice -> factor 1/2 (forces cancel)
+      if ( jl ( 1 ) .eq. ia ) then
+        ul ( 1 ) = 0.5_dp * ul ( 1 )
+        wl ( 1 ) = 0.5_dp * wl ( 1 )
       endif
-      p1 = itype ( ia )
-      p2 = itype ( ja )
-      if ( Abmhftd(p1,p2) .eq. 0.0_dp ) cycle
-      if ( .not. lmultimage ) then
-        if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and. ja .gt. ia ) ) then
-          rxij = rxi - rx ( ja )
-          ryij = ryi - ry ( ja )
-          rzij = rzi - rz ( ja )
-          sxij = rxij - nint ( rxij )
-          syij = ryij - nint ( ryij )
-          szij = rzij - nint ( rzij )
-          CALL bmhftd_add_pair ( ia , ja , sxij , syij , szij , 1.0_dp )
-        endif
-      else
-        if ( ja .lt. ia ) cycle
-        sx0 = rxi - rx ( ja )
-        sy0 = ryi - ry ( ja )
-        sz0 = rzi - rz ( ja )
-        sx0 = sx0 - nint ( sx0 )
-        sy0 = sy0 - nint ( sy0 )
-        sz0 = sz0 - nint ( sz0 )
-        ! self images : each pair (n,-n) seen twice -> factor 1/2 (forces cancel)
-        wfac = 1.0_dp
-        if ( ja .eq. ia ) wfac = 0.5_dp
-        do n1 = -nimg , nimg
-          do n2 = -nimg , nimg
-            do n3 = -nimg , nimg
-              if ( ja .eq. ia .and. n1 .eq. 0 .and. n2 .eq. 0 .and. n3 .eq. 0 ) cycle
-              CALL bmhftd_add_pair ( ia , ja , sx0 + REAL(n1,kind=dp) , sy0 + REAL(n2,kind=dp) , sz0 + REAL(n3,kind=dp) , wfac )
-            enddo
-          enddo
-        enddo
-      endif
+      CALL pair_sum ( ia , npair , jl , xl , yl , zl , r2l , ul , wl , u , vir , fx , fy , fz , tau_nonb )
     enddo
   enddo
+
+  deallocate ( jc , xc , yc , zc , jl , xl , yl , zl , r2l , ul , wl , shift )
+
   vir = vir/3.0_dp
-  tau_nonb = tau_nonb / simu_cell%omega / press_unit * 0.5_dp
+  tau_nonb = tau_nonb / simu_cell%omega / press_unit
 
   CALL MPI_ALL_REDUCE_DOUBLE_SCALAR ( u   )
   CALL MPI_ALL_REDUCE_DOUBLE_SCALAR ( vir )
@@ -1276,101 +1261,250 @@ SUBROUTINE engforce_bmhftd_pbc
 
   return
 
-CONTAINS
-
-  ! pair (ia,ja) at direct separation (sx,sy,sz), weighted by wf
-  SUBROUTINE bmhftd_add_pair ( ia , ja , sx , sy , sz , wf )
-
-    implicit none
-    integer       :: ia , ja
-    real(kind=dp) :: sx , sy , sz , wf
-
-    rxij = sx * simu_cell%A(1,1) + sy * simu_cell%A(1,2) + sz * simu_cell%A(1,3)
-    ryij = sx * simu_cell%A(2,1) + sy * simu_cell%A(2,2) + sz * simu_cell%A(2,3)
-    rzij = sx * simu_cell%A(3,1) + sy * simu_cell%A(3,2) + sz * simu_cell%A(3,3)
-    rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-    if ( rijsq .ge. rcutsq(p1,p2) ) return
-    d = SQRT ( rijsq )
-    CALL bmhftd_pair ( p1 , p2 , d , uij , wij , lsmooth_bmhft )
-    u    = u + wf * uij
-    fxij = wij * rxij
-    fyij = wij * ryij
-    fzij = wij * rzij
-    vir  = vir + wf * ( rxij * fxij + ryij * fyij + rzij * fzij )
-    fx ( ia ) = fx ( ia ) + fxij
-    fy ( ia ) = fy ( ia ) + fyij
-    fz ( ia ) = fz ( ia ) + fzij
-    fx ( ja ) = fx ( ja ) - fxij
-    fy ( ja ) = fy ( ja ) - fyij
-    fz ( ja ) = fz ( ja ) - fzij
-    ! stress tensor
-    tau_nonb(1,1) = tau_nonb(1,1) + wf * ( rxij * fxij + rxij * fxij )
-    tau_nonb(1,2) = tau_nonb(1,2) + wf * ( rxij * fyij + ryij * fxij )
-    tau_nonb(1,3) = tau_nonb(1,3) + wf * ( rxij * fzij + rzij * fxij )
-    tau_nonb(2,1) = tau_nonb(2,1) + wf * ( ryij * fxij + rxij * fyij )
-    tau_nonb(2,2) = tau_nonb(2,2) + wf * ( ryij * fyij + ryij * fyij )
-    tau_nonb(2,3) = tau_nonb(2,3) + wf * ( ryij * fzij + rzij * fyij )
-    tau_nonb(3,1) = tau_nonb(3,1) + wf * ( rzij * fxij + rxij * fzij )
-    tau_nonb(3,2) = tau_nonb(3,2) + wf * ( rzij * fyij + ryij * fzij )
-    tau_nonb(3,3) = tau_nonb(3,3) + wf * ( rzij * fzij + rzij * fzij )
-
-  END SUBROUTINE bmhftd_add_pair
-
 END SUBROUTINE engforce_bmhftd_pbc
 
-! *********************** SUBROUTINE bmhftd_pair *******************************
-! bmhft(d) pair energy u and force factor w = - (dV/dr) / r at distance d
+! *********************** SUBROUTINE bmhftd_pairs ******************************
+! bmhft(d) energy u and force factor w = - (dV/dr) / r of n pairs, between an
+! ion of type p1 and ions of types p2, at the square distances r2
 ! V = A exp(-B r) - f6 C / r^6 - f8 D / r^8 + D24 / r^24
+! f6, f8 : Tang-Toennies damping functions, see tt_damp.f90 (1 without lbmhftd)
 ! with lsm : V_s = ( V(r) - V(rc) ) exp ( - gamma2 / ( r - rc )^2 )  (CHIK)
 ! ******************************************************************************
-SUBROUTINE bmhftd_pair ( p1 , p2 , d , u , w , lsm )
+SUBROUTINE bmhftd_pairs ( n , p1 , p2 , r2 , u , w , lsm )
 
   USE control,                  ONLY :  lbmhftd , cutshortrange
-  USE tt_damp,                  ONLY :  TT_damping_functions
+  USE tt_damp,                  ONLY :  E_TT
 
   implicit none
 
-  integer       :: p1 , p2
-  real(kind=dp) :: d , u , w
+  integer       :: n , p1 , p2 ( n )
+  real(kind=dp) :: r2 ( n ) , u ( n ) , w ( n )
   logical       :: lsm
 
   ! local
-  real(kind=dp) :: ir2 , ir6 , ir8 , ir24 , ir6d , ir8d , erh
-  real(kind=dp) :: f6 , f8 , fdiff6 , fdiff8 , dvdr , s , g , dgdr
+  integer       :: k , jt
+  real(kind=dp) :: d , ir , ir2 , ir6 , ir8 , ir24 , ir6d , ir8d , erh
+  real(kind=dp) :: br , br6 , ebr , s6 , s8 , fdiff6 , fdiff8 , s , g , dgdr
 
-  ir2 = 1.0_dp / ( d * d )
-  erh = Abmhftd(p1,p2) * EXP ( - Bbmhftd(p1,p2) * d )
-  ir6 = ir2 * ir2 * ir2
-  ir8 = ir6 * ir2
-  ir24 = ir8 * ir8 * ir8 * D24bmhft(p1,p2)
-  ir6 = ir6 * Cbmhftd(p1,p2)
-  ir8 = ir8 * Dbmhftd(p1,p2)
   if ( lbmhftd ) then
-    CALL TT_damping_functions ( BDbmhftd(p1,p2), 1.0_dp , d , f6 , fdiff6, 6 )
-    CALL TT_damping_functions ( BDbmhftd(p1,p2), 1.0_dp , d , f8 , fdiff8, 8 )
-    ir6d = ir6 * f6
-    ir8d = ir8 * f8
+    do k = 1 , n
+      jt   = p2 ( k )
+      d    = SQRT ( r2 ( k ) )
+      ir   = 1.0_dp / d
+      ir2  = 1.0_dp / r2 ( k )
+      erh  = Abmhftd(p1,jt) * EXP ( - Bbmhftd(p1,jt) * d )
+      ir6  = ir2 * ir2 * ir2
+      ir8  = ir6 * ir2
+      ir24 = ir8 * ir8 * ir8 * D24bmhft(p1,jt)
+      ir6  = ir6 * Cbmhftd(p1,jt)
+      ir8  = ir8 * Dbmhftd(p1,jt)
+      ! damping : f = 1 - exp(-br) sum_l br^l / l!  up to l = 6 and l = 8
+      br   = BDbmhftd(p1,jt) * d
+      ebr  = EXP ( - br )
+      br6  = br * br * br
+      br6  = br6 * br6
+      s6   = E_TT(0) + br * ( E_TT(1) + br * ( E_TT(2) + br * ( E_TT(3) + br * ( E_TT(4) + br * ( E_TT(5) + br * E_TT(6) ) ) ) ) )
+      s8   = s6 + br6 * br * ( E_TT(7) + br * E_TT(8) )
+      ir6d = ir6 * ( 1.0_dp - s6 * ebr )
+      ir8d = ir8 * ( 1.0_dp - s8 * ebr )
+      fdiff6 = E_TT(6) * br6           * ebr * BDbmhftd(p1,jt)
+      fdiff8 = E_TT(8) * br6 * br * br * ebr * BDbmhftd(p1,jt)
+      u ( k ) = erh - ir6d - ir8d + ir24
+      w ( k ) = ( Bbmhftd(p1,jt) * erh + ir6 * fdiff6 + ir8 * fdiff8 &
+                + ( 24.0_dp * ir24 - 6.0_dp * ir6d - 8.0_dp * ir8d ) * ir ) * ir
+    enddo
   else
-    fdiff6 = 0.0_dp
-    fdiff8 = 0.0_dp
-    ir6d = ir6
-    ir8d = ir8
+    do k = 1 , n
+      jt   = p2 ( k )
+      d    = SQRT ( r2 ( k ) )
+      ir   = 1.0_dp / d
+      ir2  = 1.0_dp / r2 ( k )
+      erh  = Abmhftd(p1,jt) * EXP ( - Bbmhftd(p1,jt) * d )
+      ir6  = ir2 * ir2 * ir2
+      ir8  = ir6 * ir2
+      ir24 = ir8 * ir8 * ir8 * D24bmhft(p1,jt)
+      ir6  = ir6 * Cbmhftd(p1,jt)
+      ir8  = ir8 * Dbmhftd(p1,jt)
+      u ( k ) = erh - ir6 - ir8 + ir24
+      w ( k ) = ( Bbmhftd(p1,jt) * erh + ( 24.0_dp * ir24 - 6.0_dp * ir6 - 8.0_dp * ir8 ) * ir ) * ir
+    enddo
   endif
-  u    = erh - ir6d - ir8d + ir24
-  ! - dV/dr
-  dvdr = Bbmhftd(p1,p2) * erh - 6.0_dp * ir6d / d - 8.0_dp * ir8d / d + ir6 * fdiff6 + ir8 * fdiff8 + 24.0_dp * ir24 / d
+
   if ( lsm ) then
-    s    = d - cutshortrange
-    g    = EXP ( - gamma2_bmhft / ( s * s ) )
-    dgdr = g * 2.0_dp * gamma2_bmhft / ( s * s * s )
-    dvdr = dvdr * g - ( u - ucut_bmhft(p1,p2) ) * dgdr
-    u    = ( u - ucut_bmhft(p1,p2) ) * g
+    do k = 1 , n
+      jt   = p2 ( k )
+      d    = SQRT ( r2 ( k ) )
+      s    = d - cutshortrange
+      g    = EXP ( - gamma2_bmhft / ( s * s ) )
+      dgdr = g * 2.0_dp * gamma2_bmhft / ( s * s * s )
+      u ( k ) = u ( k ) - ucut_bmhft(p1,jt)
+      w ( k ) = w ( k ) * g - u ( k ) * dgdr / d
+      u ( k ) = u ( k ) * g
+    enddo
   endif
-  w = dvdr / d
 
   return
 
-END SUBROUTINE bmhftd_pair
+END SUBROUTINE bmhftd_pairs
+
+! *********************** SUBROUTINE pair_distances ****************************
+! distance vectors between ia and its candidate neighbours jc (minimum image) :
+! verlet list ( lvn ), else all ja > ia, and also ja = ia with lself
+! rx , ry , rz are in direct coordinates
+! ******************************************************************************
+SUBROUTINE pair_distances ( ia , lvn , lself , ncand , jc , xc , yc , zc )
+
+  USE config,                   ONLY :  natm , rx , ry , rz , verlet_vdw , simu_cell
+
+  implicit none
+
+  integer       :: ia , ncand , jc ( natm )
+  logical       :: lvn , lself
+  real(kind=dp) :: xc ( natm ) , yc ( natm ) , zc ( natm )
+
+  ! local
+  integer       :: k , ja , jb
+  real(kind=dp) :: rxi , ryi , rzi , sxij , syij , szij
+
+  if ( lvn ) then
+    jb    = verlet_vdw%point( ia )
+    ncand = verlet_vdw%point( ia + 1 ) - jb
+    do k = 1 , ncand
+      jc ( k ) = verlet_vdw%list ( jb + k - 1 )
+    enddo
+  else
+    jb = ia
+    if ( lself ) jb = ia - 1
+    ncand = natm - jb
+    do k = 1 , ncand
+      jc ( k ) = jb + k
+    enddo
+  endif
+
+  rxi = rx ( ia )
+  ryi = ry ( ia )
+  rzi = rz ( ia )
+  do k = 1 , ncand
+    ja   = jc ( k )
+    sxij = rxi - rx ( ja )
+    syij = ryi - ry ( ja )
+    szij = rzi - rz ( ja )
+    sxij = sxij - ANINT ( sxij )
+    syij = syij - ANINT ( syij )
+    szij = szij - ANINT ( szij )
+    xc ( k ) = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
+    yc ( k ) = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
+    zc ( k ) = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
+  enddo
+
+  return
+
+END SUBROUTINE pair_distances
+
+! *********************** SUBROUTINE pair_cutoff *******************************
+! neighbours jl inside the cutoff, among the candidates k0 to ncand translated
+! by shift. rc2 : square cutoff for each type of neighbour
+! ******************************************************************************
+SUBROUTINE pair_cutoff ( k0 , ncand , jc , xc , yc , zc , shift , rc2 , npair , jl , xl , yl , zl , r2l )
+
+  USE config,                   ONLY :  natm , ntype , itype
+
+  implicit none
+
+  integer       :: k0 , ncand , npair , jc ( natm ) , jl ( natm )
+  real(kind=dp) :: xc ( natm ) , yc ( natm ) , zc ( natm ) , shift ( 3 ) , rc2 ( ntype )
+  real(kind=dp) :: xl ( natm ) , yl ( natm ) , zl ( natm ) , r2l ( natm )
+
+  ! local
+  integer       :: k
+  real(kind=dp) :: r2
+
+  do k = k0 , ncand
+    r2l ( k ) = ( xc ( k ) + shift ( 1 ) )**2 + ( yc ( k ) + shift ( 2 ) )**2 + ( zc ( k ) + shift ( 3 ) )**2
+  enddo
+
+  npair = 0
+  do k = k0 , ncand
+    r2 = r2l ( k )
+    if ( r2 .lt. rc2 ( itype ( jc ( k ) ) ) ) then
+      npair = npair + 1
+      jl  ( npair ) = jc ( k )
+      xl  ( npair ) = xc ( k ) + shift ( 1 )
+      yl  ( npair ) = yc ( k ) + shift ( 2 )
+      zl  ( npair ) = zc ( k ) + shift ( 3 )
+      r2l ( npair ) = r2
+    endif
+  enddo
+
+  return
+
+END SUBROUTINE pair_cutoff
+
+! *********************** SUBROUTINE pair_sum **********************************
+! adds the npair neighbours of ia, of energy ul and force factor wl, to the
+! energy, the virial, the forces and the (symmetric) stress tensor
+! ******************************************************************************
+SUBROUTINE pair_sum ( ia , npair , jl , xl , yl , zl , r2l , ul , wl , u , vir , fxs , fys , fzs , tau )
+
+  USE config,                   ONLY :  natm
+
+  implicit none
+
+  integer       :: ia , npair , jl ( natm )
+  real(kind=dp) :: xl ( natm ) , yl ( natm ) , zl ( natm ) , r2l ( natm ) , ul ( natm ) , wl ( natm )
+  real(kind=dp) :: u , vir , fxs ( natm ) , fys ( natm ) , fzs ( natm ) , tau ( 3 , 3 )
+
+  ! local
+  integer       :: k , ja
+  real(kind=dp) :: fxij , fyij , fzij , fxi , fyi , fzi , us , vs
+  real(kind=dp) :: txx , tyy , tzz , txy , txz , tyz
+
+  us  = 0.0_dp ; vs  = 0.0_dp
+  fxi = 0.0_dp ; fyi = 0.0_dp ; fzi = 0.0_dp
+  txx = 0.0_dp ; tyy = 0.0_dp ; tzz = 0.0_dp
+  txy = 0.0_dp ; txz = 0.0_dp ; tyz = 0.0_dp
+  do k = 1 , npair
+    fxij = wl ( k ) * xl ( k )
+    fyij = wl ( k ) * yl ( k )
+    fzij = wl ( k ) * zl ( k )
+    us   = us  + ul ( k )
+    vs   = vs  + wl ( k ) * r2l ( k )
+    fxi  = fxi + fxij
+    fyi  = fyi + fyij
+    fzi  = fzi + fzij
+    txx  = txx + xl ( k ) * fxij
+    tyy  = tyy + yl ( k ) * fyij
+    tzz  = tzz + zl ( k ) * fzij
+    txy  = txy + xl ( k ) * fyij
+    txz  = txz + xl ( k ) * fzij
+    tyz  = tyz + yl ( k ) * fzij
+  enddo
+  u   = u   + us
+  vir = vir + vs
+  fxs ( ia ) = fxs ( ia ) + fxi
+  fys ( ia ) = fys ( ia ) + fyi
+  fzs ( ia ) = fzs ( ia ) + fzi
+  tau(1,1) = tau(1,1) + txx
+  tau(2,2) = tau(2,2) + tyy
+  tau(3,3) = tau(3,3) + tzz
+  tau(1,2) = tau(1,2) + txy
+  tau(2,1) = tau(2,1) + txy
+  tau(1,3) = tau(1,3) + txz
+  tau(3,1) = tau(3,1) + txz
+  tau(2,3) = tau(2,3) + tyz
+  tau(3,2) = tau(3,2) + tyz
+
+  ! forces on the neighbours
+  do k = 1 , npair
+    ja = jl ( k )
+    fxs ( ja ) = fxs ( ja ) - wl ( k ) * xl ( k )
+    fys ( ja ) = fys ( ja ) - wl ( k ) * yl ( k )
+    fzs ( ja ) = fzs ( ja ) - wl ( k ) * zl ( k )
+  enddo
+
+  return
+
+END SUBROUTINE pair_sum
 
 ! *********************** SUBROUTINE engforce_morse_pbc ************************
 !
@@ -1388,7 +1522,7 @@ END SUBROUTINE bmhftd_pair
 SUBROUTINE engforce_morse_pbc 
 
   USE constants,                ONLY :  press_unit
-  USE config,                   ONLY :  natm , rx , ry , rz , fx , fy , fz, itype , verlet_vdw, & 
+  USE config,                   ONLY :  natm , rx , ry , rz , fx , fy , fz, itype , ntype , &
                                         simu_cell , atom_dec , tau_nonb
   USE control,                  ONLY :  lvnlist , lnmlj , lbmhft , lbmhftd
   USE thermodynamic,            ONLY :  u_morse , vir_morse
@@ -1398,13 +1532,13 @@ SUBROUTINE engforce_morse_pbc
   implicit none
 
   ! local
-  integer          :: ia , ja , j1 , je , jb , ierr
+  integer          :: ia , k , ncand , npair , ierr
   integer          :: p1 , p2
-  real(kind=dp) :: rxi , ryi , rzi
-  real(kind=dp) :: rxij , ryij , rzij
-  real(kind=dp) :: sxij , syij , szij
-  real(kind=dp) :: rijsq , d , e1
-  real(kind=dp) :: wij , fxij , fyij , fzij
+  integer       , dimension (:) , allocatable :: jc , jl                      ! candidates, neighbours of ia
+  real(kind=dp) , dimension (:) , allocatable :: xc , yc , zc                 ! distance vectors of the candidates
+  real(kind=dp) , dimension (:) , allocatable :: xl , yl , zl , r2l , ul , wl ! same for the neighbours, r^2, energy and force / r
+  real(kind=dp) :: rc2 ( ntype , ntype ) , noshift ( 3 )
+  real(kind=dp) :: d , e1
   real(kind=dp) :: ttt1 , ttt2 
   real(kind=dp) :: u , vir
   real(kind=dp), dimension(:), allocatable :: fxm , fym , fzm
@@ -1421,72 +1555,38 @@ SUBROUTINE engforce_morse_pbc
   fzm = 0.0_dp
   tau_nonb = 0.0_dp
 
+  ! pairs of types without interaction : no neighbour
+  noshift = 0.0_dp
+  rc2 = rcutsq ( 1:ntype , 1:ntype )
+  WHERE ( epsmor ( 1:ntype , 1:ntype ) .eq. 0.0_dp ) rc2 = 0.0_dp
+
   ! ======================================
   !         cartesian to direct 
   ! ======================================
   CALL kardir ( natm , rx , ry , rz , simu_cell%B )
 
+  allocate ( jc ( natm ) , xc ( natm ) , yc ( natm ) , zc ( natm ) )
+  allocate ( jl ( natm ) , xl ( natm ) , yl ( natm ) , zl ( natm ) , r2l ( natm ) , ul ( natm ) , wl ( natm ) )
+
+  ! short loops that the compiler can vectorize, as in engforce_bmhftd_pbc
   do ia = atom_dec%istart , atom_dec%iend
-    rxi = rx ( ia )
-    ryi = ry ( ia )
-    rzi = rz ( ia )
-    if ( lvnlist ) then
-      jb = verlet_vdw%point( ia )
-      je = verlet_vdw%point( ia + 1 ) - 1
-    else
-      jb = 1 
-      je = natm
-    endif
-    do j1 = jb, je
-      if ( lvnlist ) then
-        ja = verlet_vdw%list ( j1 )
-      else
-        ja = j1
-      endif
-      if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and. ja .gt. ia )  ) then
-        rxij = rxi - rx ( ja )
-        ryij = ryi - ry ( ja )
-        rzij = rzi - rz ( ja )
-        sxij = rxij - nint ( rxij )
-        syij = ryij - nint ( ryij )
-        szij = rzij - nint ( rzij )
-        rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        rijsq= rxij * rxij + ryij * ryij + rzij * rzij
-        p1   = itype ( ia )
-        p2   = itype ( ja )
-        if ( rijsq .lt. rcutsq(p1,p2) .and. epsmor(p1,p2) .ne. 0.0_dp ) then
-          d   = SQRT ( rijsq ) 
-          ! e1 = exp ( - rho ( r - sigma ) )
-          e1  = EXP ( - rhomor(p1,p2) * ( d - sigmamor(p1,p2) ) )
-          u   = u + epsmor(p1,p2) * e1 * ( e1 - 2.0_dp )
-          ! wij = - dV/dr / r
-          wij  = 2.0_dp * epsmor(p1,p2) * rhomor(p1,p2) * e1 * ( e1 - 1.0_dp ) / d
-          vir  = vir + wij * rijsq
-          fxij = wij * rxij
-          fyij = wij * ryij
-          fzij = wij * rzij
-          fxm ( ia ) = fxm ( ia ) + fxij
-          fym ( ia ) = fym ( ia ) + fyij
-          fzm ( ia ) = fzm ( ia ) + fzij
-          fxm ( ja ) = fxm ( ja ) - fxij
-          fym ( ja ) = fym ( ja ) - fyij
-          fzm ( ja ) = fzm ( ja ) - fzij
-          ! stress tensor
-          tau_nonb(1,1) = tau_nonb(1,1) + rxij * fxij
-          tau_nonb(1,2) = tau_nonb(1,2) + (rxij * fyij + ryij * fxij ) * 0.5_dp
-          tau_nonb(1,3) = tau_nonb(1,3) + (rxij * fzij + rzij * fxij ) * 0.5_dp
-          tau_nonb(2,1) = tau_nonb(2,1) + (ryij * fxij + rxij * fyij ) * 0.5_dp
-          tau_nonb(2,2) = tau_nonb(2,2) + ryij * fyij
-          tau_nonb(2,3) = tau_nonb(2,3) + (ryij * fzij + rzij * fyij ) * 0.5_dp
-          tau_nonb(3,1) = tau_nonb(3,1) + (rzij * fxij + rxij * fzij ) * 0.5_dp
-          tau_nonb(3,2) = tau_nonb(3,2) + (rzij * fyij + ryij * fzij ) * 0.5_dp
-          tau_nonb(3,3) = tau_nonb(3,3) + rzij * fzij
-        endif
-      endif
+    p1 = itype ( ia )
+    CALL pair_distances ( ia , lvnlist , .false. , ncand , jc , xc , yc , zc )
+    CALL pair_cutoff ( 1 , ncand , jc , xc , yc , zc , noshift , rc2 ( p1 , : ) , npair , jl , xl , yl , zl , r2l )
+    do k = 1 , npair
+      p2 = itype ( jl ( k ) )
+      d  = SQRT ( r2l ( k ) )
+      ! e1 = exp ( - rho ( r - sigma ) )
+      e1 = EXP ( - rhomor(p1,p2) * ( d - sigmamor(p1,p2) ) )
+      ul ( k ) = epsmor(p1,p2) * e1 * ( e1 - 2.0_dp )
+      ! - dV/dr / r
+      wl ( k ) = 2.0_dp * epsmor(p1,p2) * rhomor(p1,p2) * e1 * ( e1 - 1.0_dp ) / d
     enddo
+    CALL pair_sum ( ia , npair , jl , xl , yl , zl , r2l , ul , wl , u , vir , fxm , fym , fzm , tau_nonb )
   enddo
+
+  deallocate ( jc , xc , yc , zc , jl , xl , yl , zl , r2l , ul , wl )
+
   vir = vir/3.0_dp
   tau_nonb = tau_nonb / simu_cell%omega / press_unit
 
