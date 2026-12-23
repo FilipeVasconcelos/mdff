@@ -23,9 +23,83 @@ TODO:
 * calculate average values (by block) remind use nequil                       
 * add WARNINGS for some tags when default values are used (???)
 * add default values for secondary tags
-* write some manual (with theory, ref teaching oriented)
 
 * remove the TODO list ;)                                        
 
 ===============================================================
 
+TODO found in the source comments (december 2026):
+
+config.f90
+* center_of_mass : should depend on the mass, and could be moved somewhere else
+
+engforce_driver.f90
+* static dipoles : read them from DIPFF (only given in the control file)
+
+ewald.f90
+* multipole_ES : make it more condensed
+* the electric field is not in the output unit, it keeps the internal units
+  because of induced_moment. Make dipole, polarisation and electric field more
+  coherent
+
+field.f90
+* mass : not used everywhere, not tested yet in all the calculations
+
+integration.f90
+* leap-frog and Verlet are not clearly distinguished (prop_leap_frog)
+* test prop_velocity_verlet relatively to prop_leap_frog
+* the subroutines need more documentation and references
+* chain_nhcn : sign of  xi = xi + vxi * dts2 / Q  (minus in the reference ?)
+
+non_bonded.f90
+* engforce_nmlj_pbc_noshift : test it
+* rskinmax : check it
+
+read_pos.f90
+* POSFF and other configuration files : choose between positions only,
+  positions + velocities, or positions + velocities + forces
+
+mdff.f90
+* Verlet list : test it for calc = 'opt'
+
+thermo.f90
+* some virials are declared wrong in a comment : check them
+
+tools.f90
+* estimate_alpha, accur_ES_frenkel_smit : the Ewald parameter should be
+  optimised for each problem (these routines are not called any more)
+
+runmd.f90
+* properties counters : where is the one of vacf ?
+
+vacf.f90
+* tmax, t0max, tdifmax : clarify them
+
+vib.f90
+* check if any shape of cell works with this module
+* forces and energy of the configurations : are they needed ?
+* vib+gmod : in development, to be tested
+
+block_average.f90, voisin.f90
+* not tested, or still in construction
+
+===============================================================
+
+Found while writing doc/mdff.tex and the web documentation (to be checked) :
+
+* voisin.f90, sann : the sums are made on r^2 (distance is not the square root)
+  while the published algorithm (JCP 136, 234107) uses r
+* ewald_dir.f90, Thole 'expon2' : u = a * r * s instead of a * r / s
+* ewald_dir.f90, Thole 'gauss' : 1 + 2u/3 instead of 1 + 2u^2/3
+* multi_tau.f90 : the y and z components are shifted from x ; the levels > 0
+  correlate the last value and not the average
+* vib.f90 : the frequencies do not include the masses
+* vib.f90, band and doskpt : for several atoms in the primitive cell the
+  blocks have cos(k.r) - 1 everywhere, instead of cos(k.r) and a separate
+  diagonal term
+* moment_from_pola.f90 : rcut_wfc is compared to r^2
+* read_pos.f90 : posff_data = 'rnf' never reads the positions (NaN)
+* lharm : no force ; quad_nuc : not used ; static quadrupoles are set to zero
+* msdalgo = 'pp_win', calc = 'efg+acf' and 'rmc' : do nothing
+
+===============================================================

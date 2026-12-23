@@ -1,0 +1,20 @@
+{%- assign liste = site.data.keywords | where: "theme", include.theme | where: "groupe", include.groupe -%}
+<div class="mots">
+{%- for k in liste %}
+<section class="mot" id="{{ k.id }}">
+<h3><code>{{ k.nom }}</code><a class="ancre" href="#{{ k.id }}" aria-label="Lien vers ce mot-clé">#</a></h3>
+<p class="det">Section <a href="syntaxe.html#sections">{{ k.section | prepend: "&amp;" | replace: ", ", ", &amp;" }}</a>, {{ k.type }}. Défaut : <span class="val">{{ k.defaut | escape }}</span>{% if k.unite %}. Unité : <strong>{{ k.unite }}</strong>{% endif %}</p>
+{%- if k.forme %}<p class="det">Écriture : <code>{{ k.forme | escape }}</code></p>{% endif %}
+<div class="role">{{ k.role | markdownify }}</div>
+{%- if k.valeurs %}
+<table class="valeurs"><tbody>
+{%- for v in k.valeurs %}
+<tr><th scope="row"><code>{{ v.v | escape }}</code></th><td>{{ v.d | markdownify | remove: "<p>" | remove: "</p>" | strip }}</td></tr>
+{%- endfor %}
+</tbody></table>
+{%- endif -%}
+{%- if k.note %}<div class="note">{{ k.note | markdownify }}</div>{% endif %}
+{%- if k.exemples %}<p class="ex">Exemples : {% for e in k.exemples %}<a href="https://github.com/FilipeVasconcelos/mdff/tree/master/examples/{{ e }}">{{ e }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}</p>{% endif %}
+</section>
+{%- endfor %}
+</div>

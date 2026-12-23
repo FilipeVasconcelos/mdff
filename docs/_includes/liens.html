@@ -1,0 +1,18 @@
+{%- comment -%} Remplace [[id]] et [[id=texte]] par un lien vers le mot-clé. {%- endcomment -%}
+{%- assign morceaux = include.texte | split: "[[" -%}
+{{- morceaux[0] -}}
+{%- for m in morceaux offset: 1 -%}
+  {%- assign n = m | split: "]]" -%}
+  {%- assign cible = n[0] | split: "=" -%}
+  {%- assign k = site.data.keywords | where: "id", cible[0] | first -%}
+  {%- if k -%}
+    <a href="{{ k.theme }}.html#{{ k.id }}"><code>
+    {%- if cible[1] -%}{{ cible[1] }}
+    {%- elsif k.nom contains "," -%}{{ k.id }}
+    {%- else -%}{{ k.nom }}
+    {%- endif -%}</code></a>
+  {%- else -%}
+    <strong class="lien-casse">{{ n[0] }}</strong>
+  {%- endif -%}
+  {{- n[1] -}}
+{%- endfor -%}

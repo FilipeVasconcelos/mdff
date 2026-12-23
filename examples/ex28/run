@@ -1,0 +1,104 @@
+#!/bin/bash
+# =====================================================
+# Example 28 : surface term of the Ewald sum (lsurf)
+# NaCl crystal (216 rigid ions), Na sublattice shifted by 0.05 A along x,
+# NVE from rest : the two sublattices oscillate against each other (uniform TO mode)
+#   run_tinfoil : conducting medium around the crystal (lsurf = .false.)
+#   run_vacuum  : sphere of cells in vacuum (lsurf = .true.) : the depolarizing
+#                 field -4pi/3V M raises the frequency (Frohlich mode of a sphere)
+# (same example as mdff23 examples/ex28)
+# =====================================================
+description="Example 28: surface term of the Ewald sum (lsurf)\nNaCl, sublattice oscillation in a conducting medium and in vacuum"
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+show=false                      # true: also open the figure in a gnuplot window
+npair=108                       # Na-Cl pairs
+dx=0.05                         # A, initial shift of the Na sublattice (config/POSFF)
+mna=22.98977                    # amu
+mcl=35.453                      # amu
+# =====================================================
+# outputs:
+#   run_<run>/OSZIFF, ene : t(ps) T(K) Etot(eV) Htot(eV) P(GPa) V(A^3) Ekin(eV) Utot(eV)
+#   lsurf.png             : Ekin(t) in the two runs
+#   summary printed at the end
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+rm -rf run_tinfoil run_vacuum
+for run in tinfoil vacuum
+do
+    echo "running ${run}"
+    mkdir run_${run}
+    cd run_${run}
+    cp ${rootexample}/config/control_${run}.F .
+    cp ${rootexample}/config/POSFF .
+    ${exe} control_${run}.F > stdout
+    if [ ! -s OSZIFF ]
+    then
+        echo "mdff failed in run_${run} : see run_${run}/stdout"
+        exit 1
+    fi
+    # OSZIFF : two lines per step
+    #   step Time Etot Ekin Utot U_nb U_coul
+    #   step Temp Pressure Pvir_nb Pvir_coul Omega Htot
+    awk '$1 ~ /^[0-9]+$/ {n++; if (n%2==1) {t=$2; e=$3; k=$4; u=$5} else {print t, $2, e, $7, $3, $6, k, u}}' OSZIFF > ene
+    cd ..
+done
+
+# period from the minima of Ekin (two per period), refined by a parabola
+period() {
+awk 'NR>1 {t[NR]=$1; e[NR]=$7} END {
+    for (i=3;i<NR;i++) if (e[i]<e[i-1] && e[i]<=e[i+1]) {
+        d=e[i-1]-2*e[i]+e[i+1]; s=(d>0)?0.5*(e[i-1]-e[i+1])/d:0; m++; tm[m]=t[i]+s*(t[i+1]-t[i]) }
+    printf "%.6f %d", 2*(tm[m]-tm[1])/(m-1), m }' $1
+}
+read tt mt <<< $(period run_tinfoil/ene)
+read tv mv <<< $(period run_vacuum/ene)
+# step 0 : U, P, V
+read u0t p0t v <<< $(awk 'NR==1 {print $8, $5, $6}' run_tinfoil/ene)
+read u0v p0v    <<< $(awk 'NR==1 {print $8, $5}' run_vacuum/ene)
+echo "----------------------------------------"
+awk -v ut=${u0t} -v uv=${u0v} -v pt=${p0t} -v pv=${p0v} -v v=${v} -v n=${npair} -v dx=${dx} 'BEGIN {
+    m=n*dx; us=2*3.14159265358979/(3*v)*m*m*14.3996454
+    print "step 0 : surface term (vacuum - tin foil)"
+    printf "  Utot (eV)  : %.6f - %.6f = %.6f   2pi/3V |M|^2 = %.6f  (M = %d x %.2f e.A)\n", uv, ut, uv-ut, us, n, dx
+    printf "  P (GPa)    : %.6f - %.6f = %.6f   Usurf/3V     = %.6f\n", pv, pt, pv-pt, us/(3*v)*160.21766208 }'
+awk -v tt=${tt} -v tv=${tv} -v v=${v} -v n=${npair} -v m1=${mna} -v m2=${mcl} 'BEGIN {
+    mu=m1*m2/(m1+m2); pi=3.14159265358979
+    # w_vac^2 = w_TO^2 + (4pi/3) (n/V) q^2 / mu   (eV/(A^2 amu) -> ps^-2 : 9648.533)
+    dw2=4*pi/3*n/v*14.3996454/mu*9648.533
+    wt=2*pi/tt; wp=sqrt(wt*wt+dw2)
+    print "sublattice oscillation (NVE from rest)"
+    printf "  tin foil   : period %.4f ps  nu = %.3f THz (TO mode)\n", tt, 1/tt
+    printf "  vacuum     : period %.4f ps  nu = %.3f THz\n", tv, 1/tv
+    printf "  predicted  : nu_vac = sqrt(nu_TO^2 + (n/V) q^2 / (3 pi mu)) = %.3f THz\n", wp/(2*pi) }'
+for run in tinfoil vacuum
+do
+    awk -v r=${run} '{if (NR==1 || $4>hmax) hmax=$4; if (NR==1 || $4<hmin) hmin=$4} END {printf "  %-10s : Htot max-min = %.1e eV over %.1f ps\n", r, hmax-hmin, $1}' run_${run}/ene
+done
+echo "----------------------------------------"
+echo "what to look at (see README) :"
+echo "  step 0 : the energy and pressure differences are the analytic surface terms"
+echo "  md     : in vacuum the depolarizing field adds a restoring force : the"
+echo "           frequency follows nu_vac^2 = nu_TO^2 + (n/V) q^2/(3 pi mu) ; Htot is conserved"
+
+if command -v gnuplot > /dev/null
+then
+cat > plot.gnu << eof
+set termoption noenhanced
+set format y "%g"
+set title "Example 28 : NaCl sublattice oscillation, tin foil and vacuum boundaries"
+set xlabel "t (ps)"
+set ylabel "Ekin (eV)"
+set key top right
+set xrange [0:1]
+p 'run_tinfoil/ene' u 1:7 w l lw 2 title "tin foil (lsurf = .false.)", 'run_vacuum/ene' u 1:7 w l lw 2 title "vacuum (lsurf = .true.)"
+eof
+    gnuplot -e "set terminal pngcairo size 1000,500; set output 'lsurf.png'" plot.gnu && echo "figure : lsurf.png"
+    if [ "${show}" = true ]
+    then
+        gnuplot -persist plot.gnu
+    fi
+else
+    echo "gnuplot not found : data are in run_tinfoil/ene and run_vacuum/ene"
+fi

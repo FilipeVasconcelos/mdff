@@ -198,14 +198,6 @@ SUBROUTINE print_time_info ( kunit )
                                         lseparator_noionode(kunit) 
     endif
     
-    if ( longrange .eq. 'direct' )   then
-      if ( dstime        .ne. 0.0_dp )  WRITE ( kunit ,'(a)')           'EFG:'
-                                        lseparator_noionode(kunit) 
-      if ( efgtimetot1   .ne. 0.0_dp )  WRITE ( kunit ,110)             'efg_DS(efg  only)       ', efgtimetot1 
-      if ( efgtimetot3   .ne. 0.0_dp )  WRITE ( kunit ,110)             'efg_DS(comm only)       ', efgtimetot3
-      if ( fcoultimetot1 .ne. 0.0_dp )  WRITE ( kunit ,110)             'multipole_DS            ', fcoultimetot1
-      if ( fcoultimetot3 .ne. 0.0_dp )  WRITE ( kunit ,110)             'multipole_DS(comm only) ', fcoultimetot3
-    endif
     if ( longrange .eq. 'ewald')   then
       if ( calc .eq. 'efg' ) then
         if ( estime        .ne. 0.0_dp )  WRITE ( kunit ,'(a)')           'EFG:'

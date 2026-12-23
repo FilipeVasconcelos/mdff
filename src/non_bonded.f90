@@ -48,7 +48,6 @@ MODULE non_bonded
   USE constants,                        ONLY :  dp 
   USE config,                           ONLY :  ntypemax 
   !USE kspace,                           ONLY :  kmesh 
-  !USE rspace,                           ONLY :  rmesh
   USE io,                               ONLY :  ionode, stdin, stdout, ioprintnode
   !USE tensors_rk,                       ONLY :  interaction_dd
   USE mpimdff
@@ -297,6 +296,9 @@ SUBROUTINE non_bonded_check_tag
       Dbmhftd(:,it)  = Dbmhftd(it,:)
       BDbmhftd(:,it) = BDbmhftd(it,:)
       D24bmhft(:,it) = D24bmhft(it,:)
+      epsmor  (:,it) = epsmor  (it,:)
+      sigmamor(:,it) = sigmamor(it,:)
+      rhomor  (:,it) = rhomor  (it,:)
     enddo
   endif
 
@@ -1343,17 +1345,20 @@ END SUBROUTINE bmhftd_pair
 !! total potential energy forces for each atoms for a morse potential with 
 !! periodic boundaries conditions, with or without vnlist
 !! (lvnlist=.TRUE.OR.FALSE.)
-!
-!> \warning
-!! not fully tested
+!!
+!!   V(r) = eps [ exp ( -2 rho ( r - sigma ) ) - 2 exp ( - rho ( r - sigma ) ) ]
+!!
+!! (eps : well depth, sigma : position of the minimum, rho in A^-1), cut at
+!! cutshortrange without shift. The forces are added to the ones of the other
+!! non-bonded potentials (lnmlj, lbmhft(d)) when they are also used.
 !
 ! ******************************************************************************
 SUBROUTINE engforce_morse_pbc 
 
   USE constants,                ONLY :  press_unit
-  USE config,                   ONLY :  natm , rx , ry , rz , fx , fy , fz, atype , itype , verlet_vdw, & 
-                                        ntype , simu_cell , atom_dec , tau_nonb
-  USE control,                  ONLY :  lvnlist  
+  USE config,                   ONLY :  natm , rx , ry , rz , fx , fy , fz, itype , verlet_vdw, & 
+                                        simu_cell , atom_dec , tau_nonb
+  USE control,                  ONLY :  lvnlist , lnmlj , lbmhft , lbmhftd
   USE thermodynamic,            ONLY :  u_morse , vir_morse
   USE time,                     ONLY :  forcetimetot
   USE cell,                     ONLY :  kardir , dirkar
@@ -1366,32 +1371,24 @@ SUBROUTINE engforce_morse_pbc
   real(kind=dp) :: rxi , ryi , rzi
   real(kind=dp) :: rxij , ryij , rzij
   real(kind=dp) :: sxij , syij , szij
-  real(kind=dp) :: rijsq , d , erh , erh2 
+  real(kind=dp) :: rijsq , d , e1
   real(kind=dp) :: wij , fxij , fyij , fzij
-  real(kind=dp) :: forcetime1 , forcetime2 
-  real(kind=dp) :: u , vir , u2
-  real(kind=dp) :: expon 
-
-#ifdef debug_morse
-  if ( ionode ) then
-  do ia=1, natm
-    WRITE ( stdout , '(a,a)' )  'debug : atype ',atype(ia)
-    WRITE ( stdout , '(a,i4)' ) 'debug : itype ',itype(ia)
-  enddo
-  endif
-#endif
+  real(kind=dp) :: ttt1 , ttt2 
+  real(kind=dp) :: u , vir
+  real(kind=dp), dimension(:), allocatable :: fxm , fym , fzm
 
 #ifdef MPI
-  forcetime1 = MPI_WTIME(ierr) ! timing info
+  ttt1 = MPI_WTIME(ierr) ! timing info
 #endif
 
+  allocate ( fxm ( natm ) , fym ( natm ) , fzm ( natm ) )
   u   = 0.0_dp
   vir = 0.0_dp
-  fx  = 0.0_dp
-  fy  = 0.0_dp
-  fz  = 0.0_dp
+  fxm = 0.0_dp
+  fym = 0.0_dp
+  fzm = 0.0_dp
+  tau_nonb = 0.0_dp
 
-!  if ( lvnlist ) CALL vnlistcheck ( verlet_vdw )
   ! ======================================
   !         cartesian to direct 
   ! ======================================
@@ -1406,7 +1403,7 @@ SUBROUTINE engforce_morse_pbc
       je = verlet_vdw%point( ia + 1 ) - 1
     else
       jb = 1 
-      je = natm !atom_dec%iend
+      je = natm
     endif
     do j1 = jb, je
       if ( lvnlist ) then
@@ -1414,7 +1411,7 @@ SUBROUTINE engforce_morse_pbc
       else
         ja = j1
       endif
-      if ( ja .ne. ia ) then
+      if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and. ja .gt. ia )  ) then
         rxij = rxi - rx ( ja )
         ryij = ryi - ry ( ja )
         rzij = rzi - rz ( ja )
@@ -1425,45 +1422,35 @@ SUBROUTINE engforce_morse_pbc
         ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
         rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
         rijsq= rxij * rxij + ryij * ryij + rzij * rzij
-        p1   = itype ( ja )
-        p2   = itype ( ia )
-        if ( rijsq .lt. rcutsq(p1,p2) ) then
-           d   = SQRT ( rijsq ) 
-           erh   = EXP ( - d * rhomor(p1,p2) ) 
-           expon = erh * rs(p1,p2) - 1.0_dp
-           expon = expon * expon - 1.0_dp
-           u     = u  + epsmor(p1,p2) * expon 
-           expon = EXP( rhomor(p1,p2) * ( 1.0_dp - d / sigmamor(p1,p2) )  ) 
-           u2    = u2 + ( expon * ( expon - 2.0_dp ) ) * epsmor(p1,p2)
-        !  if ( ia .eq. 1 )  print*,d,erh,erh2,expon,u
-!          if ( trunc .eq. 1 ) then
-!            u =  u + epsp(p1,p2) * ( plj(p1,p2) * srq -qlj(p1,p2) * srp ) - uc(p1,p2)
-!          endif
-!          if ( trunc .eq. 2 ) then
-!            u =  u + epsp(p1,p2) * ( plj(p1,p2) * srq -qlj(p1,p2) * srp ) + uc1(p1,p2) * rijsq - uc2(p1,p2)
-!          endif
-          wij  = fm(p1,p2) * ( erh - rs(p1,p2) * erh2 ) 
+        p1   = itype ( ia )
+        p2   = itype ( ja )
+        if ( rijsq .lt. rcutsq(p1,p2) .and. epsmor(p1,p2) .ne. 0.0_dp ) then
+          d   = SQRT ( rijsq ) 
+          ! e1 = exp ( - rho ( r - sigma ) )
+          e1  = EXP ( - rhomor(p1,p2) * ( d - sigmamor(p1,p2) ) )
+          u   = u + epsmor(p1,p2) * e1 * ( e1 - 2.0_dp )
+          ! wij = - dV/dr / r
+          wij  = 2.0_dp * epsmor(p1,p2) * rhomor(p1,p2) * e1 * ( e1 - 1.0_dp ) / d
           vir  = vir + wij * rijsq
           fxij = wij * rxij
           fyij = wij * ryij
           fzij = wij * rzij
-          fx ( ia ) = fx ( ia ) + fxij
-          fy ( ia ) = fy ( ia ) + fyij
-          fz ( ia ) = fz ( ia ) + fzij
-          fx ( ja ) = fx ( ja ) - fxij
-          fy ( ja ) = fy ( ja ) - fyij
-          fz ( ja ) = fz ( ja ) - fzij
+          fxm ( ia ) = fxm ( ia ) + fxij
+          fym ( ia ) = fym ( ia ) + fyij
+          fzm ( ia ) = fzm ( ia ) + fzij
+          fxm ( ja ) = fxm ( ja ) - fxij
+          fym ( ja ) = fym ( ja ) - fyij
+          fzm ( ja ) = fzm ( ja ) - fzij
           ! stress tensor
           tau_nonb(1,1) = tau_nonb(1,1) + rxij * fxij
-          tau_nonb(1,2) = tau_nonb(1,2) + rxij * fyij
-          tau_nonb(1,3) = tau_nonb(1,3) + rxij * fzij
-          tau_nonb(2,1) = tau_nonb(2,1) + ryij * fxij
+          tau_nonb(1,2) = tau_nonb(1,2) + (rxij * fyij + ryij * fxij ) * 0.5_dp
+          tau_nonb(1,3) = tau_nonb(1,3) + (rxij * fzij + rzij * fxij ) * 0.5_dp
+          tau_nonb(2,1) = tau_nonb(2,1) + (ryij * fxij + rxij * fyij ) * 0.5_dp
           tau_nonb(2,2) = tau_nonb(2,2) + ryij * fyij
-          tau_nonb(2,3) = tau_nonb(2,3) + ryij * fzij
-          tau_nonb(3,1) = tau_nonb(3,1) + rzij * fxij
-          tau_nonb(3,2) = tau_nonb(3,2) + rzij * fyij
+          tau_nonb(2,3) = tau_nonb(2,3) + (ryij * fzij + rzij * fyij ) * 0.5_dp
+          tau_nonb(3,1) = tau_nonb(3,1) + (rzij * fxij + rxij * fzij ) * 0.5_dp
+          tau_nonb(3,2) = tau_nonb(3,2) + (rzij * fyij + ryij * fzij ) * 0.5_dp
           tau_nonb(3,3) = tau_nonb(3,3) + rzij * fzij
-
         endif
       endif
     enddo
@@ -1472,20 +1459,31 @@ SUBROUTINE engforce_morse_pbc
   tau_nonb = tau_nonb / simu_cell%omega / press_unit
 
 #ifdef MPI
-  forcetime2 = MPI_WTIME(ierr) ! timing info
-  forcetimetot = forcetimetot+(forcetime2-forcetime1)
+  ttt2 = MPI_WTIME(ierr) ! timing info
+  forcetimetot = forcetimetot+(ttt2-ttt1)
 #endif
 
   CALL MPI_ALL_REDUCE_DOUBLE_SCALAR ( u   )
   CALL MPI_ALL_REDUCE_DOUBLE_SCALAR ( vir )
 
-  CALL MPI_ALL_REDUCE_DOUBLE ( fx , natm )
-  CALL MPI_ALL_REDUCE_DOUBLE ( fy , natm )
-  CALL MPI_ALL_REDUCE_DOUBLE ( fz , natm )
+  CALL MPI_ALL_REDUCE_DOUBLE ( fxm , natm )
+  CALL MPI_ALL_REDUCE_DOUBLE ( fym , natm )
+  CALL MPI_ALL_REDUCE_DOUBLE ( fzm , natm )
 
   CALL MPI_ALL_REDUCE_DOUBLE ( tau_nonb( 1, : ) , 3  )
   CALL MPI_ALL_REDUCE_DOUBLE ( tau_nonb( 2, : ) , 3  )
   CALL MPI_ALL_REDUCE_DOUBLE ( tau_nonb( 3, : ) , 3  )
+
+  ! the other non-bonded potentials (called before) set the forces
+  if ( .not. ( lnmlj .or. lbmhft .or. lbmhftd ) ) then
+    fx = 0.0_dp
+    fy = 0.0_dp
+    fz = 0.0_dp
+  endif
+  fx = fx + fxm
+  fy = fy + fym
+  fz = fz + fzm
+  deallocate ( fxm , fym , fzm )
 
   u_morse = u
   vir_morse = vir

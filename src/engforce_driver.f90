@@ -48,7 +48,6 @@ MODULE engforce_driver
   USE constants,                        ONLY :  dp 
   USE config,                           ONLY :  ntypemax 
   USE kspace,                           ONLY :  kmesh 
-  USE rspace,                           ONLY :  rmesh
   USE io,                               ONLY :  ionode, stdin, stdout, ioprintnode
   USE tensors_rk,                       ONLY :  interaction_dd
   USE mpimdff
@@ -103,7 +102,7 @@ SUBROUTINE engforce
 
   USE config,                   ONLY :  natm , ntype, system , simu_cell, atypei ,natmi, atype, itype , tau_coul, tau_nonb, tau
   USE control,                  ONLY :  lnmlj , lcoulomb , lbmhft , lbmhftd, lmorse , lharm , longrange, lnon_bonded, iefgall_format
-  USE non_bonded,               ONLY :  engforce_nmlj_pbc, engforce_bmhftd_pbc
+  USE non_bonded,               ONLY :  engforce_nmlj_pbc, engforce_bmhftd_pbc, engforce_morse_pbc
   USE moment_from_pola,         ONLY :  get_dipole_moments
   USE coulomb,                  ONLY :  task_coul, pair_thole, pair_thole_distance, mu_t, theta_t, ef_t, efg_t, doefield, doefg   
   USE ewald,                    ONLY :  multipole_ES
@@ -137,6 +136,14 @@ SUBROUTINE engforce
   ! =================================
   if ( lbmhftd .or. lbmhft )  then
     CALL engforce_bmhftd_pbc
+    tau = tau + tau_nonb
+  endif
+
+  ! =================================
+  !   morse potential
+  ! =================================
+  if ( lmorse ) then
+    CALL engforce_morse_pbc
     tau = tau + tau_nonb
   endif
 

@@ -62,7 +62,6 @@ namelist_field = [ \
                      'lKA',\
                      'ctrunc',\
                      'symmetric_pot',\
-                     'ncelldirect',\
                      'kES',\
                      'alphaES',\
                      'qlj',\
@@ -139,7 +138,7 @@ namelist_all = namelist_md + namelist_field + namelist_control + namelist_stochi
 
 calc_allowed = [ "'md'" , "'opt'" , "'vib'" , "'vib+fvib'" , "'vib+gmod'" , \
                  "'vib+band'" , "'vib+dos'" , "'efg'" , "'efg+acf'" , "'gr'" ,  "'vois1'" , "'rmc'" , "'dist'" ,"'stochio'"]
-longrange_allowed = [ "'ewald'" , "'direct'" ]
+longrange_allowed = [ "'ewald'" ]
 dgauss_allowed = [ "'boxmuller_basic'", "'boxmuller_polar'" , "'knuth'" ]
 data_allowed = [ "'rvf'" , "'rnn'" , "'rnf'" , "'rvn'" ]
 ctrunc_allowed = [ "'notrunc'", "'linear'" , "'quadratic'" ]
@@ -232,7 +231,6 @@ default_values['Bbmhftd'] = "0.0_dp"
 default_values['Cbmhftd'] = "0.0_dp"
 default_values['Dbmhftd'] = "0.0_dp"
 default_values['BDbmhftd'] = "0.0_dp"
-default_values['ncelldirect'] = "2"
 default_values['kES'] = "10 10 10"
 default_values['alphaES'] = "1.0_dp"
 default_values['epsw'] = "1e-6"

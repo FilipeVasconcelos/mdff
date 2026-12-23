@@ -1,0 +1,19 @@
+# Menu de gauche, dans l'ordre d'affichage.
+- titre: Prise en main
+  pages:
+    - {id: index, nom: Accueil}
+    - {id: syntaxe, nom: Fichier de contrôle}
+    - {id: fichiers, nom: Fichiers et formats}
+- titre: Mots-clés
+  pages:
+    - {id: mots-cles, nom: Index}
+    - {id: calcul, nom: Type de calcul}
+    - {id: dynamique, nom: Dynamique}
+    - {id: potentiels, nom: Potentiels}
+    - {id: coulomb, nom: Coulomb et Ewald}
+    - {id: pim, nom: Ions polarisables}
+    - {id: optimisation, nom: Optimisation}
+    - {id: vibrations, nom: Vibrations}
+    - {id: rmn, nom: Gradients de champ et RMN}
+    - {id: analyse, nom: Analyse}
+    - {id: stochio, nom: Composition}

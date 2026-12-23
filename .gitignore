@@ -55,6 +55,7 @@ stdout*
 #pictures/pdf/latex output
 *.aux
 *.pdf
+!doc/mdff.pdf
 *.toc
 *.eps
 

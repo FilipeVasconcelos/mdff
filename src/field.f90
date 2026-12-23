@@ -30,7 +30,6 @@ MODULE field
   USE constants,                        ONLY :  dp 
   USE config,                           ONLY :  ntypemax 
   USE kspace,                           ONLY :  kmesh 
-  USE rspace,                           ONLY :  rmesh
   USE io,                               ONLY :  ionode, stdin, stdout, ioprintnode
   USE tensors_rk,                       ONLY :  interaction_dd
   USE mpimdff

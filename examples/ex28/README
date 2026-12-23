@@ -1,0 +1,53 @@
+Example 28: surface term of the Ewald sum (lsurf)
+
+The Ewald sum supposes that the infinite periodic crystal is surrounded by a
+conductor ("tin foil"). With lsurf = .true. the crystal is a sphere of cells in
+vacuum, which adds a term depending on the total dipole of the cell
+M = sum_i q_i r_i + sum_i mu_i :
+
+  U_surf   = 2pi/3V |M|^2
+  E_surf   = - 4pi/3V M                     (same field at every ion)
+  F_surf,i = q_i E_surf
+  tau_surf = ( U_surf delta_ab - 4pi/3V M_a Mq_b ) / V ,  Mq = sum_i q_i r_i
+
+(Gaussian units, e^2/(4 pi eps0) = 14.3996454 eV A). M depends on where the ions
+are put in the cell : no ion must cross the cell boundary during the run, else M
+jumps by q L. The term is meant for crystals and small molecules, not liquids.
+
+System : NaCl rock salt, 3x3x3 cubic cells (216 rigid ions, a = 5.75 A, P ~ 0),
+charges +-1, Born-Mayer repulsion of Tosi and Fumi without dispersion, Ewald
+(cut-offs 7.5 A). The ions sit at 1/4 and 3/4 of the cubic cells (far from the
+cell boundary) and the Na sublattice is shifted by dx = 0.05 A along x
+(config/POSFF, zero velocities) : M = 108 x 0.05 e A.
+
+Two NVE runs from rest (1 ps, dt = 1 fs) :
+  run_tinfoil : lsurf = .false.
+  run_vacuum  : lsurf = .true.
+The two sublattices oscillate against each other (uniform transverse optical
+mode). In vacuum the depolarizing field adds a restoring force : the frequency of
+the uniform mode of a sphere (Frohlich mode) is
+
+  w_vac^2 = w_TO^2 + (4pi/3) (n/V) q^2 / mu ,  n = 108 pairs, mu = m_Na m_Cl / (m_Na + m_Cl)
+
+Outputs :
+  run_<run>/OSZIFF, ene : t(ps) T(K) Etot(eV) Htot(eV) P(GPa) V(A^3) Ekin(eV) Utot(eV)
+  lsurf.png             : Ekin(t) in the two runs (two minima per period)
+  a summary printed at the end of ./run
+
+What to look at :
+  - step 0 : Utot(vacuum) - Utot(tin foil) = 2pi/3V |M|^2 = 0.1713 eV and the
+    pressure difference is U_surf/3V
+  - the period : 0.240 ps (4.16 THz) in tin foil, 0.159 ps (6.29 THz) in vacuum,
+    as predicted from the formula above (6.29 THz)
+  - Htot is conserved in both runs (forces consistent with the energy)
+  - mdff and mdff23 give the same numbers
+
+same example as mdff23 examples/ex28
+
+more details in config/ :
+control_tinfoil.F
+control_vacuum.F
+POSFF
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)

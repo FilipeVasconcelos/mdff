@@ -71,7 +71,8 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
   logical           :: damp_ind , do_efield , do_efg, do_forces, do_stress, do_rec , do_dir , do_strucfact , use_ckrskr 
 
   ! local 
-  integer         :: ia , ierr
+  integer         :: ia , ierr , i , j
+  logical         :: lsurf_on
   real(kind=dp)                                :: u_dir , u_rec , u_surf , u_self
   real(kind=dp)                                :: u_surf_qq , u_surf_qd , u_surf_dd
   real(kind=dp), dimension(:,:)  , allocatable :: ef_dir, ef_rec, ef_surf, ef_self
@@ -82,6 +83,7 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
   real(kind=dp), dimension(:)    , allocatable :: fx_surf , fy_surf , fz_surf
   real(kind=dp) :: tau_dir( 3 , 3 )
   real(kind=dp) :: tau_rec( 3 , 3 )
+  real(kind=dp) :: tau_surf( 3 , 3 )
   real(kind=dp) :: qtot ( 3 ) , qsq , mutot ( 3 ) , musq , qmu_sum ( 3 ) , thetasq
   real(kind=dp) :: tpi_V, tpi_3V , fpi_3V , alpha2 , selfa , selfa2, selfa3
   real(kind=dp) :: ttt1, ttt2 
@@ -127,6 +129,12 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
     thetasq= thetasq + (theta(1,1,ia)+theta(2,2,ia)+theta(3,3,ia))*qia(ia)
   enddo
   !WRITE(stdout,'(a,2f18.10)') 'thetasq',thetasq,theta(1,1,1)
+  ! surface term : charges and dipoles follow task (the PIM loops ask for
+  ! the field of the induced dipoles alone), and it is the k = 0 term of the
+  ! reciprocal sum (only with do_rec)
+  lsurf_on = lsurf .and. do_rec
+  if ( .not. ( task(1) .or. task(2) .or. task(4) ) ) qtot  = 0.0_dp
+  if ( .not. ( task(2) .or. task(3) .or. task(5) ) ) mutot = 0.0_dp
   qmu_sum ( 1 ) = qtot ( 1 ) + mutot ( 1 )
   qmu_sum ( 2 ) = qtot ( 2 ) + mutot ( 2 )
   qmu_sum ( 3 ) = qtot ( 3 ) + mutot ( 3 )
@@ -174,30 +182,41 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
   endif
 
   ! ====================================================== 
-  !              Surface contribution ????? 
+  !              Surface contribution (lsurf)
   ! ====================================================== 
-  ! spherical symmetry
-  ! electrostatic energy and virial
-  ! qq
+  ! sphere of cells in vacuum (instead of a conducting medium) :
+  ! M = sum_i q_i r_i + sum_i mu_i (total dipole of the cell)
+  ! u_surf      = 2pi/3V |M|^2
+  ! ef_surf     = - 4pi/3V M        (same field at every ion, no efg)
+  ! f_surf(i)   = q_i ef_surf
+  ! tau_surf    = ( u_surf delta_ab - 4pi/3V sym( M_a Mq_b ) ) / V ,  Mq = sum_i q_i r_i
+  !               ( - dU/d(strain) / V : r and V follow the strain, mu does not )
   u_surf_qq = qtot ( 1 ) * qtot ( 1 ) + qtot ( 2 ) * qtot ( 2 ) + qtot ( 3 ) * qtot ( 3 )
   u_surf_dd = mutot ( 1 ) * mutot ( 1 ) + mutot ( 2 ) * mutot ( 2 ) + mutot ( 3 ) * mutot ( 3 )
   u_surf_qd = 2.0_dp * ( qtot ( 1 ) * mutot ( 1 ) + qtot ( 2 ) * mutot ( 2 ) + qtot ( 3 ) * mutot ( 3 ) )
   u_surf    = u_surf_qq + u_surf_qd + u_surf_dd
   u_surf    = u_surf * tpi_3V
 
-  ! potential, field , forces ( no contrib to efg ) 
   do ia = 1 , natm
-    ef_surf ( 1 , ia ) = qmu_sum ( 1 )
-    ef_surf ( 2 , ia ) = qmu_sum ( 2 )
-    ef_surf ( 3 , ia ) = qmu_sum ( 3 )
-    !fx_surf ( ia ) = qia ( ia ) * qmu_sum ( 1 )
-    !fy_surf ( ia ) = qia ( ia ) * qmu_sum ( 2 )
-    !fz_surf ( ia ) = qia ( ia ) * qmu_sum ( 3 )
+    ef_surf ( : , ia ) = - fpi_3V * qmu_sum ( : )
   enddo
-  !fx_surf  = - fx_surf  * fpi_3V
-  !fy_surf  = - fy_surf  * fpi_3V
-  !fz_surf  = - fz_surf  * fpi_3V
-  ef_surf  = - ef_surf  * fpi_3V
+  if ( do_forces ) then
+    do ia = 1 , natm
+      fx_surf ( ia ) = qia ( ia ) * ef_surf ( 1 , ia )
+      fy_surf ( ia ) = qia ( ia ) * ef_surf ( 2 , ia )
+      fz_surf ( ia ) = qia ( ia ) * ef_surf ( 3 , ia )
+    enddo
+  endif
+  tau_surf = 0.0_dp
+  if ( do_stress ) then
+    do i = 1 , 3
+      do j = 1 , 3
+        tau_surf ( i , j ) = - fpi_3V * 0.5_dp * ( qmu_sum ( i ) * qtot ( j ) + qmu_sum ( j ) * qtot ( i ) )
+      enddo
+      tau_surf ( i , i ) = tau_surf ( i , i ) + u_surf
+    enddo
+    tau_surf = tau_surf / simu_cell%omega
+  endif
 
   ! ====================================================== 
   !              Self contribution 
@@ -225,11 +244,11 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
   !         field more coherent !!!
   ! =====================================================
 
-  if ( lsurf ) then
+  if ( lsurf_on ) then
     u_coul   =      ( u_dir   + u_rec   + u_surf   + u_self  + u_pol  ) * coul_unit
     ef       =      ( ef_dir  + ef_rec  + ef_surf  + ef_self          ) 
     efg      =      ( efg_dir + efg_rec + efg_self                    ) * coul_unit
-    tau_coul =      ( tau_dir + tau_rec                               ) * coul_unit / press_unit
+    tau_coul =      ( tau_dir + tau_rec + tau_surf                    ) * coul_unit / press_unit
     fx       = fx + ( fx_rec  + fx_dir  + fx_surf                     ) * coul_unit
     fy       = fy + ( fy_rec  + fy_dir  + fy_surf                     ) * coul_unit
     fz       = fz + ( fz_rec  + fz_dir  + fz_surf                     ) * coul_unit
