@@ -12,12 +12,12 @@ Configurations
 --------------
 
 Potentiel de Kob-Andersen (BMLJ), 1000 particules, unités réduites, ensemble NVT
-(thermostat CSVR), 4 départs indépendants.
+(thermostat CSVR), 4 départs indépendants, x = 0,9, 0,8, 0,7, 0,6 et 0,5.
 
 1. Réseau cubique simple avec espèces tirées au hasard, fondu à T = 3.
-2. À rho = 1,2 : T = 3, puis 1, puis 0,5. Chaque température part de la précédente,
-   avec équilibrage puis production. Pour x = 0,5, une branche à T = 0,7 en plus.
-3. À rho = 1,0 et 1,3 : fusion à T = 3 puis T = 1.
+2. À rho = 1,2 : T = 3 puis 1 ; T = 0,7 et T = 0,5 partent chacune de T = 1. À
+   chaque température, équilibrage puis production.
+3. À rho = 1,0 et 1,3 (x = 0,8 et 0,5) : fusion à T = 3 puis T = 1.
 4. « Trempé » : structures inhérentes (minimisation LBFGS) du liquide.
 5. « Mélangé » : positions du liquide à T = 1, espèces redistribuées au hasard.
 
@@ -29,79 +29,139 @@ Potentiel de Kob-Andersen (BMLJ), 1000 particules, unités réduites, ensemble N
 
 (durées en unités réduites, pas de 0,002 à T = 3 et 0,004 ensuite)
 
-200 configurations par cas (4 x 50), soit 200 000 sites. Charges neutres : q_A = 1 et
-q_B = -4 pour x = 0,8 ; q_A = 1 et q_B = -1 pour x = 0,5. L'EFG est linéaire dans les
-charges : la contribution de B seul est calculée à part, ce qui donne n'importe quel
-rapport q_B/q_A sur les mêmes structures.
+2000 configurations par cas (4 x 500), 200 pour les structures trempées. Charges
+neutres : q_A = 1, q_B = -x/(1-x). L'EFG est linéaire dans les charges : la
+contribution de B seul est calculée à part, ce qui donne n'importe quel rapport
+q_B/q_A sur les mêmes structures.
+
+Pour x = 0,8 et 0,5, les liquides de `outputs/` prolongent une première série plus
+courte (graines 11 à 14) ; les structures trempées et le 50:50 à T = 0,5 viennent de
+cette première série (graines 1 à 4). `run` fait tout d'un seul tenant : résultats
+équivalents statistiquement, pas identiques.
 
 Résultats
 ---------
 
 P = P(Vzz > 0). sigma = largeur du modèle de Czjzek, tirée de <Vzz^2 (1 + eta^2/3)>.
 
-| x = 0,8 (80:20) | A : P | A : <η> | A : sigma | B : P | B : <η> | B : sigma |
+| T = 1, rho = 1,2 | A : P | A : <η> | A : sigma | B : P | B : <η> | B : sigma |
 |---|---|---|---|---|---|---|
 | modèle de Czjzek | 0,500 | 0,610 | | 0,500 | 0,610 | |
-| mélangé | 0,326 | 0,568 | 3,20 | 0,321 | 0,568 | 3,19 |
-| T = 3 | 0,279 | 0,540 | 3,42 | 0,309 | 0,565 | 2,50 |
-| T = 1 | 0,306 | 0,545 | 3,20 | 0,334 | 0,577 | 1,97 |
-| T = 0,5 | 0,339 | 0,548 | 3,06 | 0,371 | 0,589 | 1,71 |
-| trempé depuis T = 0,5 | 0,363 | 0,543 | 3,00 | 0,375 | 0,587 | 1,63 |
-| rho = 1,0, T = 1 | 0,285 | 0,541 | 2,88 | 0,327 | 0,573 | 2,01 |
-| rho = 1,3, T = 1 | 0,322 | 0,548 | 3,36 | 0,354 | 0,582 | 1,94 |
+| 90:10 | 0,226 | 0,478 | 5,45 | 0,302 | 0,556 | 3,05 |
+| 80:20 | 0,308 | 0,545 | 3,19 | 0,342 | 0,577 | 1,98 |
+| 70:30 | 0,389 | 0,590 | 2,13 | 0,353 | 0,585 | 1,55 |
+| 60:40 | 0,445 | 0,605 | 1,50 | 0,392 | 0,597 | 1,31 |
+| 50:50 | 0,486 | 0,609 | 1,08 | 0,446 | 0,606 | 1,15 |
 
-| x = 0,5 (50:50) | A : P | A : <η> | A : sigma | B : P | B : <η> | B : sigma |
-|---|---|---|---|---|---|---|
-| mélangé | 0,500 | 0,608 | 1,66 | 0,500 | 0,608 | 1,66 |
-| T = 3 | 0,468 | 0,608 | 1,29 | 0,460 | 0,609 | 1,41 |
-| T = 1 | 0,486 | 0,608 | 1,08 | 0,446 | 0,606 | 1,15 |
-| T = 0,7 | 0,492 | 0,608 | 1,00 | 0,440 | 0,605 | 1,05 |
-| trempé depuis T = 1 | 0,532 | 0,607 | 0,92 | 0,435 | 0,605 | 0,94 |
-| rho = 1,0, T = 1 | 0,472 | 0,608 | 1,04 | 0,460 | 0,607 | 1,12 |
-| rho = 1,3, T = 1 | 0,495 | 0,609 | 1,09 | 0,440 | 0,604 | 1,15 |
+| T = 1 | voisins B par A | 0 B | 1 B | 2 B | 3 B et plus |
+|---|---|---|---|---|---|
+| 90:10 | 1,0 | 34 % | 41 % | 20 % | 5 % |
+| 80:20 | 2,0 | 7 % | 26 % | 35 % | 32 % |
+| 70:30 | 3,1 | 1 % | 7 % | 22 % | 70 % |
+| 60:40 | 4,3 | < 1 % | 1 % | 6 % | 92 % |
+| 50:50 | 5,4 | < 1 % | < 1 % | 1 % | 99 % |
 
-Erreur statistique (4 départs) : 0,006 au plus sur P, 0,002 au plus sur <η>.
+1. **L'écart au modèle de Czjzek grandit avec x, sans seuil net.** À 50:50 le liquide
+   le suit presque ; à 60:40, P(η) de A n'a pratiquement pas bougé ; l'écart est net
+   à 70:30 et très fort à 90:10.
+2. **Il vient des A qui ont peu de voisins B** (A-B < 1,2). Avec un seul voisin B, Vzz
+   est presque toujours négatif et η faible. Sans voisin B, l'EFG est petit.
+3. **Double pic de Vzz pour A.** À 80:20 (épaulement) et surtout à 90:10 (quatre pics),
+   les petits pics près de zéro sont les A sans voisin B, les grands les autres.
+4. **À 90:10, P(η) de A a son maximum vers 0,2**, comme Lines (1981) pour F dans FeF3
+   amorphe (0,2 à 0,3), et pour la même raison : un seul contact domine.
+5. **Rapport de charges ou structure ?** À structure fixée (T = 1), passer à
+   q_B/q_A = -1 ne ramène <η> de A qu'à 0,535 à 90:10 et 0,571 à 80:20. Sur les
+   structures 50:50 avec -8, il reste à 0,607. Le nombre de voisins compte d'abord,
+   les charges inégales amplifient.
 
-1. **La composition compte le plus.** À 50:50 le liquide suit presque le modèle de
-   Czjzek (η identique, seul le signe de Vzz garde un petit déséquilibre). À 80:20,
-   Vzz est négatif pour 63 à 72 % des sites et la distribution de η de A est déformée.
-2. **La température change surtout la largeur.** En refroidissant, sigma baisse et,
-   à 80:20, les signes se rééquilibrent en partie. La forme de P(η) bouge peu.
-3. **La densité a un effet faible.** De rho = 1,0 à 1,3 (T = 1), <η> varie de moins de
-   0,01 et P de moins de 0,04.
-4. **Rapport de charges ou structure ?** Sur les structures 80:20 à T = 1, passer de
-   q_B/q_A = -4 à -1 ne ramène A qu'à P = 0,337 et <η> = 0,570. Sur les structures
-   50:50 avec -4, A reste à P = 0,461 et <η> = 0,607. L'écart de A vient donc d'abord
-   du nombre de voisins B (2,0 en moyenne à 80:20, 5,4 à 50:50), que les charges
-   inégales amplifient.
-5. **Origine locale à 80:20.** Environ un quart des A n'a qu'un B en contact (A-B < 1,2) :
-   Vzz y est négatif dans 89 à 95 % des cas et <η> tombe à 0,42-0,46. C'est le
-   mécanisme de Lines (1981) pour F dans FeF3 amorphe.
-
-**Le 50:50 cristallise à T = 0,5** dans les quatre départs (pic de S(k) à 640-720 au
-lieu de 10-20, 8 voisins B par A, type CsCl). Ces cas sont dans `outputs/` et
-`table.txt`, mais ne décrivent pas un amorphe et sont exclus de la discussion.
-
-![température](fig_temperature.png)
-![densité](fig_densite.png)
+![composition](fig_composition.png)
+![voisins](fig_voisins.png)
 ![rapport de charges](fig_charges.png)
 
-Limites : géométrie d'un alliage, pas d'un oxyde ; paramètres de Kob-Andersen
-optimisés pour 80:20, utilisés tels quels à 50:50. Les cas hors neutralité de la
-figure 3 utilisent un fond uniforme compensateur.
+### Température
+
+| rho = 1,2 | A : P | A : <η> | A : sigma | B : P | B : <η> | B : sigma |
+|---|---|---|---|---|---|---|
+| 90:10, mélangé | 0,240 | 0,520 | 4,65 | 0,238 | 0,519 | 4,63 |
+| 90:10, T = 3 | 0,219 | 0,484 | 5,64 | 0,285 | 0,543 | 3,71 |
+| 90:10, T = 1 | 0,226 | 0,478 | 5,45 | 0,302 | 0,556 | 3,05 |
+| 90:10, T = 0,7 | 0,219 | 0,464 | 5,43 | 0,314 | 0,564 | 2,74 |
+| 90:10, T = 0,5 | 0,246 | 0,485 | 5,36 | 0,324 | 0,572 | 2,89 |
+| 90:10, trempé depuis T = 1 | 0,237 | 0,468 | 5,39 | 0,295 | 0,556 | 2,94 |
+| 90:10, trempé depuis T = 0,5 | 0,249 | 0,479 | 5,32 | 0,320 | 0,577 | 2,84 |
+| 80:20, mélangé | 0,326 | 0,570 | 3,19 | 0,326 | 0,569 | 3,19 |
+| 80:20, T = 3 | 0,280 | 0,542 | 3,42 | 0,310 | 0,565 | 2,51 |
+| 80:20, T = 1 | 0,308 | 0,545 | 3,19 | 0,342 | 0,577 | 1,98 |
+| 80:20, T = 0,7 | 0,322 | 0,547 | 3,13 | 0,355 | 0,582 | 1,80 |
+| 80:20, T = 0,5 | 0,345 | 0,547 | 3,06 | 0,374 | 0,590 | 1,67 |
+| 80:20, trempé depuis T = 1 | 0,346 | 0,538 | 3,08 | 0,346 | 0,579 | 1,80 |
+| 80:20, trempé depuis T = 0,5 | 0,363 | 0,543 | 3,00 | 0,375 | 0,587 | 1,63 |
+| 70:30, mélangé | 0,396 | 0,593 | 2,49 | 0,397 | 0,593 | 2,48 |
+| 70:30, T = 3 | 0,355 | 0,581 | 2,37 | 0,346 | 0,584 | 1,97 |
+| 70:30, T = 1 | 0,389 | 0,590 | 2,13 | 0,353 | 0,585 | 1,55 |
+| 70:30, T = 0,7 | 0,404 | 0,593 | 2,06 | 0,362 | 0,588 | 1,43 |
+| 70:30, T = 0,5 | 0,417 | 0,595 | 1,98 | 0,375 | 0,591 | 1,31 |
+| 70:30, trempé depuis T = 1 | 0,448 | 0,594 | 1,96 | 0,370 | 0,590 | 1,30 |
+| 70:30, trempé depuis T = 0,5 | 0,449 | 0,594 | 1,92 | 0,378 | 0,590 | 1,22 |
+| 60:40, mélangé | 0,451 | 0,605 | 2,02 | 0,452 | 0,605 | 2,02 |
+| 60:40, T = 3 | 0,417 | 0,600 | 1,73 | 0,400 | 0,599 | 1,64 |
+| 60:40, T = 1 | 0,445 | 0,605 | 1,50 | 0,392 | 0,597 | 1,31 |
+| 60:40, T = 0,7 | 0,456 | 0,606 | 1,42 | 0,395 | 0,597 | 1,20 |
+| 60:40, T = 0,5 | 0,479 | 0,607 | 1,34 | 0,402 | 0,600 | 1,10 |
+| 60:40, trempé depuis T = 1 | 0,510 | 0,607 | 1,37 | 0,402 | 0,597 | 1,12 |
+| 60:40, trempé depuis T = 0,5 | 0,512 | 0,606 | 1,33 | 0,399 | 0,595 | 1,06 |
+| 50:50, mélangé | 0,500 | 0,608 | 1,66 | 0,500 | 0,608 | 1,66 |
+| 50:50, T = 3 | 0,467 | 0,608 | 1,29 | 0,462 | 0,608 | 1,41 |
+| 50:50, T = 1 | 0,486 | 0,609 | 1,08 | 0,446 | 0,606 | 1,15 |
+| 50:50, T = 0,7 | 0,495 | 0,609 | 1,00 | 0,439 | 0,605 | 1,05 |
+| 50:50, trempé depuis T = 1 | 0,532 | 0,607 | 0,92 | 0,435 | 0,605 | 0,94 |
+
+En refroidissant, sigma baisse et, de 80:20 à 60:40, les signes de Vzz de A se
+rééquilibrent en partie. La forme de P(η) change peu.
+
+![température](fig_temperature.png)
+
+### Densité
+
+| T = 1 | A : P | A : <η> | A : sigma | B : P | B : <η> | B : sigma |
+|---|---|---|---|---|---|---|
+| 80:20, rho = 1,0 | 0,284 | 0,539 | 2,88 | 0,323 | 0,570 | 1,98 |
+| 80:20, rho = 1,2 | 0,308 | 0,545 | 3,19 | 0,342 | 0,577 | 1,98 |
+| 80:20, rho = 1,3 | 0,322 | 0,547 | 3,35 | 0,354 | 0,582 | 1,94 |
+| 50:50, rho = 1,0 | 0,471 | 0,608 | 1,04 | 0,460 | 0,608 | 1,12 |
+| 50:50, rho = 1,2 | 0,486 | 0,609 | 1,08 | 0,446 | 0,606 | 1,15 |
+| 50:50, rho = 1,3 | 0,494 | 0,609 | 1,09 | 0,440 | 0,605 | 1,15 |
+
+![densité](fig_densite.png)
+
+L'effet est faible et va dans le même sens qu'un refroidissement.
+
+### Précautions
+
+- **Le 50:50 cristallise à T = 0,5** dans les quatre départs (pic de S(k) à 640-720 au
+  lieu de 10-36, type CsCl). Ces cas (200 configurations) sont dans `outputs/` et
+  `table.txt`, mais exclus des tables et figures ci-dessus.
+- **90:10 à T = 0,7 et 0,5** : pas de pic de cristal, mais les quatre départs diffèrent
+  davantage (jusqu'à 0,015 sur P et 0,014 sur <η>). Relaxation lente ou début de mise
+  en ordre, non tranché : les écarts entre T = 1, 0,7 et 0,5 n'y sont pas significatifs.
+- Erreur statistique ailleurs (4 départs) : 0,006 au plus sur P, 0,003 au plus sur <η>.
+- Géométrie d'un alliage, pas d'un oxyde ; paramètres de Kob-Andersen optimisés pour
+  80:20. Effet de taille non testé. Les cas non neutres de fig_charges.png utilisent un
+  fond uniforme compensateur.
 
 Fichiers
 --------
 
 - `config/` : fichiers de contrôle, départ cubique, mélange des espèces
-- `run` : tout refaire (environ 2 h 30 sur 4 coeurs)
+- `run` : tout refaire (environ 5 h sur 4 coeurs)
 - `analyse.py <dossier runs>` : tables et figures, à partir de TRAJFF, EFGALL_q
-  et EFGALL_B (4 minutes)
+  et EFGALL_B (environ 10 minutes)
 - `outputs/s<départ>/x<x>_rho<rho>_T<T>/` : contrôles, OSZIFF, ISTHFF, DTVZZFF,
   DTETAFF, DTIBUFF (charges neutres)
 - `table.txt`, `results.json` : tous les cas, erreurs, distances au modèle
 
-Les trajectoires (70 Mo compressées) et les EFGALL (1 Go) ne sont pas versionnés.
+Les trajectoires et les EFGALL (plus de 10 Go) ne sont pas versionnés.
 
 Signe : `lefg_vasp_sign = .true.`, Vzz positif vers une charge positive. L'EFG de
 mdff a été comparé à une somme d'Ewald indépendante sur 40 ions : écart maximal

@@ -23,7 +23,7 @@
 &pimtag
 &end
 &efgtag
-        ncefg        = 50
+        ncefg        = 500
         lefg_stat    = .true.
         vzzmin       = -60.0d0
         umin         = -30.0d0

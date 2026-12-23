@@ -13,9 +13,9 @@
         ltraj         = .true.
         trajff_data   = 'rnn'
         itraj_start   = 0
-        itraj_period  = 1000
+        itraj_period  = 100
         lwrite_restart= .false.
-        seed          = 2
+        seed          = 12
 &end
 &mdtag
         integrator    = 'nve-vv'
