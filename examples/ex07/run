@@ -1,62 +1,153 @@
 #!/bin/bash
-# ====================================================
+# =====================================================
 # user settings
-export OMP_NUM_THREADS=1
-description="Example 07 : NVT (Nose Hoover Chain) lennard jones argon (against CP2K)"
-execp2k=cp2k
-exemdff=mdff.x
-cp2k=true
+description="Example 7: NVT (Nose-Hoover chains) Lennard-Jones liquid argon, 119.8 K"
+exemdff=mdff.x                   # name in PATH or full path
+execp2k=cp2k.ssmp               # or cp2k.psmp
 mdff=true
-# ====================================================
+cp2k=true
+show=false                      # true: also open the figures in a gnuplot window
+export OMP_NUM_THREADS=4
+# =====================================================
+# two runs, same system as example 6 but with a chain of thermostats:
+#   run 1 (211): 2 thermostats, Yoshida order 1, 1 time step  (control_md_1)
+#   run 2 (332): 3 thermostats, Yoshida order 3, 2 time steps (control_md_2)
+chain=("2 1 1" "3 3 2")
+# outputs:
+#   <code>/thermo_<i>.dat : t(ps) T(K) H/N E/N U/N (meV/atom) P(GPa)
+#                           H = conserved quantity of the Nose-Hoover chain dynamics
+#   <code>/gr_<i>.dat     : r(A) g(r)   (computed by the code, from the CP2K trajectory for cp2k)
+#   ex07.png : T versus time, H, distribution of T;   ex07_gr.png : g(r)
+#   summary printed at the end
 rootexample=${PWD}
 example=${description%:*}
-echo "-----------------------------------------------"
-echo -e ${description} 
-echo "-----------------------------------------------"
-for code in cp2k mdff
+natm=256
+tprod=20                        # averages over t > tprod ps
+echo "----------------------------------------------------------"
+echo -e ${description}
+echo "----------------------------------------------------------"
+# LJ long range (tail) corrections, added to CP2K which does not include them
+read ulr plr <<< $(awk 'BEGIN{pi=atan2(0,-1); n=256; v=22.8776^3; eps=0.010323576; sig=3.405; rc=8.5;
+     rho=n/v; x3=(sig/rc)^3;
+     printf "%.9f %.9f", 8*pi/3*rho*eps*sig^3*(x3^3/3-x3)*1e3, 16*pi/3*rho^2*eps*sig^3*(2*x3^3/3-x3)*160.21766}')
+
+for code in mdff cp2k
 do
-    if ${!code}
+    ${!code} || continue
+    exe=exe${code}
+    if ! command -v ${!exe} > /dev/null
     then
-        exe=exe${code}
-        echo "running ${code} test ${example}"
-        rm -rf ${code} 
-        mkdir -p ${code}
-        cd ${code}
-        if [ ${code} == "cp2k" ]
-        then
-            cp ${rootexample}/config/argon*.inp .
-	    cp ${rootexample}/config/control_gr.F .
-            for run in 1 2
-            do
-	        mpirun -np 2 ${!exe} -i argon_${run}.inp -o argon_${run}.out
-                xyztoff -i argon-pos-1.xyz 
-	        mpirun -np 2 ${exemdff} control_gr.F > /dev/null
-                mv GRTFF GRTFF.${run}
-                rm argon-pos-1.xyz
-            done
-        fi
-        if [ ${code} == "mdff" ]
-        then
-	    cp ${rootexample}/config/control_* .
-	    cp ${rootexample}/config/POSFF .
-            for run in 1 2
-            do
-	        mpirun -np 2 ${!exe} control_md_${run}.F > stdout_md_${run}
-	        mpirun -np 2 ${!exe} control_gr.F > /dev/null
-                mv GRTFF GRTFF.${run}
-            done
-        fi
-        cd ..
+        echo "${code}: executable ${!exe} not found, skipped"
+        continue
     fi
+    rm -rf ${code}
+    mkdir ${code}
+    cd ${code}
+    for i in 1 2
+    do
+        echo "running ${code} test ${example}, chain (nhc_n yoshida mts) = (${chain[i-1]})"
+        case ${code} in
+        mdff)
+            cp ${rootexample}/config/control_* ${rootexample}/config/POSFF .
+            ${exemdff} control_md_${i}.F > stdout_md_${i}
+            ${exemdff} control_gr.F > stdout_gr_${i} 2> /dev/null
+            # OSZIFF: two lines per step (1: step t Etot Ekin Utot ... 2: step T P Pvir_nb Pvir_coul Omega Htot)
+            awk -v n=${natm} '$1 ~ /^[0-9]+$/ { if (++k % 2) { t=$2; e=$3; u=$5 }
+                 else printf "%9.3f %10.4f %12.5f %12.5f %12.5f %10.5f\n", t, $2, $7/n*1e3, e/n*1e3, u/n*1e3, $3 }' \
+                 OSZIFF > thermo_${i}.dat
+            awk '!/^#/ {print $1, $2}' GRTFF > gr_${i}.dat
+            mv OSZIFF OSZIFF_${i}; mv GRTFF GRTFF_${i}; mv NRTFF NRTFF_${i}; rm -f TRAJFF
+            ;;
+        cp2k)
+            cp ${rootexample}/config/cp2k/* ${rootexample}/config/control_gr.F .
+            read l y m <<< "${chain[i-1]}"
+            sed "s/^@SET LENGTH .*/@SET LENGTH  ${l}/; s/^@SET YOSHIDA .*/@SET YOSHIDA ${y}/; s/^@SET MTS .*/@SET MTS     ${m}/" \
+                nvt.cp2k > nvt_${i}.cp2k
+            ${!exe} -i nvt_${i}.cp2k -o nvt_${i}.out
+            # .ener: step t(fs) Ekin T U H (hartree); .stress (every 100 steps): tensor in bar
+            awk -v n=${natm} -v ulr=${ulr} -v plr=${plr} 'BEGIN{ha=27.211386245988e3}
+                 FNR==NR { if (!/^#/) p[$1]=($3+$7+$11)/3e4; next }
+                 /^#/ || !($1 in p) {next}
+                 { printf "%9.3f %10.4f %12.5f %12.5f %12.5f %10.5f\n", $2/1000, $4, $6*ha/n+ulr, ($3+$5)*ha/n+ulr, $5*ha/n+ulr, p[$1]+plr }' \
+                 argon-1.stress argon-1.ener > thermo_${i}.dat
+            # g(r) from the CP2K trajectory, computed by the code
+            ln -sf argon-1.cell argon-pos-1.cell  # cell file name expected by both versions of xyztoff
+            ${rootexample}/../../bin/xyztoff -i argon-pos-1.xyz -o TRAJFF > /dev/null
+            ${exemdff} control_gr.F > stdout_gr_${i} 2> /dev/null
+            awk '!/^#/ {print $1, $2}' GRTFF > gr_${i}.dat
+            for f in argon-1.ener argon-1.cell argon-1.stress argon-pos-1.xyz; do mv ${f} ${f%.*}_${i}.${f##*.}; done
+            rm -f argon-pos-1.cell TRAJFF GRTFF argon-1.restart*
+            ;;
+        esac
+    done
+    cd ${rootexample}
 done
 
-cat > plot.gr << eof
+# ---------------------------------------------------------------------------
+# figures
+plots=""
+for code in mdff cp2k
+do
+    [ -s ${code}/thermo_2.dat ] && plots="${plots} ${code}"
+done
+[ -z "${plots}" ] && { echo "no result to plot"; exit 1; }
+cat > plot << eof
 #!/usr/bin/gnuplot
-reset
-p 'cp2k/GRTFF.1' w l title "CP2K 221",'mdff/GRTFF.1' w l title "MDFF 221",\
-  'cp2k/GRTFF.2' w l title "CP2K 332",'mdff/GRTFF.2' w l title "MDFF 332"
-pause -1
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : "#f47230"
+f(c,i) = c."/thermo_".i.".dat"
+set multiplot layout 2,2 title "Example 7: LJ liquid argon, 256 atoms, NVT Nose-Hoover chains at 119.8 K"
+set grid; set xlabel "time (ps)"; set key top right
+set title "chain (211)"; set ylabel "T (K)"; set yrange [95:145]
+plot for [c in codes] f(c,1) u 1:2 w l lw 1 lc rgb col(c) t c, 119.8 w l dt 2 lc rgb "#666666" notitle
+set title "chain (332)"; unset key
+plot for [c in codes] f(c,2) u 1:2 w l lw 1 lc rgb col(c), 119.8 w l dt 2 lc rgb "#666666"
+set autoscale y
+set title "conserved quantity (solid 211, dashed 332)"; set ylabel "H/N - <H/N> (meV/atom)"
+plot for [c in codes] for [i=1:2] f(c,i) u 1:(\$3-hm(c,i)) w l lw 1.5 dt i lc rgb col(c)
+set title "distribution of T for t > ${tprod} ps"; set xlabel "T (K)"; set ylabel "probability density (1/K)"
+set key top right
+bw = 2.0; bin(x) = bw*floor(x/bw) + bw/2
+sig = 119.8*sqrt(2.0/(3*${natm}))
+plot for [c in codes] for [i=1:2] f(c,i) u (bin(\$2)):(\$1>${tprod} ? 1.0/(npt(c,i)*bw) : 0) smooth frequency w l lw 1.5 dt i lc rgb col(c) t c." ".(i==1 ? "211" : "332"), \
+     exp(-(x-119.8)**2/(2*sig**2))/(sig*sqrt(2*pi)) w l lw 2 lc rgb "#000000" t "canonical"
+unset multiplot
 eof
-chmod u+x plot.gr
-./plot.gr
+# per-run mean of H and number of production points, for the plot
+defs=""
+for c in ${plots}; do for i in 1 2; do
+    read hm np <<< $(awk -v t0=${tprod} '{h+=$3; n++} $1>t0 {k++} END {printf "%.6f %d", h/n, k}' ${c}/thermo_${i}.dat)
+    defs="${defs} hm_${c}_${i} = ${hm}; np_${c}_${i} = ${np};"
+done; done
+defs="${defs} hm(c,i) = value('hm_'.c.'_'.i); npt(c,i) = value('np_'.c.'_'.i);"
+cat > plot_gr << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : "#f47230"
+set title "Example 7: radial distribution function of liquid argon (119.8 K)"
+set grid; set xlabel "r (A)"; set ylabel "g(r)"; set xrange [2:11]; set key top right
+plot for [c in codes] for [i=1:2] c."/gr_".i.".dat" u 1:2 w l lw 2 dt i lc rgb col(c) t c." ".(i==1 ? "211" : "332"), 1 w l dt 2 lc rgb "#666666" notitle
+eof
+gnuplot -e "set term pngcairo size 1200,800 font ',10'; set output 'ex07.png'; ${defs}" plot && echo "figure: ex07.png"
+gnuplot -e 'set term pngcairo size 800,500 font ",10"; set output "ex07_gr.png"' plot_gr && echo "figure: ex07_gr.png"
+${show} && gnuplot -persist -e "set term x11; ${defs}" plot plot_gr
 
+# ---------------------------------------------------------------------------
+# summary
+echo
+echo "averages for t > ${tprod} ps (canonical: sT/<T> = sqrt(2/3N) = $(awk -v n=${natm} 'BEGIN{printf "%.3f", sqrt(2/(3*n))}'))"
+printf "%-6s %6s %8s %7s %8s %11s %8s %16s %13s\n" code chain "<T>(K)" "sT(K)" "sT/<T>" "<U>/N(meV)" "<P>GPa" "drift H(meV/ps)" "g(r) peak"
+for code in ${plots}
+do
+    for i in 1 2
+    do
+        peak=$(awk '$2>g {g=$2; r=$1} END {printf "%.2f A %.2f", r, g}' ${code}/gr_${i}.dat)
+        awk -v c=${code} -v ch="$(echo ${chain[i-1]} | tr -d ' ')" -v t0=${tprod} -v n=${natm} -v pk="${peak}" \
+            '$1>t0 { k++; t+=$2; t2+=$2^2; u+=$5; p+=$6; h+=$3; x+=$1; x2+=$1^2; xh+=$1*$3 }
+             END { st=sqrt(t2/k-(t/k)^2); slope=(xh/k-x/k*h/k)/(x2/k-(x/k)^2)*n;
+                   printf "%-6s %6s %8.2f %7.2f %8.3f %11.3f %8.4f %16.3f %13s\n", c, ch, t/k, st, st/(t/k), u/k, p/k, slope, pk }' \
+            ${code}/thermo_${i}.dat
+    done
+done
+echo "(single Nose-Hoover thermostat, same system: see example 6;"
+echo " the codes start from different random velocities: compare averages, fluctuations and g(r))"

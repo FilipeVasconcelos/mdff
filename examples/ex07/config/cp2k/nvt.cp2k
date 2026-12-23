@@ -1,0 +1,89 @@
+# Example 7 : LJ argon, NVT Nose-Hoover chain, CP2K (FIST) reference
+# same parameters as mdff (control_md_1 and control_md_2)
+# chain length, Yoshida order and multiple time steps are set by the run script:
+# run 1 (221) : LENGTH 2 YOSHIDA 1 MTS 1 ;  run 2 (332) : LENGTH 3 YOSHIDA 3 MTS 2
+@SET LENGTH  2
+@SET YOSHIDA 1
+@SET MTS     1
+&GLOBAL
+  PROJECT_NAME argon
+  RUN_TYPE     MD
+  PRINT_LEVEL  LOW
+&END GLOBAL
+&MOTION
+  &MD
+    ENSEMBLE    NVT
+    STEPS       40000
+    TIMESTEP    6.0                 ! fs  (mdff dt = 0.006 ps)
+    TEMPERATURE 119.8               ! K
+    &THERMOSTAT
+      TYPE NOSE
+      REGION GLOBAL
+      &NOSE
+        LENGTH  ${LENGTH}             ! number of thermostats in the chain (mdff nhc_n)
+        YOSHIDA ${YOSHIDA}            ! Yoshida-Suzuki order (mdff nhc_yosh_order)
+        MTS     ${MTS}                ! multiple time steps (mdff nhc_mults)
+        TIMECON 2000.0              ! fs  (mdff timesca_thermo = 2 ps)
+      &END NOSE
+    &END THERMOSTAT
+  &END MD
+  &PRINT
+    &TRAJECTORY
+      &EACH
+        MD 5
+      &END EACH
+    &END TRAJECTORY
+    &CELL
+      &EACH
+        MD 5
+      &END EACH
+    &END CELL
+    &STRESS
+      &EACH
+        MD 100
+      &END EACH
+    &END STRESS
+    &VELOCITIES  OFF
+    &END VELOCITIES
+    &RESTART_HISTORY OFF
+    &END RESTART_HISTORY
+  &END PRINT
+&END MOTION
+&FORCE_EVAL
+  METHOD FIST
+  STRESS_TENSOR ANALYTICAL
+  &MM
+    &FORCEFIELD
+      SHIFT_CUTOFF .FALSE.          ! truncated, not shifted (as mdff and DL_POLY)
+      &CHARGE
+        ATOM   Ar
+        CHARGE 0.0
+      &END CHARGE
+      &NONBONDED
+        &LENNARD-JONES
+          ATOMS   Ar Ar
+          EPSILON [eV] 0.010323576
+          SIGMA   [angstrom] 3.405
+          RCUT    [angstrom] 8.5
+        &END LENNARD-JONES
+      &END NONBONDED
+    &END FORCEFIELD
+    &POISSON
+      &EWALD
+        EWALD_TYPE NONE
+      &END EWALD
+    &END POISSON
+  &END MM
+  &SUBSYS
+    &CELL
+      ABC 22.8776 22.8776 22.8776
+    &END CELL
+    &TOPOLOGY
+      COORD_FILE_NAME   argon.xyz
+      COORD_FILE_FORMAT XYZ
+    &END TOPOLOGY
+    &KIND Ar
+      MASS 39.95
+    &END KIND
+  &END SUBSYS
+&END FORCE_EVAL

@@ -1,3 +1,15 @@
-ex07  : NVT (Nose Hoover Chain) lennard jones argon (against CP2K)
-two architechure of the extended system are compared : (221) and (332)
-(xyz) : (<nb_chains><yoshida_order><multitime_step>)
+ex07 : NVT (Nose-Hoover chains) Lennard-Jones liquid argon, 256 atoms at 119.8 K,
+        same system as ex06 (single Nose-Hoover thermostat), compared with CP2K.
+        Two chain settings (nhc_n, nhc_yosh_order, nhc_mults):
+          run 1 (211) : 2 thermostats, Yoshida order 1, 1 time step
+          run 2 (332) : 3 thermostats, Yoshida order 3, 2 time steps
+
+./run          runs the code and CP2K (cp2k.ssmp in PATH, about 10 min), then writes
+                 <code>/thermo_<i>.dat : t T H/N E/N U/N P for run i
+                 <code>/gr_<i>.dat     : g(r) (CP2K: from its trajectory, computed by the code)
+                 ex07.png, ex07_gr.png : T versus time, H, distribution of T, g(r)
+               and prints the averages, the temperature fluctuations and the drift of H.
+ex07.ipynb     notebook (French): Nose-Hoover chains, Yoshida-Suzuki integration,
+               fluctuations, autocorrelation of T compared with ex06 (if ex06 was run), g(r);
+               identical in mdff and mdff23.
+DL_POLY has no Nose-Hoover chain thermostat for the particles: not used here.
