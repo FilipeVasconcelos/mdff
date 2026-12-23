@@ -63,7 +63,7 @@ O    0.40   -0.44   -0.36
 | MSDFF | déplacement quadratique moyen | [[lmsd]] |
 | VACFFF | autocorrélation des vitesses | [[lvacf]] |
 | VOIS1FF, DTNBFF | premiers voisins et distribution de leur nombre | [[vois1algo]] |
-| EIGFF, VECTFF | fréquences et vecteurs propres | [vibrations](vibrations.html) |
+| EIGFF, VECTFF | carrés des fréquences et vecteurs propres | [vibrations](vibrations.html) |
 | DOSFF, DOSKFF | densités d'états, ou bandes pour DOSKFF | [vibrations](vibrations.html) |
 
 ### OSZIFF {#osziff}

@@ -10,9 +10,13 @@ minimisées, lues dans [ISCFF](fichiers.html#entrees). Ce fichier vient d'une
 Le calcul se choisit par [[calc]].
 
 <div class="note" markdown="1">
-Les fréquences écrites sont les racines carrées des valeurs propres de la matrice des
-dérivées secondes, en (eV/Å²)<sup>1/2</sup>. Les masses n'y entrent pas : pour un seul type
-d'atome, diviser par la racine de la masse pour obtenir une pulsation.
+La matrice dynamique est celle des dérivées secondes, divisée par
+(m<sub>i</sub> m<sub>j</sub>)<sup>1/2</sup>. Les masses sont données par [[mass]] ; elles valent 1
+par défaut. Les fréquences sont des pulsations ω, en (eV/u)<sup>1/2</sup>/Å : multiplier par
+15,6333 pour obtenir ω/2π en THz. EIGFF contient ω².
+
+VECTFF contient les vecteurs propres e de la matrice dynamique. Le déplacement de l'ion i dans
+le mode est e<sub>i</sub>/m<sub>i</sub><sup>1/2</sup>.
 </div>
 
 ## Réglages généraux
