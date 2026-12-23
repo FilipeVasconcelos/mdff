@@ -99,8 +99,6 @@ Found while writing doc/mdff.tex and the web documentation (to be checked) :
 * multi_tau.f90 : the y and z components are shifted from x ; the levels > 0
   correlate the last value and not the average
 * vib.f90 : the frequencies do not include the masses
-* moment_from_pola.f90 : rcut_wfc is compared to r^2
-* read_pos.f90 : posff_data = 'rnf' never reads the positions (NaN)
 * lharm : no force ; quad_nuc : not used ; static quadrupoles are set to zero
 * msdalgo = 'pp_win', calc = 'efg+acf' and 'rmc' : do nothing
 
