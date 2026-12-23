@@ -1,0 +1,76 @@
+#!/bin/bash
+# ==========================================================================
+# EFG distributions of probe charges in BMLJ structures (1000 particles).
+# The charges do not act on the dynamics : structure and EFG are decoupled.
+#   compositions x_A = 0.9 , 0.8 , 0.7 , 0.6 , 0.5 , Kob-Andersen parameters
+#   neutral charges q_A = 1 , q_B = -x/(1-x)
+# for each seed and composition :
+#   1) random simple cubic start, melted at T = 3
+#   2) rho = 1.2 : T = 3.0 , 1.0 , 0.7 , 0.5 (each one starts from the previous
+#      one, T = 0.5 from T = 1.0 ; x_A = 0.5 crystallises at T = 0.5)
+#      rho = 1.0 and 1.3 : T = 1.0 , for x_A = 0.8 and 0.5
+#      -> 500 configurations per case and seed ( 50 for the inherent structures )
+#   3) inherent structures of (rho 1.2 , T 1.0) and (rho 1.2 , T 0.5) : <case>_IS
+#   4) (rho 1.2 , T 1.0) with the species drawn at random            : <case>_shuffled
+#   5) EFG of every configuration : calc = 'efg' with the neutral charges (q)
+#      and with q_B only (EFGALL_B), V = q_A V_A + q_B V_B for any other charges
+# usage : EXE=/path/mdff.x ./run        ( about 5 h on 4 cores )
+# ==========================================================================
+root=$(cd "$(dirname "$0")" && pwd)
+exe=${EXE:-mdff.x}
+SEEDS=${SEEDS:-"1 2 3 4"}
+XAS=${XAS:-"0.5 0.6 0.7 0.8 0.9"}
+out=${OUT:-${root}/runs}
+NCONF=${NCONF:-500}
+NIS=${NIS:-50}         # inherent structures : one configuration out of NCONF/NIS
+F=${F:-1}             # divides every number of steps (tests)
+
+# md <equil|prod> <T> <posff_data> <nsteps> <dt> ; from ./POSFF , updates it
+md () {
+  local n=$(( $4 / F )) lt=.false. per=$(( $4 / F )) tau=0.1d0
+  [ "$1" = "prod" ] && { lt=.true. ; per=$(( n / NCONF )) ; tau=0.5d0 ; }
+  sed -e "s/@FPOSFF@/$3/;s/@LTRAJ@/${lt}/;s/@TPERIOD@/${per}/;s/@SEED@/${s}/;s/@NPAS@/${n}/" \
+      -e "s/@DT@/$5/;s/@TEMP@/$2d0/;s/@TAU@/${tau}/;s/@NPRINT@/$(( n / 20 ))/g" ${root}/config/control_md.F > control_$1.F
+  ${exe} control_$1.F > stdout_$1
+  mv OSZIFF OSZIFF_$1 ; cp CONTFF POSFF
+}
+efg1 () { sed -e "s/@NCONF@/${NCONF}/;s/@QA@/$1/;s/@QB@/$2/" ${root}/config/control_efg.F > control_efg.F ; ${exe} control_efg.F > stdout_efg ; }
+efg () {
+  efg1 0.0d0 1.0d0 ; mv EFGALL EFGALL_B
+  efg1 1.0d0 ${qB} ; mv EFGALL EFGALL_q
+}
+# go <case> : new directory starting from the last configuration of the current one
+go () { mkdir -p ../$1 && cp CONTFF ../$1/POSFF && cd ../$1 ; }
+inherent () {
+  local NCONF_=${NCONF}
+  mkdir -p ../$1_IS && awk -v m=$(( NCONF / NIS )) '(int((NR-1)/1009)+1)%m==0' ../$1/TRAJFF > ../$1_IS/TRAJFF_liquid && cd ../$1_IS && ln -sf TRAJFF_liquid TRAJFF
+  NCONF=${NIS}
+  sed -e "s/@NCONF@/${NCONF}/g" ${root}/config/control_opt.F > control_opt.F
+  ${exe} control_opt.F > stdout_opt ; rm -f TRAJFF TRAJFF_liquid ; mv ISCFF TRAJFF ; efg ; NCONF=${NCONF_}
+}
+melt () {   # <dir> <rho>
+  mkdir -p ${d}/$1 && cd ${d}/$1
+  awk -v seed=${s} -v rho=$2 -v nA=$(awk -v x=${x} 'BEGIN{printf "%d",1000*x+.5}') -f ${root}/config/start_sc.awk > POSFF
+  md equil 3.0 rnn 20000 0.002d0
+}
+one () {    # <seed> <x_A>
+  s=$1 ; x=$2 ; d=${out}/s${s} ; local rho c=x${x}_rho1.2
+  qB=$(awk -v x=${x} 'BEGIN{printf "%.4fd0",-x/(1-x)}')
+  melt ${c}_T3.0 1.2 ;           md prod 3.0 rvf 50000  0.002d0 ; efg
+  go ${c}_T1.0 ; md equil 1.0 rvf 20000  0.004d0 ; md prod 1.0 rvf 50000  0.004d0 ; efg
+  mkdir -p ../${c}_T1.0_shuffled
+  awk -v seed=${s} -f ${root}/config/shuffle.awk TRAJFF > ../${c}_T1.0_shuffled/TRAJFF
+  ( cd ../${c}_T1.0_shuffled && efg )
+  ( inherent ${c}_T1.0 )
+  ( go ${c}_T0.7 ; md equil 0.7 rvf 20000 0.004d0 ; md prod 0.7 rvf 50000 0.004d0 ; efg )
+  cd ${d}/${c}_T1.0
+  go ${c}_T0.5 ; md equil 0.5 rvf 150000 0.004d0 ; md prod 0.5 rvf 150000 0.004d0 ; efg
+  inherent ${c}_T0.5
+  case ${x} in 0.6|0.7|0.9) return ;; esac
+  for rho in 1.0 1.3 ; do
+    melt x${x}_rho${rho}_T1.0 ${rho}
+    md equil 1.0 rvf 50000 0.004d0 ; md prod 1.0 rvf 50000 0.004d0 ; efg
+  done
+}
+for s0 in ${SEEDS} ; do ( for x0 in ${XAS} ; do ( one ${s0} ${x0} ) ; done ) & done ; wait
+echo "done : ${out}"
