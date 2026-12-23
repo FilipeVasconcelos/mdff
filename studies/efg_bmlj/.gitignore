@@ -1,0 +1,3 @@
+# outputs/ is versioned on purpose (the root .gitignore excludes the mdff files)
+/runs/
+!outputs/**

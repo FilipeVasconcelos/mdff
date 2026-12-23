@@ -1,0 +1,83 @@
+#!/bin/bash
+# ==========================================================================
+# EFG distributions in a charged BMLJ (Kob-Andersen A80B20, 1000 ions, rho 1.2)
+#   probe  : charges q_A = 1, q_B = -4 only used for the EFG, not in the forces
+#   active : charges QA , -4 QA also act on the dynamics
+# for each seed :
+#   1) uncharged liquid at T = 3.0 , 1.0 , 0.5  (runs/s<seed>/q0.0_T<T>)
+#   2) charged liquids at T = 1.0               (runs/s<seed>/q<QA>_T1.0)
+#   3) inherent structures of T = 1.0 , 0.5 and of the charged liquids (.../<case>_IS)
+#   4) same positions, species drawn at random  (.../q0.0_T1.0_shuffled)
+#   5) EFG of every configuration : calc = 'efg'
+# usage : EXE=/path/mdff.x ./run        ( about 1 h 15 on 4 cores )
+#         EXE=/path/mdff.x ./run efg    ( step 5 only, on the configurations
+#                                         stored in outputs/ , about 1 min )
+# ==========================================================================
+root=$(cd "$(dirname "$0")" && pwd)
+exe=${EXE:-mdff.x}
+SEEDS=${SEEDS:-"1 2 3 4"}
+QAS=${QAS:-"0.2 0.4"}
+out=${OUT:-${root}/runs}
+NCONF=${NCONF:-10}
+
+# md <case> <QA> <T> <posff_data> <nsteps> <period (0 = no TRAJFF)> <dt> <taucsvr> <seed>
+md () {
+  local lc=.true. lt=.true. per=$6
+  [ "$2" = "0.0" ] && lc=.false.
+  [ "$6" = "0" ]   && { lt=.false. ; per=$5 ; }
+  sed -e "s/@LCOUL@/${lc}/;s/@QA@/$2d0/;s/@QB@/$(awk -v q=$2 'BEGIN{printf "%.4f",-4*q}')d0/" \
+      -e "s/@FPOSFF@/$4/;s/@LTRAJ@/${lt}/;s/@TPERIOD@/${per}/;s/@SEED@/$9/;s/@NPAS@/$5/" \
+      -e "s/@DT@/$7/;s/@TEMP@/$3d0/;s/@TAU@/$8/;s/@NPRINT@/$(( $5 / 20 ))/g" ${root}/config/control_md.F > control_$1.F
+  ${exe} control_$1.F > stdout_$1
+  mv OSZIFF OSZIFF_$1 ; cp CONTFF POSFF
+}
+opt () {
+  local lc=.true. ; [ "$1" = "0.0" ] && lc=.false.
+  sed -e "s/@LCOUL@/${lc}/;s/@QA@/$1d0/;s/@QB@/$(awk -v q=$1 'BEGIN{printf "%.4f",-4*q}')d0/" \
+      -e "s/@NCONF@/${NCONF}/g" ${root}/config/control_opt.F > control_opt.F
+  ${exe} control_opt.F > stdout_opt
+}
+efg () {
+  sed -e "s/@NCONF@/${NCONF}/" ${root}/config/control_efg.F > control_efg.F
+  ${exe} control_efg.F > stdout_efg
+}
+one_seed () {
+  local s=$1 ; local d=${out}/s${s} ; mkdir -p ${d} ; cd ${d}
+  # --- uncharged
+  mkdir -p q0.0_T3.0 && cd q0.0_T3.0
+  awk -v seed=${s} -v rho=1.2 -f ${root}/config/start_sc.awk > POSFF
+  md equil 0.0 3.0 rnn 20000 0 0.002d0 0.1d0 ${s}
+  md prod  0.0 3.0 rvf 20000 $(( 20000 / NCONF )) 0.002d0 0.5d0 ${s} ; efg
+  mkdir -p ../q0.0_T1.0 && cp CONTFF ../q0.0_T1.0/POSFF && cd ../q0.0_T1.0
+  md equil 0.0 1.0 rvf 20000 0 0.004d0 0.1d0 ${s}
+  md prod  0.0 1.0 rvf 20000 $(( 20000 / NCONF )) 0.004d0 0.5d0 ${s} ; efg
+  mkdir -p ../q0.0_T1.0_shuffled
+  awk -v seed=${s} -f ${root}/config/shuffle.awk TRAJFF > ../q0.0_T1.0_shuffled/TRAJFF
+  ( cd ../q0.0_T1.0_shuffled && efg )
+  local q ; for q in ${QAS} ; do mkdir -p ../q${q}_T1.0 ; cp CONTFF ../q${q}_T1.0/POSFF ; done
+  mkdir -p ../q0.0_T0.5 && cp CONTFF ../q0.0_T0.5/POSFF && cd ../q0.0_T0.5
+  md equil 0.0 0.5 rvf 150000 0 0.004d0 0.1d0 ${s}
+  md prod  0.0 0.5 rvf 100000 $(( 100000 / NCONF )) 0.004d0 0.5d0 ${s} ; efg
+  is 0.0 q0.0_T0.5
+  cd ../q0.0_T1.0 && is 0.0 q0.0_T1.0
+  # --- charges acting on the dynamics
+  for q in ${QAS} ; do
+    cd ${d}/q${q}_T1.0
+    md equil ${q} 1.0 rvf 8000 0 0.004d0 0.1d0 ${s}
+    md prod  ${q} 1.0 rvf 10000 $(( 10000 / NCONF )) 0.004d0 0.5d0 ${s} ; efg
+    is ${q} q${q}_T1.0
+  done
+}
+is () {
+  mkdir -p ../$2_IS && cp TRAJFF ../$2_IS/ && cd ../$2_IS
+  opt $1 ; mv TRAJFF TRAJFF_liquid ; mv ISCFF TRAJFF ; efg ; rm -f TRAJFF_liquid
+}
+if [ "$1" = "efg" ] ; then
+  for f in ${root}/outputs/s*/*/TRAJFF.xz ; do
+    d=${out}/$(basename $(dirname $(dirname ${f})))/$(basename $(dirname ${f}))
+    mkdir -p ${d} && xz -dc ${f} > ${d}/TRAJFF && ( cd ${d} && efg )
+  done
+  exit
+fi
+for s in ${SEEDS} ; do ( one_seed ${s} ) & done ; wait
+echo "done : ${out}"
