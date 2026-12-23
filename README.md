@@ -12,7 +12,8 @@ Documentation
 [Mots-clés, unités, valeurs par défaut et fichiers](https://filipevasconcelos.github.io/mdff/)
 (sources dans le dossier `docs/`).
 
-Algorithmes tels qu'ils sont programmés, avec leurs références : `doc/mdff.tex`
+Algorithmes tels qu'ils sont programmés, avec leurs références :
+[doc/mdff.pdf](doc/mdff.pdf). À recompiler après une modification de `doc/mdff.tex`
 (`cd doc ; pdflatex mdff ; bibtex mdff ; pdflatex mdff ; pdflatex mdff`).
 
 Installation des dépendances (Ubuntu / Debian)
