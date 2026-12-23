@@ -64,5 +64,8 @@ ex24: liquid argon (Rahman 1964) : MSD and VACF on the fly (lmsd, lvacf),
 ex25: relaxation of a distorted fcc argon crystal : positions (lbfgs, sastry), then
       positions + cell (m1qn3, optvar = 'all'), lattice parameter (same as mdff23 ex25)
 
+ex26: fcc copper, Morse potential (Girifalco and Weizer 1959) : lattice parameter and
+      cohesive energy (optvar = 'all'), MD at 300 K (same as mdff23 ex26)
+
 ex27: amorphous silica, at 2.20 g/cm3 or at P = 0 (648 ions, CHIK potential) : quench of the liquid from 4000 K
       to 300 K, g(r), coordination, U(T) and P(T) (same as mdff23 ex27)

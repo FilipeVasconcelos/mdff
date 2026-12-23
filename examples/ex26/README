@@ -1,0 +1,43 @@
+Example 26: fcc copper with the Morse potential of Girifalco and Weizer (1959)
+
+  V(r) = eps [ exp(-2 rho (r - sigma)) - 2 exp(-rho (r - sigma)) ]
+
+eps = D = 0.3429 eV, sigma = r0 = 2.866 A, rho = alpha = 1.3588 A^-1 :
+L. A. Girifalco and V. G. Weizer, Phys. Rev. 114, 687 (1959), fitted on the lattice
+parameter (3.615 A), the cohesive energy (3.49 eV/atom) and the compressibility of Cu.
+The potential is cut at 8.5 A without shift. 500 atoms (5x5x5 fcc cells).
+
+Two runs :
+  run_opt : distorted crystal (a = 3.70 A, atoms displaced by ~0.05 A, config/TRAJFF),
+            positions and cell relaxed with m1qn3 (optalgo = 'm1qn3', optvar = 'all')
+  run_md  : relaxed fcc crystal (config/POSFF), 2 ps of velocity rescaling at 300 K,
+            then 4 ps of NVE (nve-vv, dt = 2 fs)
+
+Keywords : lmorse (&controltag), epsmor, sigmamor, rhomor (&non_bondedtag, matrices (it,jt), symmetric)
+
+Outputs :
+  run_opt/ISTHFF, ISCFF : relaxed energy, pressure (eV/A^3) and structure
+  run_md/OSZIFF, ene    : t(ps) T(K) Etot(eV) Htot(eV) P(GPa) V(A^3)
+  md.png                : T and P along the MD, Etot during the NVE part
+  a summary printed at the end of ./run
+
+What to look at :
+  - run_opt : a = 3.6113 A and Ecoh = 3.533 eV/atom, P = 0 : close to the experimental
+    values used in the fit (the cut-off at 8.5 A and the sums of Girifalco and Weizer
+    differ slightly)
+  - run_md  : T fluctuates around 300 K, P ~ 1.4 GPa (thermal pressure : the volume is
+    the one of the crystal at 0 K) ; Etot fluctuates by ~2e-4 eV/atom without drift
+  - the two codes give the same relaxed crystal (1e-8 eV/atom) ; the MD runs start
+    from different random velocities : same averages within the statistical error.
+    With identical trajectories (POSFF with velocities, temp 0) OSZIFF is identical.
+
+same example as mdff23 examples/ex26
+
+more details in config/ :
+control_opt.F
+control_md.F
+TRAJFF
+POSFF
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
