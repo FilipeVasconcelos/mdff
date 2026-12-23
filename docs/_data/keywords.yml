@@ -573,7 +573,7 @@
   defaut: "1.0"
   forme: "mass = m1 m2 …"
   unite: "u"
-  role: "Masse atomique de chaque type d'ion, dans l'ordre des types de POSFF."
+  role: "Masse atomique de chaque type d'ion, dans l'ordre des types de POSFF (de ISCFF pour les [vibrations](vibrations.html))."
   exemples: [ex24, ex25, ex27]
 - id: ctrunc
   nom: ctrunc
@@ -1239,7 +1239,7 @@
   section: vibtag
   type: réel
   defaut: "1.0"
-  unite: "même unité que les fréquences"
+  unite: "(eV/u)^1/2/Å, comme les fréquences"
   role: "Largeur des intervalles de la densité d'états."
   exemples: [ex05]
 - id: omegamax
@@ -1249,7 +1249,7 @@
   section: vibtag
   type: réel
   defaut: "100.0"
-  unite: "même unité que les fréquences"
+  unite: "(eV/u)^1/2/Å, comme les fréquences"
   role: "Fréquence maximale de la densité d'états."
   exemples: [ex05]
 - id: lwrite_vectff

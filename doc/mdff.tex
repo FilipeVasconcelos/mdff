@@ -667,28 +667,33 @@ Eq.~\ref{eq:nmlj} (\src{vib.f90}). For $i\neq j$,
 and the diagonal blocks follow from the translational invariance,
 $H_{ia,ib}=-\sum_{j\neq i}H_{ia,jb}$. The configurations must be local minima.
 
-\paragraph{Modes (\kw{vib})} The $3N$ eigenvalues $\lambda_m$ are obtained with LAPACK. The
-frequencies are $\omega_m=\sqrt{\lambda_m}$: \emph{the masses are not included}, the
-results are those of a system of unit masses. The first three modes are the
-translations.
+\paragraph{Modes (\kw{vib})} The dynamical matrix is the Hessian divided by the masses,
+\begin{equation}
+ D_{ia,jb}=\frac{H_{ia,jb}}{\sqrt{m_im_j}}.
+\end{equation}
+Its $3N$ eigenvalues $\lambda_m$ are obtained with LAPACK, and the frequencies are
+$\omega_m=\sqrt{\lambda_m}$, in the internal unit
+$(\mathrm{eV}/\mathrm{u})^{1/2}\,\mbox{\AA}^{-1}$: $\omega/2\pi$ in THz is $15.6333\,\omega$. If the
+masses are not given they are equal to one. The displacement of the atom $i$ in the mode of
+normalised eigenvector $\mathbf{e}$ is $\mathbf{e}_i/\sqrt{m_i}$. The first three modes are
+the translations.
 
 \paragraph{Band structure and density of states (\kw{vib+band}, \kw{vib+dos})} Each
 atom $p$ of the primitive cell must be declared as a type, even when several of them are
 of the same species: all the types have then the same number of atoms, $N_c$, which is the
 number of primitive cells in the supercell. The dynamical matrix is
 \begin{equation}
- D_{pa,qb}(\kk)=\frac{1}{N_c}\sum_{i\in p}\sum_{j\in q}H_{ia,jb}\,
+ D_{pa,qb}(\kk)=\frac{1}{N_c\sqrt{m_pm_q}}\sum_{i\in p}\sum_{j\in q}H_{ia,jb}\,
  e^{i\kk\cdot(\rr_j-\rr_i)},
 \end{equation}
 with $\rr_j-\rr_i$ the minimum image. The sum includes the diagonal blocks of the Hessian ($i=j$, $p=q$),
 which contain the interactions with all the types. This matrix is Hermitian, and
 an inversion centre is not needed. With one atom in the primitive cell it becomes
 \begin{equation}
- D_{ab}(\kk)=-\frac{2}{N}\sum_i\sum_{j\neq i}H_{ia,jb}\,\sin^2\left(\frac{\kk\cdot\rr_{ij}}{2}\right).
+ D_{ab}(\kk)=-\frac{2}{Nm}\sum_i\sum_{j\neq i}H_{ia,jb}\,\sin^2\left(\frac{\kk\cdot\rr_{ij}}{2}\right).
 \end{equation}
 It is diagonalised along a line of the reciprocal space, or on a mesh of
-$(\kw{nkphon}+1)^3$ points. The masses are not included, as above: with
-different masses the frequencies are not the physical ones. In the band structure an
+$(\kw{nkphon}+1)^3$ points. In the band structure an
 imaginary frequency is written as a negative number. The density of states is normalised to one.
 
 \paragraph{Vibrational free energy (\kw{vib+fvib})} The harmonic term
@@ -703,7 +708,8 @@ $m$ are drawn from a Gaussian distribution of width
 \begin{equation}
  \langle x_m^2\rangle=\frac{1+e^{-\omega_m/\kT}}{2\omega_m\left(1-e^{-\omega_m/\kT}\right)},
 \end{equation}
-Eq.~(11) of Ref.~\cite{JPCB.109.7245} with $\hbar=m=1$. This part is in development and not
+Eq.~(11) of Ref.~\cite{JPCB.109.7245} with $\hbar=k_B=1$; $x_m$ is the mass-weighted normal
+coordinate, and the atom $i$ moves by $x_m\,\mathbf{e}_i/\sqrt{m_i}$. This part is in development and not
 tested.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

@@ -172,7 +172,8 @@ END SUBROUTINE vib_check_tag
 ! ******************************************************************************
 SUBROUTINE vib_print_info(kunit)
 
-  USE control,                  ONLY :  calc 
+  USE constants,                ONLY :  time_unit , tpi
+  USE control,                  ONLY :  calc , lreduced
   USE config,                   ONLY :  natm , ntype
 
   implicit none
@@ -207,6 +208,11 @@ SUBROUTINE vib_print_info(kunit)
     if ( lwrite_vectff )  & 
                       WRITE ( kunit ,'(a)')       'save eingenvectors                    : VECTFF'
                       blankline(kunit)
+    if ( .not. lreduced ) then
+                      WRITE ( kunit ,'(a)')       'frequencies omega in ( eV / amu )^1/2 / angstrom ( masses : tag mass of fieldtag )'
+                      WRITE ( kunit ,'(a,f12.6)') 'omega / 2pi in THz = omega x          : ', time_unit / tpi
+                      blankline(kunit)
+    endif
   endif
 
 
@@ -231,7 +237,7 @@ SUBROUTINE vib_main
                                         kunit_DOSFF , kunit_MODFF, kunit_DOSKFF , kunit_IBZKPTFF
   USE thermodynamic,            ONLY :  u_tot , pressure_tot , calc_thermo
   USE cell,                     ONLY :  lattice , dirkar
-  USE field,                    ONLY :  field_init 
+  USE field,                    ONLY :  field_init , mass
   USE engforce_driver,          ONLY :  engforce
   USE time,                     ONLY :  vibtimetot , diaghessiantimetot
   USE kspace,                   ONLY :  kmesh , kpoint_sum_init_BZ
@@ -291,6 +297,11 @@ SUBROUTINE vib_main
   CALL field_init
   CALL typeinfo_init
 
+  if ( ANY ( mass ( 1 : ntype ) .le. 0.0_dp ) ) then
+    io_node WRITE ( stderr , '(a)' ) 'ERROR in vib module : the masses must be > 0'
+    STOP
+  endif
+
   ! ======================================================
   ! allocate main quantities hessian, eigenvalues arrays
   ! ======================================================
@@ -344,6 +355,11 @@ SUBROUTINE vib_main
     !  real space dos: 3N modes
     ! ===========================
     if (calc.ne.'vib+band'.and.calc.ne.'vib+dos') then
+
+      ! ===========================================
+      !  dynamical matrix : H_ij / sqrt ( m_i m_j )
+      ! ===========================================
+      CALL mass_weight ( hess )
 
       ! ===========================
       !  diagonalisation of hess
@@ -1054,6 +1070,42 @@ SUBROUTINE hessian ( hess )
 
 END SUBROUTINE hessian
 
+! *********************** SUBROUTINE mass_weight *******************************
+!
+! hessian => dynamical matrix of the supercell : H_ia,jb / sqrt ( m_i m_j )
+! The eigenvalues are omega^2. The displacement of the atom i in a mode of
+! eigenvector e is e_i / sqrt ( m_i )
+!
+! ******************************************************************************
+SUBROUTINE mass_weight ( hess )
+
+  USE config,           ONLY :  natm , itype
+  USE field,            ONLY :  mass
+
+  implicit none
+
+  ! global
+  real(kind=dp) , intent (inout) :: hess ( 3 * natm , 3 * natm )
+  ! local
+  integer       :: ia , a , i , j
+  real(kind=dp) :: sqinv ( 3 * natm )
+
+  do ia = 1 , natm
+    do a = 0 , 2
+      sqinv ( ia + a * natm ) = 1.0_dp / SQRT ( mass ( itype ( ia ) ) )
+    enddo
+  enddo
+
+  do j = 1 , 3 * natm
+    do i = 1 , 3 * natm
+      hess ( i , j ) = hess ( i , j ) * sqinv ( i ) * sqinv ( j )
+    enddo
+  enddo
+
+  return
+
+END SUBROUTINE mass_weight
+
 ! *********************** SUBROUTINE fvibcalc **********************************
 !
 ! This program reads in the vibrational frequencies and calculates
@@ -1204,7 +1256,8 @@ END SUBROUTINE fvibcalc
 SUBROUTINE generate_modes ( deig , hess , kunit )
 
   USE constants,                ONLY :  dzero
-  USE config,                   ONLY :  system , natm , ntype , rx , ry , rz , atype , atypei , natmi , simu_cell
+  USE config,                   ONLY :  system , natm , ntype , rx , ry , rz , atype , atypei , natmi , itype , simu_cell
+  USE field,                    ONLY :  mass
 
   implicit none
 
@@ -1216,7 +1269,7 @@ SUBROUTINE generate_modes ( deig , hess , kunit )
   integer :: ia , igconf , it  , i , j
   real(kind=dp), dimension(:), allocatable :: rrx , rry , rrz
   real(kind=dp), dimension(:), allocatable :: qx , qxd , xsq
-  real(kind=dp) :: dexpo, omeg, G1
+  real(kind=dp) :: dexpo, omeg, G1, sqinv
 
   allocate( rrx ( natm ) , rry ( natm ) , rrz ( natm ) )
   allocate( qx ( 3 * natm ) , qxd ( 3 * natm ) , xsq ( 3 * natm ) )  ! normal coordinates
@@ -1274,14 +1327,16 @@ SUBROUTINE generate_modes ( deig , hess , kunit )
       ! ==========================
       ! inverse transformations 
       ! to get cartesian coordinates
+      ! ( displacement = eigenvector / sqrt ( m ) )
       ! ==========================
       rrx = 0.0_dp
       rry = 0.0_dp
       rrz = 0.0_dp
       do ia = 1 , natm
-          rrx(ia) = rrx(ia) + hess(ia           ,imod) * qxd(imod)
-          rry(ia) = rry(ia) + hess(ia + natm    ,imod) * qxd(imod)
-          rrz(ia) = rrz(ia) + hess(ia + 2 * natm,imod) * qxd(imod)
+          sqinv = 1.0_dp / SQRT ( mass ( itype ( ia ) ) )
+          rrx(ia) = rrx(ia) + hess(ia           ,imod) * qxd(imod) * sqinv
+          rry(ia) = rry(ia) + hess(ia + natm    ,imod) * qxd(imod) * sqinv
+          rrz(ia) = rrz(ia) + hess(ia + 2 * natm,imod) * qxd(imod) * sqinv
       enddo
 
       ! ===========================================================
@@ -1413,21 +1468,20 @@ END SUBROUTINE dynmat_pairs
 ! *********************** SUBROUTINE dynmat ************************************
 !
 ! dynamical matrix at the wave vector k and its eigenvalues ( omega^2 ).
-! The masses are not included ( as in the rest of the module ).
 !
 ! p and q are two atoms of the primitive cell ( = two types ), Nc the number of
 ! primitive cells in the supercell :
 !
-!  D_pa,qb (k) = 1/Nc sum_{i in p} sum_{j in q} H_ia,jb exp( i k.( r_j - r_i ) )
+!  D_pa,qb (k) = 1/(Nc sqrt(m_p m_q)) sum_{i in p} sum_{j in q} H_ia,jb exp( i k.( r_j - r_i ) )
 !
 ! The term i = j ( p = q ) is the diagonal block of the hessian,
 ! H_ia,ib = - sum_{j/=i} H_ia,jb : each pair gives its phase to the block p,q and
-! removes H_ia,jb from the block p,p. With one atom in the primitive cell this
-! is the usual - 2/N sum H sin^2( k.r/2 ).
+! removes H_ia,jb from the block p,p. The masses are applied at the end. With one atom in the primitive cell this
+! is the usual - 2/(N m) sum H sin^2( k.r/2 ).
 !
 ! D is hermitian, a crystal without inversion symmetry is possible.
 !
-! [in]  hess  : hessian matrix
+! [in]  hess  : hessian matrix ( without the masses )
 ! [in]  k     : wave vector ( cartesian , with 2pi )
 ! [in]  npair , ipair , rpair : see dynmat_pairs
 ! [in]  n     : 3 * ntype
@@ -1437,6 +1491,7 @@ END SUBROUTINE dynmat_pairs
 SUBROUTINE dynmat ( hess , k , npair , ipair , rpair , n , ww )
 
   USE config,           ONLY :  natm , itype , ntype
+  USE field,            ONLY :  mass
 
   implicit none
 
@@ -1448,7 +1503,7 @@ SUBROUTINE dynmat ( hess , k , npair , ipair , rpair , n , ww )
   real(kind=dp) , intent (in)  :: rpair ( 3 , npair )
   real(kind=dp) , intent (out) :: ww ( n )
   ! local
-  integer          :: ip , ia , ja , a , b , si , sj
+  integer          :: ip , ia , ja , it , jt , a , b , si , sj
   integer*4        :: info , lwork
   real(kind=dp)    :: kr , hab , sphase , cosm1 , sinkr
   real(kind=dp)    :: dre ( n , n ) , dim ( n , n )
@@ -1488,6 +1543,12 @@ SUBROUTINE dynmat ( hess , k , npair , ipair , rpair , n , ww )
 
   ! natm / ntype = number of primitive cells
   dk = CMPLX ( dre , dim , kind = dp ) * REAL ( ntype , kind = dp ) / REAL ( natm , kind = dp )
+
+  do jt = 1 , ntype
+    do it = 1 , ntype
+      dk ( 3*it-2 : 3*it , 3*jt-2 : 3*jt ) = dk ( 3*it-2 : 3*it , 3*jt-2 : 3*jt ) / SQRT ( mass ( it ) * mass ( jt ) )
+    enddo
+  enddo
 
   lwork = 2 * n
   CALL ZHEEV ( 'N' , 'U' , n , dk , n , ww , work , lwork , rwork , info )
