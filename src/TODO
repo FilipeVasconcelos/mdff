@@ -38,7 +38,6 @@ engforce_driver.f90
 
 ewald.f90
 * multipole_ES : make it more condensed
-* surface contribution (lsurf) : check it
 * the electric field is not in the output unit, it keeps the internal units
   because of induced_moment. Make dipole, polarisation and electric field more
   coherent

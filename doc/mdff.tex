@@ -446,7 +446,14 @@ vacuum. Without it the boundary conditions are those of a conductor
  \EE_i^{surf}=-\frac{4\pi}{3V}\mathbf{M},\qquad
  \mathbf{M}=\sum_i\left(q_i\rr_i+\muv_i\right).
 \end{equation}
-The corresponding forces and stress are not programmed yet.
+The forces are $\ff_i=q_i\EE_i^{surf}$, there is no contribution to the EFG, and the stress is
+\begin{equation}
+ \tau^{surf}_{ab}=\frac{1}{V}\left[U_{surf}\,\delta_{ab}
+ -\frac{2\pi}{3V}\left(M_aM^q_b+M_bM^q_a\right)\right],\qquad
+ \mathbf{M}^q=\sum_iq_i\rr_i .
+\end{equation}
+$\mathbf{M}$ jumps when a charge which crosses the boundary of the cell is folded back on the
+other side: this term is meant for crystals, not for liquids.
 
 \subsubsection{Choice of the parameters}
 With \kw{lautoES}, $\alpha$ and $k_{max}$ are calculated from the requested
