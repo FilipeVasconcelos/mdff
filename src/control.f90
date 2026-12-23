@@ -82,8 +82,8 @@ MODULE control
   ! algorithm for long-range calculation
   ! =====================================================
   character(len=60), SAVE :: longrange        !< algorithm for long-range interaction  
-  character(len=60), SAVE :: longrange_allowed(2) 
-  data longrange_allowed / 'ewald' , 'direct' /
+  character(len=60), SAVE :: longrange_allowed(1) 
+  data longrange_allowed / 'ewald' /
 
   ! =====================================================
   !   algorithm for gaussian distribution 

@@ -36,7 +36,6 @@ MODULE coulomb
   USE constants,                        ONLY :  dp 
   USE config,                           ONLY :  ntypemax 
   USE kspace,                           ONLY :  kmesh
-  USE rspace,                           ONLY :  rmesh
   USE io,                               ONLY :  ionode, stdin, stdout, ioprintnode
   USE tensors_rk,                       ONLY :  interaction_dd
   USE mpimdff
@@ -57,10 +56,6 @@ MODULE coulomb
   real(kind=dp)    :: dip      ( ntypemax , 3 )        !< dipoles 
   real(kind=dp)    :: quad     ( ntypemax , 3 , 3 )    !< quadrupoles
   real(kind=dp)    :: quad_nuc ( ntypemax )            !< quadrupolar moment nucleus NMR
-
-  ! direct sum
-  integer          :: ncelldirect                      !< number of cells  in the direct summation
-  TYPE ( rmesh )   :: rm_coul                          !< real space mesh ( see rspace.f90 )
 
  ! THOLE FUNCTION RELATED
   integer      , dimension (:) , allocatable :: pair_thole
@@ -157,8 +152,6 @@ SUBROUTINE coulomb_default_tag
   !  default values
   ! =================
 
-  ! direct convergence
-  ncelldirect   =  2
   ! ewald convergence
   kES(1)        = 10
   kES(2)        = 10
@@ -304,16 +297,6 @@ SUBROUTINE coulomb_print_info ( kunit )
     endif
     blankline(kunit)
     ! =================================
-    !         Direct Summation
-    ! =================================
-    if ( longrange .eq. 'direct' )  then
-      WRITE ( kunit ,'(a)')           'direct summation'
-      WRITE ( kunit ,'(a)')           'cubic cutoff in real space'
-      WRITE ( kunit ,'(a,i10)')       '-ncelldirect ... ncelldirect     = ',ncelldirect
-      WRITE ( kunit ,'(a,i10)')       'total number of cells            = ',( 2 * ncelldirect + 1 ) ** 3
-      WRITE ( kunit ,'(a,f10.5)')     'radial cutoff                    = ',cutlongrange
-    endif
-    ! =================================
     !         Ewald Summation
     ! =================================
     if ( longrange .eq. 'ewald' )  then
@@ -422,13 +405,12 @@ SUBROUTINE initialize_coulomb
 
   USE config,   ONLY  : natm , natmi , ntype , qia , itype
   USE control,  ONLY  : longrange
-  USE rspace,   ONLY  : direct_sum_init
   USE kspace,   ONLY  : kpoint_sum_init , kpoint_sum_init_BZ
 
   implicit none
 
   ! local
-  integer :: nk , ncmax , j , k
+  integer :: nk , j , k
 
   allocate ( ef_t ( 3 , natm ) )
   allocate ( efg_t ( 3 , 3 , natm ) )
@@ -439,18 +421,6 @@ SUBROUTINE initialize_coulomb
   efg_t       = 0.0_dp
   dipia_ind_t = 0.0_dp
   mu_t        = 0.0_dp
-
-  ! ============
-  !  direct sum
-  ! ============
-  if ( longrange .eq. 'direct' ) then
-   rm_coul%meshlabel='rm_coul'
-   ncmax = ( 2 * ncelldirect + 1 ) ** 3
-   rm_coul%ncmax=ncmax
-   rm_coul%ncell=ncelldirect
-   allocate( rm_coul%boxxyz( 3 , ncmax ) , rm_coul%lcell( ncmax ) , rm_coul%rr ( ncmax ) )
-   CALL direct_sum_init ( rm_coul )
-  endif
 
   ! ============
   !  ewald sum
@@ -509,13 +479,6 @@ SUBROUTINE finalize_coulomb
   deallocate ( dipia_ind_t )
   deallocate ( mu_t )
   deallocate ( theta_t )
-
-  ! ============
-  !  direct sum
-  ! ============
-  if ( longrange .eq. 'direct' ) then
-    deallocate( rm_coul%boxxyz , rm_coul%lcell , rm_coul%rr )
-  endif
 
   ! ============
   !  ewald sum
