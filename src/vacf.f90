@@ -39,7 +39,7 @@ MODULE vacf
   real(kind=dp)    :: tdifmax
 
   integer             :: tvacf , t0 
-  integer             :: ntdif         !< number of lags ( 0 .. tdifmax / dtime )
+  integer             :: ntdif         ! number of lags ( 0 .. tdifmax / dtime )
   real(kind=dp)    :: dtime 
 
   integer , dimension (:) , allocatable :: ttv0                           ! t0max

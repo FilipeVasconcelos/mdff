@@ -50,8 +50,7 @@ MODULE polarizability
 CONTAINS
 
 ! *********************** SUBROUTINE pola_init ***********************************
-!> \brief
-!! initialisation of main parameters
+! initialisation of main parameters
 ! ******************************************************************************
 SUBROUTINE pola_init
 

@@ -78,14 +78,10 @@
 !c     <http://www.gnu.org/licenses/>.
 !c
 !c-----------------------------------------------------------------------
-!> \brief
-!! M1QN3 subroutine
-!> \author
-!! Jean Charles Gilbert, Claude Lemarechal, INRIA.
-!> \date
-!! October 2009
-!> \version
-!! Version 3.3
+! M1QN3 subroutine
+! author : Jean Charles Gilbert, Claude Lemarechal, INRIA.
+! date : October 2009
+! version : Version 3.3
 
 subroutine m1qn3 (simul,prosca,ctonb,ctcab,n,x,f,g,dxmin,df1,epsg,normtype,impres,iom,imode,omode,niter,nsim,iz,dz,ndz,reverse,indic,izs,rzs,dzs)
 

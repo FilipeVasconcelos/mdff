@@ -32,12 +32,9 @@ MODULE tt_damp
 CONTAINS
 
 ! *********************** SUBROUTINE get_TT_damp *******************************
-!> \brief
-!!  
-!> \author
-!! FMV
-!> \date 
-!! February 2014
+!
+! author : FMV
+! date : February 2014
 ! ******************************************************************************
 SUBROUTINE get_TT_damp 
 
@@ -58,12 +55,9 @@ SUBROUTINE get_TT_damp
 END SUBROUTINE get_TT_damp
 
 ! *********************** SUBROUTINE TT_damping_functions **********************
-!> \brief
-!! Tang-Toennies damping function
-!> \author
-!! FMV
-!> \date 
-!! February 2014
+! Tang-Toennies damping function
+! author : FMV
+! date : February 2014
 ! ******************************************************************************
 SUBROUTINE TT_damping_functions(b,c,r,f,fd,order)
 

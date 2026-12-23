@@ -40,8 +40,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE pim
 
@@ -54,12 +53,12 @@ MODULE pim
 
   implicit none
 
-!  logical, SAVE     :: lwrite_dip_wfc    !< write dipoles from wannier centers to file
-!  logical, SAVE     :: lwrite_dip        !< write dipoles 
-!  logical, SAVE     :: lwrite_quad       !< write quadrupoles to QUADFF
-!  logical, SAVE     :: lwrite_efg        !< write electric field gradient to EFGALL
-!  logical, SAVE     :: lwrite_ef         !< write electric field s to EFALL
-  logical, SAVE     :: ldip_wfc          !< calculate electrostatic contribution from dipolar momemt coming from wfc
+!  logical, SAVE     :: lwrite_dip_wfc    ! write dipoles from wannier centers to file
+!  logical, SAVE     :: lwrite_dip        ! write dipoles 
+!  logical, SAVE     :: lwrite_quad       ! write quadrupoles to QUADFF
+!  logical, SAVE     :: lwrite_efg        ! write electric field gradient to EFGALL
+!  logical, SAVE     :: lwrite_ef         ! write electric field s to EFALL
+  logical, SAVE     :: ldip_wfc          ! calculate electrostatic contribution from dipolar momemt coming from wfc
 
 
   ! ============================================================  
@@ -67,44 +66,43 @@ MODULE pim
   ! ============================================================  
 
   ! type dependent properties
-  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    !< dipole     polarizability if ldip_polar( it ) = .true. 
-  real(kind=dp)    :: poldip_iso ( ntypemax )          !< isotropic dipole polarizability if ldip_polar( it ) = .true.
-  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )!< quadrupole polarizability if lquad_polar( it ) = .true.
-  real(kind=dp)    :: polquad_iso ( ntypemax )         !< isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    ! dipole     polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: poldip_iso ( ntypemax )          ! isotropic dipole polarizability if ldip_polar( it ) = .true.
+  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )! quadrupole polarizability if lquad_polar( it ) = .true.
+  real(kind=dp)    :: polquad_iso ( ntypemax )         ! isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
 
 
   ! =====================================================
   !                 polarizability  
   ! =====================================================  
   real(kind=dp)    :: omegakO
-  real(kind=dp)    :: conv_tol_ind                                   !< convergence tolerance of the scf induced dipole calculation
-  integer          :: min_scf_pol_iter                               !< 
-  integer          :: max_scf_pol_iter                               !< 
-  integer          :: extrapolate_order                              !< 
-  logical          :: ldip_polar   ( ntypemax )                          !< induced moment from pola. Is this type of ion polarizable ?
-  logical          :: ldip_damping ( ntypemax , ntypemax , ntypemax) !< dipole damping 
-  real(kind=dp)    :: pol_damp_b ( ntypemax, ntypemax,ntypemax )     !< dipole damping : parameter b [length]^-1
-  real(kind=dp)    :: pol_damp_c ( ntypemax, ntypemax,ntypemax )     !< dipole damping : parameter c no units
-  integer          :: pol_damp_k ( ntypemax, ntypemax,ntypemax )     !< dipole damping : Tang-Toennies function order
-  logical          :: lquad_polar    ( ntypemax )                    !< induced quadrupole from pola
+  real(kind=dp)    :: conv_tol_ind                                   ! convergence tolerance of the scf induced dipole calculation
+  integer          :: min_scf_pol_iter                               ! 
+  integer          :: max_scf_pol_iter                               ! 
+  integer          :: extrapolate_order                              ! 
+  logical          :: ldip_polar   ( ntypemax )                          ! induced moment from pola. Is this type of ion polarizable ?
+  logical          :: ldip_damping ( ntypemax , ntypemax , ntypemax) ! dipole damping 
+  real(kind=dp)    :: pol_damp_b ( ntypemax, ntypemax,ntypemax )     ! dipole damping : parameter b [length]^-1
+  real(kind=dp)    :: pol_damp_c ( ntypemax, ntypemax,ntypemax )     ! dipole damping : parameter c no units
+  integer          :: pol_damp_k ( ntypemax, ntypemax,ntypemax )     ! dipole damping : Tang-Toennies function order
+  logical          :: lquad_polar    ( ntypemax )                    ! induced quadrupole from pola
 
 
-  character(len=4) :: algo_ext_dipole                  !< set the algorithm used to get induced moments from polarization 
+  character(len=4) :: algo_ext_dipole                  ! set the algorithm used to get induced moments from polarization 
   character(len=4) :: algo_ext_dipole_allowed(2)
   data                algo_ext_dipole_allowed       / 'poly','aspc'/
 
-  character(len=11) :: algo_moment_from_pola            !< set the algorithm used to get induced moments from polarization 
-  character(len=11) :: algo_moment_from_pola_allowed(6) !< set the algorithm used to get induced moments from polarization 
-  data                 algo_moment_from_pola_allowed / 'scf' , 'scf_kO_v1' , 'scf_kO_v2' , 'scf_kO_v3' , 'scf_kO_v4_1' , 'scf_kO_v4_2'/  !! scf ( self consistent ) 
+  character(len=11) :: algo_moment_from_pola            ! set the algorithm used to get induced moments from polarization 
+  character(len=11) :: algo_moment_from_pola_allowed(6) ! set the algorithm used to get induced moments from polarization 
+  data                 algo_moment_from_pola_allowed / 'scf' , 'scf_kO_v1' , 'scf_kO_v2' , 'scf_kO_v3' , 'scf_kO_v4_1' , 'scf_kO_v4_2'/  ! scf ( self consistent ) 
   
-  integer          :: lwfc     ( ntypemax )            !< moment from wannier centers 
-  real(kind=dp)    :: rcut_wfc                         !< radius cut-off for WFs searching
+  integer          :: lwfc     ( ntypemax )            ! moment from wannier centers 
+  real(kind=dp)    :: rcut_wfc                         ! radius cut-off for WFs searching
 
 CONTAINS
 
 ! *********************** SUBROUTINE field_default_tag *************************
-!> \brief
-!! set default values to field tags
+! set default values to field tags
 ! ******************************************************************************
 SUBROUTINE pim_default_tag
 
@@ -145,8 +143,7 @@ END SUBROUTINE pim_default_tag
 
 
 ! *********************** SUBROUTINE field_check_tag ***************************
-!> \brief
-!! check field tag values
+! check field tag values
 ! ******************************************************************************
 SUBROUTINE pim_check_tag
 
@@ -227,8 +224,7 @@ SUBROUTINE pim_check_tag
 END SUBROUTINE pim_check_tag
 
 ! *********************** SUBROUTINE field_init ********************************
-!> \brief
-!! force field initialisation
+! force field initialisation
 ! ******************************************************************************
 SUBROUTINE pim_init
 
@@ -245,8 +241,7 @@ SUBROUTINE pim_init
 END SUBROUTINE pim_init
 
 ! *********************** SUBROUTINE field_print_info **************************
-!> \brief
-!! print force field information to standard output
+! print force field information to standard output
 ! ******************************************************************************
 SUBROUTINE pim_print_info ( kunit , quiet )
 
@@ -256,16 +251,14 @@ END SUBROUTINE pim_print_info
 
 
 ! *********************** SUBROUTINE induced_moment_inner ****************************
-!> \brief
-!! this subroutine calculates the induced moment from the total Electric field and the
-!! polarizability tensor
-!! Basically used in the SCF loop to get induced_moment
-!! \f$ \mu_{i,\alpha} =  p_{i,\alpha,\beta} * E_{i,\beta} \f$
-!> \param[in]  f_ind_ext 
-!> \param[out] mu_ind induced electric dipole define at ion position 
-!> \note
-!! poldipia is the polarizability tensor
-!! algorithm by kO ( Kirill Okhotnikov ) afternoon of 28/10/14 
+! this subroutine calculates the induced moment from the total Electric field and the
+! polarizability tensor
+! Basically used in the SCF loop to get induced_moment
+! mu_{i,alpha} = sum_beta p_{i,alpha,beta} * E_{i,beta}
+! [in] f_ind_ext
+! [out] mu_ind : induced electric dipole define at ion position
+! note : poldipia is the polarizability tensor
+! algorithm by kO ( Kirill Okhotnikov ) afternoon of 28/10/14
 ! ******************************************************************************
 SUBROUTINE induced_moment_inner ( f_ind_ext , mu_ind , theta_ind )
 
@@ -384,15 +377,13 @@ SUBROUTINE induced_moment_inner ( f_ind_ext , mu_ind , theta_ind )
 END SUBROUTINE induced_moment_inner
 
 ! *********************** SUBROUTINE induced_moment ****************************
-!> \brief
-!! this subroutine calculates the induced moment from the total Electric field and the
-!! polarizability tensor
-!! Basically used in the SCF loop to get induced_moment
-!! \f$ \mu_{i,\alpha} =  p_{i,\alpha,\beta} * E_{i,\beta} \f$
-!> \param[in]  Efield electric field vector define at ion position 
-!> \param[out] mu_ind induced electric dipole define at ion position 
-!> \note
-!! poldipia is the polarizability tensor
+! this subroutine calculates the induced moment from the total Electric field and the
+! polarizability tensor
+! Basically used in the SCF loop to get induced_moment
+! mu_{i,alpha} = sum_beta p_{i,alpha,beta} * E_{i,beta}
+! [in] Efield : electric field vector define at ion position
+! [out] mu_ind : induced electric dipole define at ion position
+! note : poldipia is the polarizability tensor
 ! ******************************************************************************
 SUBROUTINE induced_moment ( Efield , mu_ind )
 
@@ -435,15 +426,13 @@ END SUBROUTINE induced_moment
 
 ! *********************** SUBROUTINE moment_from_pola_scf **********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf ( mu_ind , theta_ind , didpim ) 
@@ -698,15 +687,13 @@ END SUBROUTINE moment_from_pola_scf
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v1 ( mu_ind , theta_ind , didpim )
@@ -986,15 +973,13 @@ END SUBROUTINE moment_from_pola_scf_kO_v1
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v2 ( mu_ind , theta_ind , didpim ) 
@@ -1301,15 +1286,13 @@ END SUBROUTINE moment_from_pola_scf_kO_v2
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v3 ( mu_ind , theta_ind , didpim ) 
@@ -1631,15 +1614,13 @@ END SUBROUTINE moment_from_pola_scf_kO_v3
 
 ! *********************** SUBROUTINE moment_from_pola_scf_v4 **********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim ) 
@@ -1932,34 +1913,31 @@ END SUBROUTINE moment_from_pola_scf_kO_v4
 
 ! *********************** SUBROUTINE moment_from_WFc ***************************
 !
-!> \brief
-!!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
-!!  the listing of Wfc is done as for the verlet list
+!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
+!  the listing of Wfc is done as for the verlet list
 !
-!> \description  
-!!           wfc_point         : array of size natm+1 
-!!                               gives the starting and finishing index of array
-!!                               list for a given atom i
-!!                               jbegin = point(i)  jend = point(i+1) - 1
-!!           wfc_list          : index list of neighboring atoms
-!!
-!!  how to use it :
-!!                          do ia = 1, natm
-!!                            jbegin = wfc_point(i)
-!!                            jend = wfc_point(i+1) - 1
-!!                            do jvnl = jbegin , jend
-!!                              ja = wfc_list ( jvnl ) 
-!!                              then ia en ja are neighboors   
-!!                            enddo
-!!                          enddo
-!!
-!> \param[out] mu electric dipole 
+! description :
+!           wfc_point         : array of size natm+1
+!                               gives the starting and finishing index of array
+!                               list for a given atom i
+!                               jbegin = point(i)  jend = point(i+1) - 1
+!           wfc_list          : index list of neighboring atoms
 !
-!> \author
-!! FMV
+!  how to use it :
+!                          do ia = 1, natm
+!                            jbegin = wfc_point(i)
+!                            jend = wfc_point(i+1) - 1
+!                            do jvnl = jbegin , jend
+!                              ja = wfc_list ( jvnl )
+!                              then ia en ja are neighboors
+!                            enddo
+!                          enddo
 !
-!> \date 
-!! January 2013
+! [out] mu : electric dipole
+!
+! author : FMV
+!
+! date : January 2013
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_WFc ( mu )
@@ -2141,13 +2119,10 @@ END SUBROUTINE moment_from_WFc
 
 ! *********************** SUBROUTINE get_dipole_moments *************************
 !
-!> \brief
-!!  get dipole moments
-!> \author
-!! FMV
+!  get dipole moments
+! author : FMV
 !
-!> \date 
-!! February 2014
+! date : February 2014
 !
 ! ******************************************************************************
 SUBROUTINE get_dipole_moments ( mu , theta , didpim )

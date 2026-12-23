@@ -23,18 +23,18 @@ MODULE oxyde
 
   ! type structur pour l'element chimique 
   TYPE element
-    character(len=2)    :: elename         !< nom de l'element
-    real(kind=dp)       :: massele         !< mass atomic (amu)
-    integer             :: valence         !< nombre d'electrons de valence (pour le caclcul du nombre de bandes )
-    integer             :: numoxyd         !< correspond à la charge pour un champ de force "rigid ion"
+    character(len=2)    :: elename         ! nom de l'element
+    real(kind=dp)       :: massele         ! mass atomic (amu)
+    integer             :: valence         ! nombre d'electrons de valence (pour le caclcul du nombre de bandes )
+    integer             :: numoxyd         ! correspond à la charge pour un champ de force "rigid ion"
   END TYPE
 
   ! type structur pour l'oxyde 
   TYPE oxy
-    character(len=5)    :: nameox          !< label de l'oxyde ex: SiO2, Na2O
-    character(len=2)    :: ele_ox  ( 2 )   !< element de l'oxyde ex:Si , Na . le second est toujours l'oxygene
-    integer             :: nel_ox  ( 2 )   !< nombre d'ions par oxyde  
-    real(kind=dp)       :: relcon          !< relative concentration
+    character(len=5)    :: nameox          ! label de l'oxyde ex: SiO2, Na2O
+    character(len=2)    :: ele_ox  ( 2 )   ! element de l'oxyde ex:Si , Na . le second est toujours l'oxygene
+    integer             :: nel_ox  ( 2 )   ! nombre d'ions par oxyde  
+    real(kind=dp)       :: relcon          ! relative concentration
   END TYPE
 
   ! tableau de type element = tableau periodique  ( nelem_max = 57 )

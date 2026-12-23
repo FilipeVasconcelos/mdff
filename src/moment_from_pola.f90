@@ -41,8 +41,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE moment_from_pola 
 
@@ -72,13 +71,10 @@ CONTAINS
 
 ! *********************** SUBROUTINE get_dipole_moments *************************
 !
-!> \brief
-!!  get dipole moments
-!> \author
-!! FMV
+!  get dipole moments
+! author : FMV
 !
-!> \date 
-!! February 2014
+! date : February 2014
 !
 ! ******************************************************************************
 SUBROUTINE get_dipole_moments ( mu , theta , didpim )
@@ -226,15 +222,13 @@ END SUBROUTINE get_dipole_moments
 
 ! *********************** SUBROUTINE moment_from_pola_scf **********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf ( mu_ind , theta_ind , didpim ) 
@@ -599,34 +593,31 @@ END SUBROUTINE extrapolate_dipole_aspc
 
 ! *********************** SUBROUTINE moment_from_WFc ***************************
 !
-!> \brief
-!!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
-!!  the listing of Wfc is done as for the verlet list
+!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
+!  the listing of Wfc is done as for the verlet list
 !
-!> \description  
-!!           wfc_point         : array of size natm+1 
-!!                               gives the starting and finishing index of array
-!!                               list for a given atom i
-!!                               jbegin = point(i)  jend = point(i+1) - 1
-!!           wfc_list          : index list of neighboring atoms
-!!
-!!  how to use it :
-!!                          do ia = 1, natm
-!!                            jbegin = wfc_point(i)
-!!                            jend = wfc_point(i+1) - 1
-!!                            do jvnl = jbegin , jend
-!!                              ja = wfc_list ( jvnl ) 
-!!                              then ia en ja are neighboors   
-!!                            enddo
-!!                          enddo
-!!
-!> \param[out] mu electric dipole 
+! description :
+!           wfc_point         : array of size natm+1
+!                               gives the starting and finishing index of array
+!                               list for a given atom i
+!                               jbegin = point(i)  jend = point(i+1) - 1
+!           wfc_list          : index list of neighboring atoms
 !
-!> \author
-!! FMV
+!  how to use it :
+!                          do ia = 1, natm
+!                            jbegin = wfc_point(i)
+!                            jend = wfc_point(i+1) - 1
+!                            do jvnl = jbegin , jend
+!                              ja = wfc_list ( jvnl )
+!                              then ia en ja are neighboors
+!                            enddo
+!                          enddo
 !
-!> \date 
-!! January 2013
+! [out] mu : electric dipole
+!
+! author : FMV
+!
+! date : January 2013
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_WFc ( mu )
@@ -808,16 +799,14 @@ END SUBROUTINE moment_from_WFc
 
 
 ! *********************** SUBROUTINE induced_moment_inner ****************************
-!> \brief
-!! this subroutine calculates the induced moment from the total Electric field and the
-!! polarizability tensor
-!! Basically used in the SCF loop to get induced_moment
-!! \f$ \mu_{i,\alpha} =  p_{i,\alpha,\beta} * E_{i,\beta} \f$
-!> \param[in]  f_ind_ext 
-!> \param[out] mu_ind induced electric dipole define at ion position 
-!> \note
-!! poldipia is the polarizability tensor
-!! algorithm by kO ( Kirill Okhotnikov ) afternoon of 28/10/14 
+! this subroutine calculates the induced moment from the total Electric field and the
+! polarizability tensor
+! Basically used in the SCF loop to get induced_moment
+! mu_{i,alpha} = sum_beta p_{i,alpha,beta} * E_{i,beta}
+! [in] f_ind_ext
+! [out] mu_ind : induced electric dipole define at ion position
+! note : poldipia is the polarizability tensor
+! algorithm by kO ( Kirill Okhotnikov ) afternoon of 28/10/14
 ! ******************************************************************************
 SUBROUTINE induced_moment_inner ( f_ind_ext , mu_ind , theta_ind )
 
@@ -942,15 +931,13 @@ SUBROUTINE induced_moment_inner ( f_ind_ext , mu_ind , theta_ind )
 END SUBROUTINE induced_moment_inner
 
 ! *********************** SUBROUTINE induced_moment ****************************
-!> \brief
-!! this subroutine calculates the induced moment from the total Electric field and the
-!! polarizability tensor
-!! Basically used in the SCF loop to get induced_moment
-!! \f$ \mu_{i,\alpha} =  p_{i,\alpha,\beta} * E_{i,\beta} \f$
-!> \param[in]  Efield electric field vector define at ion position 
-!> \param[out] mu_ind induced electric dipole define at ion position 
-!> \note
-!! poldipia is the polarizability tensor
+! this subroutine calculates the induced moment from the total Electric field and the
+! polarizability tensor
+! Basically used in the SCF loop to get induced_moment
+! mu_{i,alpha} = sum_beta p_{i,alpha,beta} * E_{i,beta}
+! [in] Efield : electric field vector define at ion position
+! [out] mu_ind : induced electric dipole define at ion position
+! note : poldipia is the polarizability tensor
 ! ******************************************************************************
 SUBROUTINE induced_moment ( Efield , mu_ind )
 
@@ -993,7 +980,6 @@ SUBROUTINE induced_moment ( Efield , mu_ind )
 END SUBROUTINE induced_moment
 
 ! *********************** SUBROUTINE get_rmsd_mu ****************************
-!> \brief
 ! ***************************************************************************
 SUBROUTINE get_rmsd_mu ( rmsd , g0 , mu )
 
@@ -1028,19 +1014,17 @@ END SUBROUTINE get_rmsd_mu
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO_precond ***
 !
-!> \brief
-!! scf_kO_precond (old scf_kO_v1), algorithm of Kirill Okhotnikov (kO, 2014):
-!! the residual E - alpha^-1 mu is corrected by an inner loop on the short-range
-!! dipole-dipole field only ( induced_moment_inner, relaxation omegakO ).
-!!
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! scf_kO_precond (old scf_kO_v1), algorithm of Kirill Okhotnikov (kO, 2014):
+! the residual E - alpha^-1 mu is corrected by an inner loop on the short-range
+! dipole-dipole field only ( induced_moment_inner, relaxation omegakO ).
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! [out] mu_ind : induced electric dipole from polarizabilities
+!
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_precond ( mu_ind , theta_ind , didpim )
@@ -1326,18 +1310,16 @@ END SUBROUTINE moment_from_pola_scf_kO_precond
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO_precond_linmin ***
 !
-!> \brief
-!! scf_kO_precond_linmin (old scf_kO_v2), kO 2014: scf_kO_precond + line
-!! minimisation between two successive residuals ( find_min ).
-!!
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! scf_kO_precond_linmin (old scf_kO_v2), kO 2014: scf_kO_precond + line
+! minimisation between two successive residuals ( find_min ).
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! [out] mu_ind : induced electric dipole from polarizabilities
+!
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_precond_linmin ( mu_ind , theta_ind , didpim ) 
@@ -1649,18 +1631,16 @@ END SUBROUTINE moment_from_pola_scf_kO_precond_linmin
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc ***
 !
-!> \brief
-!! scf_kO_precond_linmin_aspc (old scf_kO_v3), kO 2014: scf_kO_precond_linmin
-!! started from the extrapolated ( ASPC ) dipoles.
-!!
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! scf_kO_precond_linmin_aspc (old scf_kO_v3), kO 2014: scf_kO_precond_linmin
+! started from the extrapolated ( ASPC ) dipoles.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! [out] mu_ind : induced electric dipole from polarizabilities
+!
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc ( mu_ind , theta_ind , didpim ) 
@@ -1989,15 +1969,13 @@ END SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc
 ! previous iterates ( find_min_ex ) ; scf_kO_linmin (old scf_kO_v4_2) : fixed
 ! point + line minimisation between two iterates ( find_min ). kO 2014.
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_history ( mu_ind , theta_ind , didpim ) 

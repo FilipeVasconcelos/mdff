@@ -24,15 +24,14 @@
 
 ! *********************** SUBROUTINE estimate_alpha ****************************
 !
-!> \brief
-!! This subroutine estimate the alpha parameter in the Ewald summation.
-!! This estimation is based on the cell size
+! This subroutine estimate the alpha parameter in the Ewald summation.
+! This estimation is based on the cell size
 !
-!> \param[in]  epsw relative error target
-!> \param[in]  rcut radial cut-off in the real space summation 
-!> \param[out] alpha alpha parameter in the Ewald summation  
+! [in] epsw : relative error target
+! [in] rcut : radial cut-off in the real space summation
+! [out] alpha : alpha parameter in the Ewald summation
 !
-!> \note
+! note :
 ! The parameter should be anyway optimised for each problem
 !
 ! ******************************************************************************
@@ -70,17 +69,16 @@ END SUBROUTINE estimate_alpha
 
 ! *********************** SUBROUTINE accur_ES_frenkel_smit *********************
 !
-!> \brief
-!! This subroutine estimate the alpha parameter and the number of cell 
-!! in reciprocal space to perform the Ewald summation.
-!! This estimation is adapted from frenkel and smit consideration 
+! This subroutine estimate the alpha parameter and the number of cell
+! in reciprocal space to perform the Ewald summation.
+! This estimation is adapted from frenkel and smit consideration
 !
-!> \param[in]  epsw relative error target
-!> \param[in]  rc radial cut-off in the real space summation 
-!> \param[out] alpha alpha parameter in the Ewald summation  
-!> \param[out] nc number of cells in reciprocal space 3D  
+! [in] epsw : relative error target
+! [in] rc : radial cut-off in the real space summation
+! [out] alpha : alpha parameter in the Ewald summation
+! [out] nc : number of cells in reciprocal space 3D
 !
-!> \note
+! note :
 ! The parameter should be anyway optimised for each problem
 !
 ! ******************************************************************************
@@ -127,15 +125,13 @@ END SUBROUTINE accur_ES_frenkel_smit
 
 ! *********************** SUBROUTINE distance_tab ******************************
 !
-!> \brief
-!! this subroutine calculates distance between atoms and 
-!! check if the smallest distance is not too small ( i.e < sigmaAA*0.001_dp) 
+! this subroutine calculates distance between atoms and
+! check if the smallest distance is not too small ( i.e < sigmaAA*0.001_dp)
 !
-!> \author
-!!  FMV
+! author : FMV
 !
-!> \history
-!! 01/03/13 : do not check distance to wannier centers
+! history :
+! 01/03/13 : do not check distance to wannier centers
 !
 ! ******************************************************************************
 SUBROUTINE distance_tab 
@@ -245,29 +241,28 @@ END SUBROUTINE distance_tab
 
 ! *********************** SUBROUTINE vnlist_pbc ********************************
 !
-!> \brief
-!! verlet list subroutine :
-!! Periodic boundaries condition version ( minimum image convention ) 
-!! Parallelized and tested
+! verlet list subroutine :
+! Periodic boundaries condition version ( minimum image convention )
+! Parallelized and tested
 ! 
-!> \decription
-!! 
-!! output:
-!!  
-!!          point    : array of size natm+1 
-!!                     gives the starting and finishing index of array list for a given atom i
-!!                     jbegin = point(i)  jend = point(i+1) - 1
-!!          list     : index list of neighboring atoms
-!!
-!! how to use it :
-!!                   do ia = 1, natm
-!!                     jbegin = point(i)
-!!                     jend = point(i+1) - 1
-!!                     do jvnl = jbegin , jend
-!!                       ja = list ( jvnl ) 
-!!                       then ia en ja are neighboors   
-!!                     enddo
-!!                   enddo
+! description :
+!
+! output:
+!
+!          point    : array of size natm+1
+!                     gives the starting and finishing index of array list for a given atom i
+!                     jbegin = point(i)  jend = point(i+1) - 1
+!          list     : index list of neighboring atoms
+!
+! how to use it :
+!                   do ia = 1, natm
+!                     jbegin = point(i)
+!                     jend = point(i+1) - 1
+!                     do jvnl = jbegin , jend
+!                       ja = list ( jvnl )
+!                       then ia en ja are neighboors
+!                     enddo
+!                   enddo
 !
 ! ******************************************************************************
 SUBROUTINE vnlist_pbc  
@@ -369,9 +364,8 @@ END SUBROUTINE vnlist_pbc
 
 ! *********************** SUBROUTINE vnlist_nopbc ******************************
 !
-!> \brief
-!! no periodic boundaries condition version of verlet list
-!! same as vnlist_pbc but no periodic boundaries
+! no periodic boundaries condition version of verlet list
+! same as vnlist_pbc but no periodic boundaries
 !
 ! ******************************************************************************
 SUBROUTINE vnlist_nopbc ( vlist )
@@ -437,8 +431,7 @@ END SUBROUTINE vnlist_nopbc
 
 ! *********************** SUBROUTINE vnlistcheck *******************************
 !
-!> \brief
-!! check wether verlet list should be updated
+! check wether verlet list should be updated
 !
 ! ******************************************************************************
 SUBROUTINE vnlistcheck  
@@ -538,12 +531,11 @@ END SUBROUTINE vnlistcheck
 
 ! *********************** SUBROUTINE print_tensor_n ******************************
 !
-!> \brief
-!! subroutine which print an (3,3) array in a tensor format 
-!! the trace is also given in output 
+! subroutine which print an (3,3) array in a tensor format
+! the trace is also given in output
 !
-!> \param[in] tens tensor being printed
-!> \param[in] key tensr label
+! [in] tens : tensor being printed
+! [in] key : tensr label
 !
 ! ******************************************************************************
 SUBROUTINE print_tensor_n ( tens ) 
@@ -574,12 +566,11 @@ END SUBROUTINE print_tensor_n
 
 ! *********************** SUBROUTINE print_tensor ******************************
 !
-!> \brief
-!! subroutine which print an (3,3) array in a tensor format 
-!! the trace is also given in output 
+! subroutine which print an (3,3) array in a tensor format
+! the trace is also given in output
 !
-!> \param[in] tens tensor being printed
-!> \param[in] key tensr label
+! [in] tens : tensor being printed
+! [in] key : tensr label
 !
 ! ******************************************************************************
 SUBROUTINE print_tensor( tens , key )
@@ -882,7 +873,6 @@ END SUBROUTINE print_general_info
 
 ! *********************** SUBROUTINE write_all_conf_proc ******************************
 !
-!>\brief
 ! write configuration (pos,vel) to CONTFF file
 !
 ! ******************************************************************************
@@ -929,8 +919,7 @@ END SUBROUTINE write_all_conf_proc
 
 ! *********************** SUBROUTINE dumb_guy **********************************
 !
-!> \brief
-!!  This subroutine print out the dumb guy!
+!  This subroutine print out the dumb guy!
 !
 ! ******************************************************************************
 
@@ -956,8 +945,7 @@ END SUBROUTINE dumb_guy
 
 ! *********************** SUBROUTINE check_allowed_tags **********************************
 !
-!> \brief
-!!  This subroutine check if a specific character tag is allowed
+!  This subroutine check if a specific character tag is allowed
 !
 ! ******************************************************************************
 SUBROUTINE check_allowed_tags( size_allowed , allowed_values , tag , tagsection , tagname )

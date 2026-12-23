@@ -25,12 +25,8 @@
 
 ! *********************** SUBROUTINE read_pos **********************************
 
-!> \brief
 !  this subroutine read configuration (pos,vel,force) from POSFF file
 !
-!> \todo
-!! find a way to have weither only pos or pos/vel or pos/vel/for in POSFF and
-!! other configurations file
 !
 ! ******************************************************************************
 SUBROUTINE read_pos 
@@ -149,12 +145,10 @@ END SUBROUTINE read_pos
 
 ! *********************** SUBROUTINE typeinfo_init *****************************
 !
-!> \brief
-!! this subroutine initialize main atomic quanitites defined from type
-!! definitions  
+! this subroutine initialize main atomic quanitites defined from type
+! definitions
 !
-!> \note
-!! see config module for definitions of the main quantities
+! note : see config module for definitions of the main quantities
 !
 ! ******************************************************************************
 SUBROUTINE typeinfo_init

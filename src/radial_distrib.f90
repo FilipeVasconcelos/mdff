@@ -22,9 +22,8 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE radial_distrib ********************************
-!> \brief
-!! Module related to radial function distribution calculation and/or static
-!! factor structure
+! Module related to radial function distribution calculation and/or static
+! factor structure
 ! ******************************************************************************
 MODULE radial_distrib 
 
@@ -34,20 +33,19 @@ MODULE radial_distrib
 
   implicit none
 
-  integer :: nbins            !< (internal) number of bins in g(r) distribution
-  integer :: npairs            !< (internal) number of bins in g(r) distribution
-  integer :: nconf            !< number of configurations used in g(r) calculation
-  real(kind=dp) :: cutgr      !< radial cut-off 
-  real(kind=dp) :: resg       !< resolution in g(r) distribution 
-  !> g(r) function ( bin x ntype x ntype )
+  integer :: nbins            ! (internal) number of bins in g(r) distribution
+  integer :: npairs            ! (internal) number of bins in g(r) distribution
+  integer :: nconf            ! number of configurations used in g(r) calculation
+  real(kind=dp) :: cutgr      ! radial cut-off 
+  real(kind=dp) :: resg       ! resolution in g(r) distribution 
+  ! g(r) function ( bin x ntype x ntype )
   integer, dimension(:,:,:), allocatable :: gr  
 
 CONTAINS
 
 ! *********************** SUBROUTINE grcalc_init *******************************
 !
-!> \brief
-!! initialize radial distribution calculation parameters
+! initialize radial distribution calculation parameters
 !
 ! ******************************************************************************
 SUBROUTINE gr_init
@@ -106,8 +104,7 @@ END SUBROUTINE gr_init
 
 ! *********************** SUBROUTINE gr_alloc **********************************
 !
-!> \brief
-!! Allocate g(r) function 
+! Allocate g(r) function
 !
 ! ******************************************************************************
 SUBROUTINE gr_alloc
@@ -128,8 +125,7 @@ END SUBROUTINE gr_alloc
 
 ! *********************** SUBROUTINE gr_dealloc ********************************
 !
-!> \brief
-!! Deallocate g(r) function 
+! Deallocate g(r) function
 !
 ! ******************************************************************************
 SUBROUTINE gr_dealloc
@@ -149,8 +145,7 @@ END SUBROUTINE gr_dealloc
 
 ! *********************** SUBROUTINE gr_default_tag ****************************
 !
-!> \brief
-!! set default values to gr tag
+! set default values to gr tag
 !
 ! ******************************************************************************
 SUBROUTINE gr_default_tag
@@ -173,8 +168,7 @@ END SUBROUTINE gr_default_tag
 
 ! *********************** SUBROUTINE gr_print_info *****************************
 !
-!> \brief
-!! print infog on g(r) calculation
+! print infog on g(r) calculation
 !
 ! ******************************************************************************
 SUBROUTINE gr_print_info(kunit)
@@ -203,9 +197,8 @@ END SUBROUTINE gr_print_info
 
 ! *********************** SUBROUTINE grcalc ************************************
 !
-!> \brief
-!! main driver of radial distribution function calculation
-!! this subroutine read the trajectory, Allocate, call the  
+! main driver of radial distribution function calculation
+! this subroutine read the trajectory, Allocate, call the
 !
 ! ******************************************************************************
 SUBROUTINE grcalc
@@ -425,8 +418,7 @@ END SUBROUTINE grcalc
 
 ! *********************** SUBROUTINE gr_main ***********************************
 !
-!> \brief
-!! based on Frenkel and Smit
+! based on Frenkel and Smit
 !
 ! ******************************************************************************
 SUBROUTINE gr_main 
@@ -553,7 +545,7 @@ END SUBROUTINE gr_main
 !    in ( i + 1 ) = gr ( i , 0 ) 
 !  enddo
 !
-!!  CALL fft_1D_complex ( in , out , nbins )
+!  CALL fft_1D_complex ( in , out , nbins )
 !  CALL fft_1D_real(in,out,nbins)
 !
 !  do i= 1 , nbins/2+1
@@ -564,24 +556,24 @@ END SUBROUTINE gr_main
 !
 !  deallocate ( in , out )
 !
-!! other version
+! other version
 !  ! Uji (eq 12) J Phys Cndens Matter V17 2005 )
-!!  allocate ( Uji ( nbins , nbins ) ) 
+!  allocate ( Uji ( nbins , nbins ) )
 !
 !  do i = 1 , nbins
-!!    ri  = ( dble ( i )  + 0.5_dp )  * res
+!    ri  = ( dble ( i )  + 0.5_dp )  * res
 !    rip = ( dble ( i + 1 )  + 0.5_dp )  * res
-!!    do j = 1 , nbins
+!    do j = 1 , nbins
 !      qj = tpi * REAL ( j ) + 0.5_dp / REAL ( nbins / 2 + 1 ) / resg
 !      Uji ( j , i ) = SR ( ri , qj ) - SR ( rip , qj ) 
 ! !     Uji ( j , i ) = Uji ( j , i ) / qj  
 !    enddo
 ! ! enddo
 !  Uji = 2.0_dp * tpi * Uji
-!!
+!
 !  do i= 1 , nbins/2+1
 !    q = tpi * ( dble ( i )  + 0.5_dp ) / REAL ( nbins / 2 + 1) / resg
-!!    do j = 1 , nbins
+!    do j = 1 , nbins
 !      Sk =  Sk + Uji ( j , i ) * ( gr ( j , 0 ) -1.0_dp )  
 !    enddo
 !    io_node WRITE ( 30000 , '(3e16.8)' )  q , Sk

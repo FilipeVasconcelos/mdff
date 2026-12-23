@@ -22,10 +22,10 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE kspace ****************************************
-!> @brief
-!> module related to reciprocal space summation 
-!> @author
-!> FMV
+! @brief
+! module related to reciprocal space summation
+! @author
+! FMV
 ! ******************************************************************************
 MODULE kspace 
 
@@ -36,42 +36,40 @@ MODULE kspace
   implicit none
 
   TYPE :: kmesh
-    integer                                        :: nk        !< total number of kpoints
-    integer                                        :: kmax(3)   !< nb of kpts in each recip. direction in ewald sum.
-    real(kind=dp)   , dimension(:)   , allocatable :: kptx      !< kpoints mesh : dimension ( nk )
-    real(kind=dp)   , dimension(:)   , allocatable :: kpty      !< kpoints mesh : dimension ( nk )
-    real(kind=dp)   , dimension(:)   , allocatable :: kptz      !< kpoints mesh : dimension ( nk )
-    real(kind=dp)   , dimension(:)   , allocatable :: kptk      !< k module
-    real(kind=dp)   , dimension(:)   , allocatable :: Ak        !< Ak in ewald
-    real(kind=dp)   , dimension(:)   , allocatable :: kcoe      !< kcoe in ewald
+    integer                                        :: nk        ! total number of kpoints
+    integer                                        :: kmax(3)   ! nb of kpts in each recip. direction in ewald sum.
+    real(kind=dp)   , dimension(:)   , allocatable :: kptx      ! kpoints mesh : dimension ( nk )
+    real(kind=dp)   , dimension(:)   , allocatable :: kpty      ! kpoints mesh : dimension ( nk )
+    real(kind=dp)   , dimension(:)   , allocatable :: kptz      ! kpoints mesh : dimension ( nk )
+    real(kind=dp)   , dimension(:)   , allocatable :: kptk      ! k module
+    real(kind=dp)   , dimension(:)   , allocatable :: Ak        ! Ak in ewald
+    real(kind=dp)   , dimension(:)   , allocatable :: kcoe      ! kcoe in ewald
     real(kind=dp)   , dimension(:)   , allocatable :: rhon_R    
     real(kind=dp)   , dimension(:)   , allocatable :: rhon_I    
-    real(kind=dp)   , dimension(:,:) , allocatable :: ckr, skr  !< facteur de structure
-    complex(kind=dp), dimension(:)   , allocatable :: rhon      !< facteur de structure
-    !complex(kind=dp), dimension(:,:) , allocatable :: rhon_dk   !< facteur de structure
-    !complex(kind=dp), dimension(:,:) , allocatable :: expikr    !< facteur de structure
-    !complex(kind=dp), dimension(:,:) , allocatable :: expikm    !< facteur de structure
-    character(len=15)                              :: meshlabel !< giving a name to kmesh
+    real(kind=dp)   , dimension(:,:) , allocatable :: ckr, skr  ! facteur de structure
+    complex(kind=dp), dimension(:)   , allocatable :: rhon      ! facteur de structure
+    !complex(kind=dp), dimension(:,:) , allocatable :: rhon_dk   ! facteur de structure
+    !complex(kind=dp), dimension(:,:) , allocatable :: expikr    ! facteur de structure
+    !complex(kind=dp), dimension(:,:) , allocatable :: expikm    ! facteur de structure
+    character(len=15)                              :: meshlabel ! giving a name to kmesh
     TYPE ( decomposition )                         :: kpt_dec   
   END TYPE
 
   TYPE :: kpath
-    integer                                        :: nk        !< number of kpoints in the path
-    real(kind=dp), dimension(:) , allocatable      :: kptz      !< kpoint path : dimension ( nk )
-    real(kind=dp), dimension(:) , allocatable      :: kpty      !< kpoint path : dimension ( nk )
-    real(kind=dp), dimension(:) , allocatable      :: kptx      !< kpoint path : dimension ( nk )
-    real(kind=dp)                                  :: kdir(3)   !< path vector  
-    character(len=3)                               :: pathlabel !< giving a name to kpath
+    integer                                        :: nk        ! number of kpoints in the path
+    real(kind=dp), dimension(:) , allocatable      :: kptz      ! kpoint path : dimension ( nk )
+    real(kind=dp), dimension(:) , allocatable      :: kpty      ! kpoint path : dimension ( nk )
+    real(kind=dp), dimension(:) , allocatable      :: kptx      ! kpoint path : dimension ( nk )
+    real(kind=dp)                                  :: kdir(3)   ! path vector  
+    character(len=3)                               :: pathlabel ! giving a name to kpath
   END TYPE
 
 
 CONTAINS
 
 ! *********************** SUBROUTINE get_path **********************************
-!> \brief
-!! this subroutine initialized kpoint path for band structure calculation
-!> \author
-!! FMV
+! this subroutine initialized kpoint path for band structure calculation
+! author : FMV
 ! ******************************************************************************
 SUBROUTINE get_kpath ( ks , ke , nk , path , kp )
 
@@ -130,14 +128,11 @@ SUBROUTINE get_kpath ( ks , ke , nk , path , kp )
 END SUBROUTINE get_kpath
 
 ! *********************** SUBROUTINE kpoint_sum_init ***************************
-!> \brief
-!! this subroutine initialized the k vectors for the ewald summation
-!> \param[in,out] km kpoint mesh being initialized
-!> \note
-!! kptx,kpty,kptz(:) are the three components in 2pi/box units
-!! kptk is the square module
-!> \author
-!! FMV
+! this subroutine initialized the k vectors for the ewald summation
+! [in,out] km : kpoint mesh being initialized
+! note : kptx,kpty,kptz(:) are the three components in 2pi/box units
+! kptk is the square module
+! author : FMV
 ! ******************************************************************************
 
 SUBROUTINE kpoint_sum_init( km , alpha , quiet ) 
@@ -149,7 +144,7 @@ SUBROUTINE kpoint_sum_init( km , alpha , quiet )
   
   ! global
   TYPE ( kmesh ), intent(inout) :: km
-  logical, intent(in), optional :: quiet  !< no output (cell relaxation : called at each step)
+  logical, intent(in), optional :: quiet  ! no output (cell relaxation : called at each step)
 
   ! local
   integer :: nx , ny , nz , nk , nymin , nzmin 
@@ -215,13 +210,12 @@ SUBROUTINE kpoint_sum_init( km , alpha , quiet )
 END SUBROUTINE kpoint_sum_init
 
 ! *********************** SUBROUTINE kpoint_sum_scale **************************
-!> \brief
-!! update the k vectors of the ewald summation after an isotropic change
-!! of the cell ( A -> A * lambda ), as in npt-nhcnp : k -> k / lambda.
-!! The order of the k-points (sorted by |k|) does not change.
-!> \param[in,out] km kpoint mesh
-!> \param[in] alpha ewald parameter
-!> \param[in] f = 1 / lambda = ( V_old / V_new ) ** (1/3)
+! update the k vectors of the ewald summation after an isotropic change
+! of the cell ( A -> A * lambda ), as in npt-nhcnp : k -> k / lambda.
+! The order of the k-points (sorted by |k|) does not change.
+! [in,out] km : kpoint mesh
+! [in] alpha : ewald parameter
+! [in] f : = 1 / lambda = ( V_old / V_new ) ** (1/3)
 ! ******************************************************************************
 SUBROUTINE kpoint_sum_scale ( km , alpha , f )
 
@@ -251,18 +245,14 @@ SUBROUTINE kpoint_sum_scale ( km , alpha , f )
 END SUBROUTINE kpoint_sum_scale
 
 ! *********************** SUBROUTINE kpoint_sum_init_BZ **********************
-!> \brief
-!! this subroutine initialized the k vectors of the Brillouin zone 
+! this subroutine initialized the k vectors of the Brillouin zone
 ! kpt(3,:) are the three components in 2pi/box units
 ! kptk is the square module
-!> \param[in,out] km kpoint mesh being initialized
-!> \note
-!! kpt(3,:) are the three components in 2pi/box units
-!! kptk is the square module
-!> \author
-!! FMV
-!> \note
-!! this subroutine generate only half of the brillouin zone 
+! [in,out] km : kpoint mesh being initialized
+! note : kpt(3,:) are the three components in 2pi/box units
+! kptk is the square module
+! author : FMV
+! note : this subroutine generate only half of the brillouin zone
 ! ******************************************************************************
 SUBROUTINE kpoint_sum_init_BZ ( km , alpha )
 
@@ -321,11 +311,9 @@ SUBROUTINE kpoint_sum_init_BZ ( km , alpha )
 END SUBROUTINE kpoint_sum_init_BZ
 
 ! *********************** SUBROUTINE reorder_kpt *******************************
-!> \brief
-!! this subroutine reorder kpt arrays (increasing k^2)
-!> \param[in,out] km kpoint mesh being initialized
-!> \author
-!! FMV
+! this subroutine reorder kpt arrays (increasing k^2)
+! [in,out] km : kpoint mesh being initialized
+! author : FMV
 ! ******************************************************************************
 SUBROUTINE reorder_kpt ( km )
 
@@ -386,12 +374,10 @@ SUBROUTINE reorder_kpt ( km )
 END SUBROUTINE reorder_kpt
 
 ! *********************** SUBROUTINE struct_fact *******************************
-!!> \brief
-!! calculate the structure factors for each type of atoms in the unit cell
-!! Basically used to calculate k-space charge density. 
-!> \param[in,out] km kpoint mesh being initialized
-!> \author
-!! FMV
+! calculate the structure factors for each type of atoms in the unit cell
+! Basically used to calculate k-space charge density.
+! [in,out] km : kpoint mesh being initialized
+! author : FMV
 ! ******************************************************************************
 ! deprecated not working anymore
 SUBROUTINE struc_fact ( km ) 

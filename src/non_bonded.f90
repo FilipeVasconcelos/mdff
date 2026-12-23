@@ -40,8 +40,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE non_bonded *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE non_bonded 
 
@@ -56,12 +55,12 @@ MODULE non_bonded
 
   integer :: cccc=0
   logical, PRIVATE :: symmetric_pot
-  logical, SAVE     :: lKA               !< use Kob-Andersen model for BMLJ                        
+  logical, SAVE     :: lKA               ! use Kob-Andersen model for BMLJ                        
 
-  character(len=60) :: ctrunc                                                     !< truncation of nmlj
-  character(len=60) :: ctrunc_allowed(3)                                          !< truncation of nmlj 
-  data                 ctrunc_allowed / 'notrunc', 'linear' , 'quadratic' /       !< see initialize_param_nmlj
-  integer           :: trunc                                                      !< integer definition of truncation 
+  character(len=60) :: ctrunc                                                     ! truncation of nmlj
+  character(len=60) :: ctrunc_allowed(3)                                          ! truncation of nmlj 
+  data                 ctrunc_allowed / 'notrunc', 'linear' , 'quadratic' /       ! see initialize_param_nmlj
+  integer           :: trunc                                                      ! integer definition of truncation 
 
   ! ============================================================  
   !                         Lennard - Jones
@@ -113,17 +112,16 @@ MODULE non_bonded
   real(kind=dp) :: Cbmhftd  ( ntypemax , ntypemax )
   real(kind=dp) :: Dbmhftd  ( ntypemax , ntypemax )
   real(kind=dp) :: BDbmhftd ( ntypemax , ntypemax )
-  real(kind=dp) :: D24bmhft ( ntypemax , ntypemax )   !< short-range wall D24 / r^24 (eV A^24, CHIK)
-  logical       :: lsmooth_bmhft                      !< shift + smoothing (V(r)-V(rc)) exp(-gamma2/(r-rc)^2) (CHIK)
-  real(kind=dp) :: gamma2_bmhft                       !< gamma^2 of the smoothing function (A^2)
-  real(kind=dp) :: ucut_bmhft ( ntypemax , ntypemax ) !< V(rc) used by the shift
+  real(kind=dp) :: D24bmhft ( ntypemax , ntypemax )   ! short-range wall D24 / r^24 (eV A^24, CHIK)
+  logical       :: lsmooth_bmhft                      ! shift + smoothing (V(r)-V(rc)) exp(-gamma2/(r-rc)^2) (CHIK)
+  real(kind=dp) :: gamma2_bmhft                       ! gamma^2 of the smoothing function (A^2)
+  real(kind=dp) :: ucut_bmhft ( ntypemax , ntypemax ) ! V(rc) used by the shift
 
 
 CONTAINS
 
 ! *********************** SUBROUTINE non_bonded_init ********************************
-!> \brief
-!! non bonded force field initialisation
+! non bonded force field initialisation
 ! ******************************************************************************
 SUBROUTINE non_bonded_init
 
@@ -195,8 +193,7 @@ END SUBROUTINE non_bonded_init
 
 
 ! *********************** SUBROUTINE non_bonded_default_tag *************************
-!> \brief
-!! set default values to non_bonded tags
+! set default values to non_bonded tags
 ! ******************************************************************************
 SUBROUTINE non_bonded_default_tag
 
@@ -237,8 +234,7 @@ END SUBROUTINE non_bonded_default_tag
 
 
 ! *********************** SUBROUTINE non_bonded_check_tag ***************************
-!> \brief
-!! check non_bonded tag values
+! check non_bonded tag values
 ! ******************************************************************************
 SUBROUTINE non_bonded_check_tag
 
@@ -314,7 +310,6 @@ SUBROUTINE non_bonded_check_tag
 END SUBROUTINE non_bonded_check_tag
 
 ! *********************** SUBROUTINE non_bonded_print_info ***************************
-!> \brief
 ! ******************************************************************************
 SUBROUTINE non_bonded_print_info(kunit)
 
@@ -477,8 +472,7 @@ SUBROUTINE non_bonded_print_info(kunit)
 END SUBROUTINE non_bonded_print_info
 
 ! *********************** SUBROUTINE initialize_param_non_bonded ***************
-!> \brief
-!! initialisation of principal parameters for lennard-jones and morse potentials
+! initialisation of principal parameters for lennard-jones and morse potentials
 ! ******************************************************************************
 SUBROUTINE initialize_param_non_bonded
 
@@ -685,15 +679,12 @@ END SUBROUTINE initialize_param_non_bonded
 
 ! *********************** SUBROUTINE engforce_nmlj_pbc *************************
 !
-!> \brief
-!! total potential energy forces for each atoms for a nmlj potential with 
-!! periodic boundaries conditions, with or without vnlist.
+! total potential energy forces for each atoms for a nmlj potential with
+! periodic boundaries conditions, with or without vnlist.
 !
-!> \author
-!! F.Affouard / FMV
+! author : F.Affouard / FMV
 !
-!> \note
-!! adapted from F. Affouard code. Parallelized in december 2008
+! note : adapted from F. Affouard code. Parallelized in december 2008
 !
 ! ******************************************************************************
 SUBROUTINE engforce_nmlj_pbc 
@@ -867,9 +858,8 @@ END SUBROUTINE engforce_nmlj_pbc
 
 ! *********************** SUBROUTINE engforce_nmlj_nopbc ***********************
 !
-!> \brief
-!! total potential energy forces for each atoms for a nmlj potential with 
-!! *NO* periodic boundaries conditions, with or without vnlist (lvnlist=.TRUE.OR.FALSE.)
+! total potential energy forces for each atoms for a nmlj potential with
+! *NO* periodic boundaries conditions, with or without vnlist (lvnlist=.TRUE.OR.FALSE.)
 !
 ! ******************************************************************************
 SUBROUTINE engforce_nmlj_nopbc 
@@ -987,14 +977,10 @@ END SUBROUTINE engforce_nmlj_nopbc
 
 ! *********************** SUBROUTINE engforce_nmlj_pbc_noshift *****************
 !
-!> \brief
-!! same as engforce_nmlj_pbc but with no shift in the potential 
+! same as engforce_nmlj_pbc but with no shift in the potential
 !
-!> \note
-!! if ok it should be merged !
+! note : if ok it should be merged !
 !
-!> \todo
-!! test it !
 !
 ! ******************************************************************************
 SUBROUTINE engforce_nmlj_pbc_noshift 
@@ -1285,10 +1271,9 @@ CONTAINS
 END SUBROUTINE engforce_bmhftd_pbc
 
 ! *********************** SUBROUTINE bmhftd_pair *******************************
-!> \brief
-!! bmhft(d) pair energy u and force factor w = - (dV/dr) / r at distance d
-!! V = A exp(-B r) - f6 C / r^6 - f8 D / r^8 + D24 / r^24
-!! with lsm : V_s = ( V(r) - V(rc) ) exp ( - gamma2 / ( r - rc )^2 )  (CHIK)
+! bmhft(d) pair energy u and force factor w = - (dV/dr) / r at distance d
+! V = A exp(-B r) - f6 C / r^6 - f8 D / r^8 + D24 / r^24
+! with lsm : V_s = ( V(r) - V(rc) ) exp ( - gamma2 / ( r - rc )^2 )  (CHIK)
 ! ******************************************************************************
 SUBROUTINE bmhftd_pair ( p1 , p2 , d , u , w , lsm )
 
@@ -1341,16 +1326,15 @@ END SUBROUTINE bmhftd_pair
 
 ! *********************** SUBROUTINE engforce_morse_pbc ************************
 !
-!> \brief
-!! total potential energy forces for each atoms for a morse potential with 
-!! periodic boundaries conditions, with or without vnlist
-!! (lvnlist=.TRUE.OR.FALSE.)
-!!
-!!   V(r) = eps [ exp ( -2 rho ( r - sigma ) ) - 2 exp ( - rho ( r - sigma ) ) ]
-!!
-!! (eps : well depth, sigma : position of the minimum, rho in A^-1), cut at
-!! cutshortrange without shift. The forces are added to the ones of the other
-!! non-bonded potentials (lnmlj, lbmhft(d)) when they are also used.
+! total potential energy forces for each atoms for a morse potential with
+! periodic boundaries conditions, with or without vnlist
+! (lvnlist=.TRUE.OR.FALSE.)
+!
+!   V(r) = eps [ exp ( -2 rho ( r - sigma ) ) - 2 exp ( - rho ( r - sigma ) ) ]
+!
+! (eps : well depth, sigma : position of the minimum, rho in A^-1), cut at
+! cutshortrange without shift. The forces are added to the ones of the other
+! non-bonded potentials (lnmlj, lbmhft(d)) when they are also used.
 !
 ! ******************************************************************************
 SUBROUTINE engforce_morse_pbc 

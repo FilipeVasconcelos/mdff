@@ -21,10 +21,10 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE time ******************************************
-!> @brief
-!> this MODULE implements a small timer utility to time
-!> (see START_TIMING)
-!> @author FMV
+! @brief
+! this MODULE implements a small timer utility to time
+! (see START_TIMING)
+! @author FMV
 ! ******************************************************************************
 MODULE time
 
@@ -33,31 +33,31 @@ MODULE time
 
   implicit none
   
-  real(kind=dp) :: timetot         !< total wall time        
-  real(kind=dp) :: forcetimetot    !< engforce wall time       
-  real(kind=dp) :: fcoultimetot1   !< engforce_coul direct space wall time     
-  real(kind=dp) :: fcoultimetot2   !< engforce_coul fourier space wall time     
-  real(kind=dp) :: fcoultimetot2_2 !< engforce_coul fourier space wall time     
-  real(kind=dp) :: fcoultimetot3   !< engforce_coul wall time (comm only )
-  real(kind=dp) :: efgtimetot1    !< EFG direct space wall time          
-  real(kind=dp) :: efgtimetot2    !< EFG fourier space wall time        
-  real(kind=dp) :: efgtimetot3    !< communication only wall time         
-  real(kind=dp) :: rhoktimetot    !< facteur de structure wall time
-  real(kind=dp) :: mdsteptimetot  !<                            
-  real(kind=dp) :: vacftimetot    !<                            
-  real(kind=dp) :: vacftimetot2   !<                            
-  real(kind=dp) :: vnlisttimetot  !<                            
-  real(kind=dp) :: msdtimetot     !<                            
-  real(kind=dp) :: grtimetot      !<                            
-  real(kind=dp) :: grtimetot_comm !<                            
+  real(kind=dp) :: timetot         ! total wall time        
+  real(kind=dp) :: forcetimetot    ! engforce wall time       
+  real(kind=dp) :: fcoultimetot1   ! engforce_coul direct space wall time     
+  real(kind=dp) :: fcoultimetot2   ! engforce_coul fourier space wall time     
+  real(kind=dp) :: fcoultimetot2_2 ! engforce_coul fourier space wall time     
+  real(kind=dp) :: fcoultimetot3   ! engforce_coul wall time (comm only )
+  real(kind=dp) :: efgtimetot1    ! EFG direct space wall time          
+  real(kind=dp) :: efgtimetot2    ! EFG fourier space wall time        
+  real(kind=dp) :: efgtimetot3    ! communication only wall time         
+  real(kind=dp) :: rhoktimetot    ! facteur de structure wall time
+  real(kind=dp) :: mdsteptimetot  !                            
+  real(kind=dp) :: vacftimetot    !                            
+  real(kind=dp) :: vacftimetot2   !                            
+  real(kind=dp) :: vnlisttimetot  !                            
+  real(kind=dp) :: msdtimetot     !                            
+  real(kind=dp) :: grtimetot      !                            
+  real(kind=dp) :: grtimetot_comm !                            
   real(kind=dp) :: rmcgrtimetot_comm
-  real(kind=dp) :: opttimetot     !<                          
-  real(kind=dp) :: vibtimetot     !<                           
-  real(kind=dp) :: hessiantimetot !<                           
-  real(kind=dp) :: diaghessiantimetot !<                           
-  real(kind=dp) :: bandtimetot    !<                           
-  real(kind=dp) :: doskpttimetot  !<                           
-  real(kind=dp) :: fvibtimetot    !<                           
+  real(kind=dp) :: opttimetot     !                          
+  real(kind=dp) :: vibtimetot     !                           
+  real(kind=dp) :: hessiantimetot !                           
+  real(kind=dp) :: diaghessiantimetot !                           
+  real(kind=dp) :: bandtimetot    !                           
+  real(kind=dp) :: doskpttimetot  !                           
+  real(kind=dp) :: fvibtimetot    !                           
   real(kind=dp) :: chisqvartimetot
   real(kind=dp) :: chisqvartimetotu
   real(kind=dp) :: chisqvartime2
@@ -71,15 +71,15 @@ MODULE time
   real(kind=dp) :: dirkartottime 
   real(kind=dp) :: time_moment_from_pola
   real(kind=dp) :: integratimetot
-  real(kind=dp) :: timetmp        !< use in opt               
+  real(kind=dp) :: timetmp        ! use in opt               
 
 CONTAINS
 
 
 !*********************** SUBROUTINE time_init *********************************
-!> @brief
-!> set timers to zero
-!> @author FMV
+! @brief
+! set timers to zero
+! @author FMV
 !******************************************************************************
 SUBROUTINE time_init
 
@@ -127,10 +127,10 @@ SUBROUTINE time_init
 END SUBROUTINE time_init
 
 ! *********************** SUBROUTINE print_time_info ***************************
-!> @author FMV
-!> @brief
-!> print final time information
-!> @param[in] kunit unit file 
+! @author FMV
+! @brief
+! print final time information
+! @param[in] kunit unit file
 ! ******************************************************************************
 SUBROUTINE print_time_info ( kunit )  
 

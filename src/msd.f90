@@ -25,11 +25,9 @@
 
 ! *********************** MODULE msd *******************************************
 !
-!> \brief
-!! module related to mean square diplacement calculation
+! module related to mean square diplacement calculation
 !
-!> \note
-!! see Dubbeldam et al. Molecular Simulation  v35 n12 (2009) p1084
+! note : see Dubbeldam et al. Molecular Simulation  v35 n12 (2009) p1084
 !
 ! ******************************************************************************
 MODULE msd
@@ -40,7 +38,7 @@ MODULE msd
 
   implicit none
 
-  character(len=60), SAVE                         :: msdalgo           !< algorithm for sampling msd
+  character(len=60), SAVE                         :: msdalgo           ! algorithm for sampling msd
   character(len=60), SAVE                         :: msdalgo_allowed(3)
   data msdalgo_allowed / 'otf_frenkel', 'otf_multwin' , 'pp_win' /
 
@@ -62,15 +60,14 @@ MODULE msd
 !  integer ,dimension (:,:) , allocatable          :: msd_data%cnt  ! msd count
 !  integer ,dimension (:)   , allocatable          :: ibl    ! block length
 
-  real(kind=dp) :: tcormax  !< correlation time maximum
-  real(kind=dp) :: dtime    !< correlation time minimum ( dt * npropr )
+  real(kind=dp) :: tcormax  ! correlation time maximum
+  real(kind=dp) :: dtime    ! correlation time minimum ( dt * npropr )
 
 CONTAINS
 
 ! *********************** SUBROUTINE msd_init **********************************
 !
-!> \brief
-!! mean square diplacement initialisation
+! mean square diplacement initialisation
 !
 ! ******************************************************************************
 SUBROUTINE msd_init
@@ -120,8 +117,7 @@ END SUBROUTINE msd_init
 
 ! *********************** SUBROUTINE msd_default_tag ***************************
 !
-!> \brief
-!! set default values to msd tags
+! set default values to msd tags
 !
 ! ******************************************************************************
 SUBROUTINE msd_default_tag
@@ -141,8 +137,7 @@ END SUBROUTINE msd_default_tag
 
 ! *********************** SUBROUTINE msd_check_tag *****************************
 !
-!> \brief
-!! check msd tag values
+! check msd tag values
 !
 ! ******************************************************************************
 SUBROUTINE msd_check_tag
@@ -166,8 +161,7 @@ END SUBROUTINE msd_check_tag
 
 ! *********************** SUBROUTINE msd_print_info ****************************
 !
-!> \brief
-!! print msd information to standard output
+! print msd information to standard output
 !
 ! ******************************************************************************
 SUBROUTINE msd_print_info(kunit)
@@ -201,8 +195,7 @@ END SUBROUTINE msd_print_info
 
 ! *********************** SUBROUTINE msd_alloc *********************************
 !
-!> \brief
-!! allocate and initialize variables
+! allocate and initialize variables
 !
 ! ******************************************************************************
 SUBROUTINE msd_alloc
@@ -237,8 +230,7 @@ END SUBROUTINE msd_alloc
 
 ! *********************** SUBROUTINE msd_dealloc *******************************
 !
-!> \brief
-!! deallocate variables
+! deallocate variables
 !
 ! ******************************************************************************
 SUBROUTINE msd_dealloc
@@ -274,12 +266,10 @@ END SUBROUTINE msd_sample
 
 ! *********************** SUBROUTINE msd_onthefly_frenkel *******************
 !
-!> \brief
-!! Determine the mean square displacement using Algorithm 9
+! Determine the mean square displacement using Algorithm 9
 !
-!> \note
-!! order-n algorithm based on the velocities
-!! Adapted from Frenkel and Smit
+! note : order-n algorithm based on the velocities
+! Adapted from Frenkel and Smit
 !
 ! ******************************************************************************
 SUBROUTINE msd_onthefly_frenkel ( nmsd )
@@ -442,8 +432,7 @@ END SUBROUTINE msd_onthefly_frenkel
 
 ! *********************** SUBROUTINE msd_postprocess_window **************************
 !
-!> \brief
-!! write results to file MSDFF
+! write results to file MSDFF
 !
 ! ******************************************************************************
 !SUBROUTINE msd_postprocess_window ( nmsd )

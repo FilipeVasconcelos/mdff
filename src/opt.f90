@@ -25,15 +25,13 @@
 
 ! *********************** MODULE opt *******************************************
 !
-!> \brief
-!!  optimisation module : 
-!!  this module initialize three different optimization methods:
-!!           - sastry
-!!           - lbfgs
-!!           - m1qn3
+!  optimisation module :
+!  this module initialize three different optimization methods:
+!           - sastry
+!           - lbfgs
+!           - m1qn3
 !
-!> \note
-!!  drivers are defined therein but main routines are outside 
+! note : drivers are defined therein but main routines are outside
 !
 ! ******************************************************************************
 MODULE opt
@@ -44,27 +42,27 @@ MODULE opt
 
   implicit none
 
-  logical :: lforce              !< calculate force of the optimized configuration
-  logical :: opt_traj            !< write every iterate of the minimisation to OPTFF (as mdff23)
+  logical :: lforce              ! calculate force of the optimized configuration
+  logical :: opt_traj            ! write every iterate of the minimisation to OPTFF (as mdff23)
 
-  integer :: nconf               !< number of configurations in TRAJFF  
-  integer :: nmaxopt             !< number of configurations optimized  
-  integer :: nperiodopt          !< (internal) period between optimized points
+  integer :: nconf               ! number of configurations in TRAJFF  
+  integer :: nmaxopt             ! number of configurations optimized  
+  integer :: nperiodopt          ! (internal) period between optimized points
   integer :: nopt_print 
-  integer :: ncycle              !< optvar = 'all' : maximum number of positions / cell cycles
+  integer :: ncycle              ! optvar = 'all' : maximum number of positions / cell cycles
 
-  real(kind=dp) :: epsrel_m1qn3  !< gradient stop criterion for m1qn3
-  real(kind=dp) :: epsrel_lbfgs  !< gradient stop criterion for lbfgs
+  real(kind=dp) :: epsrel_m1qn3  ! gradient stop criterion for m1qn3
+  real(kind=dp) :: epsrel_lbfgs  ! gradient stop criterion for lbfgs
 
   ! =========================================
   !     optimization algorithm
   ! =========================================
-  character(len=60) :: optalgo    !< algorithm used during optimization 
+  character(len=60) :: optalgo    ! algorithm used during optimization 
   character(len=60) :: optalgo_allowed(3)
   data                 optalgo_allowed  / 'sastry' , 'lbfgs' , 'm1qn3' /
 
 
-  character(len=3) :: optvar    !< 
+  character(len=3) :: optvar    ! 
   character(len=3) :: optvar_allowed(3)
   data                 optvar_allowed  / 'pos' , 'cel' , 'all'/
 
@@ -81,8 +79,7 @@ CONTAINS
 
 ! *********************** SUBROUTINE opt_init **********************************
 !
-!> \brief
-!! optimisation initialisation
+! optimisation initialisation
 !
 ! ******************************************************************************
 SUBROUTINE opt_init
@@ -139,8 +136,7 @@ END SUBROUTINE opt_init
 
 ! *********************** SUBROUTINE opt_default_tag ***************************
 !
-!> \brief
-!! set default values to vacf tag
+! set default values to vacf tag
 !
 ! ******************************************************************************
 SUBROUTINE opt_default_tag
@@ -168,8 +164,7 @@ END SUBROUTINE opt_default_tag
 
 ! *********************** SUBROUTINE opt_check_tag *****************************
 !
-!> \brief
-!! check opt tag values
+! check opt tag values
 !
 ! ******************************************************************************
 SUBROUTINE opt_check_tag
@@ -194,8 +189,7 @@ END SUBROUTINE opt_check_tag
 
 ! *********************** SUBROUTINE opt_print_info ****************************
 !
-!> \brief
-!! print optimisation information to standard output
+! print optimisation information to standard output
 !
 ! ******************************************************************************
 SUBROUTINE opt_print_info(kunit) 
@@ -258,8 +252,7 @@ END SUBROUTINE opt_print_info
 
 ! *********************** SUBROUTINE opt_main **********************************
 !
-!> \brief
-!! driver of optimisation methods
+! driver of optimisation methods
 !
 ! ******************************************************************************
 SUBROUTINE opt_main 
@@ -490,12 +483,10 @@ END SUBROUTINE opt_main
 
 ! *********************** SUBROUTINE sastry ***********************************
 !
-!> \brief
-!! Line minimizations via cubic extrapolation of potential. 
-!! determines inherent structure via unconstrained optimization
+! Line minimizations via cubic extrapolation of potential.
+! determines inherent structure via unconstrained optimization
 !
-!> \author
-!! S. Sastry.   
+! author : S. Sastry.
 !
 ! ******************************************************************************
 SUBROUTINE sastry ( iter , Eis , phigrad , neng )
@@ -901,14 +892,11 @@ END SUBROUTINE sastry
 
 ! *********************** SUBROUTINE eforce1d **********************************
 !
-!> \brief
-!! one dimensional minimal search for the sastry otpmisation routine 
+! one dimensional minimal search for the sastry otpmisation routine
 !
-!> \author 
-!! S. Sastry
+! author : S. Sastry
 !
-!> \note
-!! adapted for mdff by FMV
+! note : adapted for mdff by FMV
 !
 ! ******************************************************************************
 SUBROUTINE eforce1d( x , pot , vir , f1d , xix , xiy , xiz , neng ) 
@@ -990,8 +978,7 @@ END SUBROUTINE eforce1d
 
 ! *********************** SUBROUTINE lbfgs_driver ******************************
 !
-!> \brief
-!! this subroutine is a driver for the lbfgs subroutine (see file lbfgs.f90)
+! this subroutine is a driver for the lbfgs subroutine (see file lbfgs.f90)
 !
 ! Description:
 !
@@ -1270,8 +1257,7 @@ END SUBROUTINE lbfgs_driver
 
 ! *********************** SUBROUTINE m1qn3_driver ******************************
 !
-!> \brief
-!! driver routine for the optimsation algorithm m1qn3 (see m1qn3.f90)
+! driver routine for the optimsation algorithm m1qn3 (see m1qn3.f90)
 !
 ! ******************************************************************************
 SUBROUTINE m1qn3_driver ( icall, Eis , phigrad ,optvar_lc)
@@ -1498,8 +1484,7 @@ END SUBROUTINE m1qn3_driver
 
 ! *********************** SUBROUTINE cel_reference *****************************
 !
-!> rief
-!! cell relaxation : the current cell and positions are the reference (eps = 0)
+! cell relaxation : the current cell and positions are the reference (eps = 0)
 !
 ! ******************************************************************************
 SUBROUTINE cel_reference
@@ -1525,10 +1510,9 @@ END SUBROUTINE cel_reference
 
 ! *********************** SUBROUTINE cel_set_strain ****************************
 !
-!> rief
-!! cell relaxation : A = M A0 (lattice vectors are the columns of A), r = M r0
-!! (reduced coordinates are kept) with M = 1 + eps ; Ewald k-points and the
-!! long range correction of the short range potential follow the cell
+! cell relaxation : A = M A0 (lattice vectors are the columns of A), r = M r0
+! (reduced coordinates are kept) with M = 1 + eps ; Ewald k-points and the
+! long range correction of the short range potential follow the cell
 !
 ! ******************************************************************************
 SUBROUTINE cel_set_strain ( eps )
@@ -1573,10 +1557,9 @@ END SUBROUTINE cel_set_strain
 
 ! *********************** SUBROUTINE cel_gradient ******************************
 !
-!> rief
-!! cell relaxation : gradient of the total energy with respect to M = 1 + eps
-!! dE/deta_ab = - omega tau_ab - u_tail delta_ab for a small strain eta of the
-!! current configuration (tau in GPa : pressure tensor), dE/dM = (dE/deta) M^-T
+! cell relaxation : gradient of the total energy with respect to M = 1 + eps
+! dE/deta_ab = - omega tau_ab - u_tail delta_ab for a small strain eta of the
+! current configuration (tau in GPa : pressure tensor), dE/dM = (dE/deta) M^-T
 !
 ! ******************************************************************************
 SUBROUTINE cel_gradient ( eps , g )
@@ -1627,10 +1610,9 @@ END SUBROUTINE cel_gradient
 
 ! *********************** SUBROUTINE write_OPTFF *******************************
 !
-!> \brief
-!! write the current iterate of the minimisation to OPTFF ( opt_traj = .true. )
-!! formatted FF configuration ( Cartesian, positions folded in the cell ),
-!! one block per iteration, readable as a TRAJFF ( trajff_data = 'rnn' )
+! write the current iterate of the minimisation to OPTFF ( opt_traj = .true. )
+! formatted FF configuration ( Cartesian, positions folded in the cell ),
+! one block per iteration, readable as a TRAJFF ( trajff_data = 'rnn' )
 !
 ! ******************************************************************************
 SUBROUTINE write_OPTFF

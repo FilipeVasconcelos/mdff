@@ -24,11 +24,8 @@
 
 ! *********************** MODULE vib *******************************************
 !
-!> \brief
-!! phonons, band , dos related module
+! phonons, band , dos related module
 !
-!> \todo
-!! check if any shape of cell would work on this module
 !
 ! ******************************************************************************
 MODULE vib
@@ -39,20 +36,20 @@ MODULE vib
 
   implicit none
 
-  integer          :: nconf          !< number of configurations in ISCFF to be analysed
-  integer          :: ngconf         !< number of configurations that would be generated 
-  integer          :: ncell          !< number of primitiv cell in each direction
-  integer          :: imod           !< id calc.eq.'vib+gmod' 
-  integer          :: PANdos         !< ( internal ) number of bins
-  integer          :: nkphon         !< number of kpoint between ks and kf used when calc = 'vib+band'
-                                     !< or (nkphon+1) * (nkphon+1) * (nkphon+1) generated in IBZKPTFF when calc='vib+dos'
-  character(len=3) :: path           !< path name
-  real(kind=dp)    :: ks(3)          !< start kpoint
-  real(kind=dp)    :: kf(3)          !< final kpoint    
-  real(kind=dp)    :: resdos         !< resolution in density of states     
-  real(kind=dp)    :: omegamax       !< maximum value in dos
-  logical          :: lwrite_vectff  !< write the vector field
-  real(kind=dp)    :: tempmod        !< temperature at which we populate the mode imod
+  integer          :: nconf          ! number of configurations in ISCFF to be analysed
+  integer          :: ngconf         ! number of configurations that would be generated 
+  integer          :: ncell          ! number of primitiv cell in each direction
+  integer          :: imod           ! id calc.eq.'vib+gmod' 
+  integer          :: PANdos         ! ( internal ) number of bins
+  integer          :: nkphon         ! number of kpoint between ks and kf used when calc = 'vib+band'
+                                     ! or (nkphon+1) * (nkphon+1) * (nkphon+1) generated in IBZKPTFF when calc='vib+dos'
+  character(len=3) :: path           ! path name
+  real(kind=dp)    :: ks(3)          ! start kpoint
+  real(kind=dp)    :: kf(3)          ! final kpoint    
+  real(kind=dp)    :: resdos         ! resolution in density of states     
+  real(kind=dp)    :: omegamax       ! maximum value in dos
+  logical          :: lwrite_vectff  ! write the vector field
+  real(kind=dp)    :: tempmod        ! temperature at which we populate the mode imod
 
 
   character(len=60) :: vib_allowed(5) ! vib allowed flags                     
@@ -65,8 +62,7 @@ CONTAINS
 
 ! *********************** SUBROUTINE vib_init **********************************
 !
-!> \brief
-!! initialize vib calculation
+! initialize vib calculation
 !
 ! ******************************************************************************
 SUBROUTINE vib_init
@@ -128,8 +124,7 @@ END SUBROUTINE vib_init
 
 ! *********************** SUBROUTINE vib_default_tag ***************************
 !
-!> \brief
-!! set default values to vib tag
+! set default values to vib tag
 !
 ! ******************************************************************************
 SUBROUTINE vib_default_tag
@@ -154,8 +149,7 @@ END SUBROUTINE vib_default_tag
 
 ! *********************** SUBROUTINE vib_check_tag *****************************
 !
-!> \brief
-!! check vib tag values
+! check vib tag values
 !
 ! ******************************************************************************
 SUBROUTINE vib_check_tag
@@ -173,8 +167,7 @@ END SUBROUTINE vib_check_tag
 
 ! *********************** SUBROUTINE vib_print_info ****************************
 !
-!> \brief
-!! print information about vib calculation
+! print information about vib calculation
 !
 ! ******************************************************************************
 SUBROUTINE vib_print_info(kunit)
@@ -224,9 +217,8 @@ END SUBROUTINE vib_print_info
 
 ! *********************** SUBROUTINE vib_main **********************************
 !
-!> \brief
-!! main program of the vib calculation.
-!! this subroutine reads configuration from ISCFF (usually optimized structures)
+! main program of the vib calculation.
+! this subroutine reads configuration from ISCFF (usually optimized structures)
 !
 ! ******************************************************************************
 SUBROUTINE vib_main 
@@ -1064,12 +1056,11 @@ END SUBROUTINE hessian
 
 ! *********************** SUBROUTINE fvibcalc **********************************
 !
-!> \brief
-!! This program reads in the vibrational frequencies and calculates 
-!! the frequency dependent part of the vibrational free energy fvib. 
-!! It also histograms the fvib according to the energy of the minima.
-!! ener are energies that are READ  in, eigval are eigen values, fvib 
-!! is calculated in the program, and so is fvibhist.
+! This program reads in the vibrational frequencies and calculates
+! the frequency dependent part of the vibrational free energy fvib.
+! It also histograms the fvib according to the energy of the minima.
+! ener are energies that are READ  in, eigval are eigen values, fvib
+! is calculated in the program, and so is fvibhist.
 !
 ! ******************************************************************************
 SUBROUTINE fvibcalc
@@ -1207,8 +1198,7 @@ END SUBROUTINE fvibcalc
 
 ! *********************** SUBROUTINE generate_modes ****************************
 !
-!> \brief
-!! generate configuration from a given mode
+! generate configuration from a given mode
 !
 ! ******************************************************************************
 SUBROUTINE generate_modes ( deig , hess , kunit )
@@ -1331,8 +1321,7 @@ END SUBROUTINE generate_modes
 
 ! *********************** SUBROUTINE band **************************************
 !
-!> \brief
-!! calculates dispersion curve (band) in a given direction
+! calculates dispersion curve (band) in a given direction
 !
 ! ******************************************************************************
 SUBROUTINE band ( hess )
@@ -1507,8 +1496,7 @@ END SUBROUTINE band
 
 ! *********************** SUBROUTINE doskpt ************************************
 !
-!> \brief
-!! calculates the DOS for a given set of k-points
+! calculates the DOS for a given set of k-points
 !
 ! ******************************************************************************
 SUBROUTINE doskpt ( hess , eigenk , km )
@@ -1724,8 +1712,7 @@ END SUBROUTINE doskpt
 
 ! *********************** SUBROUTINE gene_IBZKPTFF *****************************
 !
-!> \brief
-!! calculates the DOS for a given set of k-points
+! calculates the DOS for a given set of k-points
 !
 ! ******************************************************************************
 SUBROUTINE write_IBZKPTFF ( km ) 

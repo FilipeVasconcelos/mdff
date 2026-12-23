@@ -22,137 +22,137 @@
 
 ! *********************** MODULE IO_FILE ***************************************
 !
-!> \brief definition of the units for output files
+! definition of the units for output files
 !
 ! ******************************************************************************
 MODULE io
 
   implicit none
 
-  !> rank for output (if true myrank.eq.0)
+  ! rank for output (if true myrank.eq.0)
   logical :: ionode        
   logical :: ioprint
   logical :: ioprintnode        
 
-  !> standard output
+  ! standard output
   integer, PARAMETER :: stdout          = 6 
-  !> standard error output
+  ! standard error output
   integer, PARAMETER :: stderr          = 0  
 
-  !> standard input file ( code argument control.F )
+  ! standard input file ( code argument control.F )
   integer, PARAMETER :: stdin           = 1001
 
-  !> tmp working file
+  ! tmp working file
   integer, PARAMETER :: kunit_tmp       =  8
 
-  !> thermodynamic info
+  ! thermodynamic info
   integer, PARAMETER :: kunit_OSZIFF    = 10
 
-  !> MD, RMC trajectory (positions, velocities , forces )
+  ! MD, RMC trajectory (positions, velocities , forces )
   integer, PARAMETER :: kunit_TRAJFF    = 20
 
-  !> input configuration
+  ! input configuration
   integer, PARAMETER :: kunit_POSFF     = 30
 
-  !> end configuration 
+  ! end configuration
   integer, PARAMETER :: kunit_CONTFF    = 40
 
-  !> all efg for each atoms (if lefgprintall)
+  ! all efg for each atoms (if lefgprintall)
   integer, PARAMETER :: kunit_EFGALL    = 60 
   integer, PARAMETER :: kunit_EFGALLIT1 = 61
   integer, PARAMETER :: kunit_EFGALLIT2 = 62 
 
-  !> all efg for each atoms (if lefgprintall)
+  ! all efg for each atoms (if lefgprintall)
   integer, PARAMETER :: kunit_NMRFF     = 65
   integer, PARAMETER :: kunit_NMRFFIT1  = 66
   integer, PARAMETER :: kunit_NMRFFIT2  = 67 
   
-  !> all Efield for each atoms (if doefield)
+  ! all Efield for each atoms (if doefield)
   integer, PARAMETER :: kunit_EFALL    = 68 
 
-  !> EFG eta distribution (average) 
+  ! EFG eta distribution (average)
   integer, PARAMETER :: kunit_DTETAFF   = 70
   integer, PARAMETER :: kunit_DTETAFFIT = 71
 
-  !> EFG vzz distribution (average)
+  ! EFG vzz distribution (average)
   integer, PARAMETER :: kunit_DTVZZFF   = 80
   integer, PARAMETER :: kunit_DTVZZFFIT = 81
 
-  !> EFG tensor component distribution Ui  (average)
+  ! EFG tensor component distribution Ui  (average)
   integer, PARAMETER :: kunit_DTIBUFF   = 90
   integer, PARAMETER :: kunit_DTIBUFFIT = 91
-  !> EFG tensor distribution  S
+  ! EFG tensor distribution  S
   integer, PARAMETER :: kunit_DTIBSFF   = 95
 
-  !> GR radial distribution (average)
+  ! GR radial distribution (average)
   integer, PARAMETER :: kunit_GRTFF     = 100
 
-  !> OPT output configuration after optimisation
+  ! OPT output configuration after optimisation
   integer, PARAMETER :: kunit_ISCFF     = 110
 
-  !> OPT thermodynamics properties of optimized structure
+  ! OPT thermodynamics properties of optimized structure
   integer, PARAMETER :: kunit_ISTHFF    = 120 
 
-  !> VIB eigenvalues (frequencies) of the hessian matrix
+  ! VIB eigenvalues (frequencies) of the hessian matrix
   integer, PARAMETER :: kunit_EIGFF     = 130
 
-  !> VIB eigenvector (normal modes) of the hessian matrix 
+  ! VIB eigenvector (normal modes) of the hessian matrix
   integer, PARAMETER :: kunit_VECTFF    = 140
 
-  !> VIB density of states 
+  ! VIB density of states
   integer, PARAMETER :: kunit_DOSFF     = 150
 
-  !> VIB generated configuration of a given mode
+  ! VIB generated configuration of a given mode
   integer, PARAMETER :: kunit_MODFF     = 160
 
-  !> VIB kpoint mesh for the complete dos
+  ! VIB kpoint mesh for the complete dos
   integer, PARAMETER :: kunit_IBZKPTFF  = 170
 
-  !> VIB "complete" density of states
+  ! VIB "complete" density of states
   integer, PARAMETER :: kunit_DOSKFF    = 180
   integer, PARAMETER :: kunit_DKFF      = 181
 
-  !> VIB fvibcalc output
+  ! VIB fvibcalc output
   integer, PARAMETER :: kunit_VIBFF     = 190
 
-  !> MSD output file
+  ! MSD output file
   integer, PARAMETER :: kunit_MSDFF     = 200
 
-  !> stress tensor output file
+  ! stress tensor output file
   integer, PARAMETER :: kunit_STRESSFF  = 210
 
-  !> velocity auto-correlation output file
+  ! velocity auto-correlation output file
   integer, PARAMETER :: kunit_VACFFF    = 220
  
-  !> EFG auto-correlation output file
+  ! EFG auto-correlation output file
   integer, PARAMETER :: kunit_EFGACFFF  = 230
   integer, PARAMETER :: kunit_NMRACFFF  = 231
   integer, PARAMETER :: kunit_UIACFFF   = 232
 
-  !> static structure factor
+  ! static structure factor
   integer, PARAMETER :: kunit_STRFACFF  = 240
 
-  !> ??
+  ! ??
   integer, PARAMETER :: kunit_EQUILFF   = 250
 
-  !> mean number of atoms in a shell of width at distance r
+  ! mean number of atoms in a shell of width at distance r
   integer, PARAMETER :: kunit_NRTFF     = 260
 
-  !> dipole moments on atoms from Wannier centers
+  ! dipole moments on atoms from Wannier centers
   integer, PARAMETER :: kunit_DIPWFC    = 270
-  !> total dipole moments on atoms
+  ! total dipole moments on atoms
   integer, PARAMETER :: kunit_DIPFF     = 271
   integer, PARAMETER :: kunit_QUADFF    = 272
 
-  !> neighbor info
+  ! neighbor info
   integer, PARAMETER :: kunit_VOIS1FF   = 280
 
-  !> number of neighbors distribution
+  ! number of neighbors distribution
   integer, PARAMETER :: kunit_DTNBFF    = 290
 
-  !> input config info for rmc calculation 
+  ! input config info for rmc calculation
   integer, PARAMETER :: kunit_RMCFF     = 300
-  !> output chi rmc 
+  ! output chi rmc
   integer, PARAMETER :: kunit_RMCLOG    = 310
 
   ! minimisation path ( opttag : opt_traj )
@@ -170,11 +170,9 @@ CONTAINS
 
 ! *********************** SUBROUTINE io_init ***********************************
 !
-!> \brief
-!! initialize the ionode logical variable
+! initialize the ionode logical variable
 !
-!> \note
-!! usage : io_node WRITE ( unit , * )   (symbol.h)
+! note : usage : io_node WRITE ( unit , * )   (symbol.h)
 !
 ! ******************************************************************************
 SUBROUTINE io_init
@@ -218,8 +216,7 @@ END SUBROUTINE io_end
 
 ! *********************** SUBROUTINE io_open ***********************************
 !
-!> \brief
-!! open file and check status
+! open file and check status
 !
 ! ******************************************************************************
 
@@ -248,8 +245,7 @@ END SUBROUTINE io_open
 
 ! *********************** SUBROUTINE io_close **********************************
 !
-!> \brief
-!! close file and check status
+! close file and check status
 !
 ! ******************************************************************************
 
@@ -276,8 +272,7 @@ END SUBROUTINE io_close
 
 ! *********************** FUNCTION sweep_blanks ********************************
 !
-!> \brief
-!! to remove leading and trailing spaces
+! to remove leading and trailing spaces
 !
 ! ******************************************************************************
 

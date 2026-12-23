@@ -40,8 +40,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE field 
 
@@ -56,19 +55,19 @@ MODULE field
   implicit none
 
   integer :: cccc=0
-  real(kind=dp)     :: utail               !< long-range correction (energy) of short-range interaction 
-  real(kind=dp)     :: ptail               !< long-range correction (virial) of short-range interaction 
+  real(kind=dp)     :: utail               ! long-range correction (energy) of short-range interaction 
+  real(kind=dp)     :: ptail               ! long-range correction (virial) of short-range interaction 
 
-  logical, SAVE     :: lKA               !< use Kob-Andersen model for BMLJ                        
-  logical, SAVE     :: lautoES           !< auto-determination of Ewald parameter from epsw ( accuracy)
-  logical, SAVE     :: lwrite_dip_wfc    !< write dipoles from wannier centers to file
-  logical, SAVE     :: lwrite_dip        !< write dipoles 
-  logical, SAVE     :: lwrite_quad       !< write quadrupoles to QUADFF
-  logical, SAVE     :: lwrite_efg        !< write electric field gradient to EFGALL
-  logical, SAVE     :: lwrite_ef         !< write electric field s to EFALL
-  logical, SAVE     :: ldip_wfc          !< calculate electrostatic contribution from dipolar momemt coming from wfc
-  logical, SAVE     :: lquiet            !< internal stuff 
-  logical, SAVE     :: symmetric_pot     !< symmetric potential ( default .true. but who knows ?)
+  logical, SAVE     :: lKA               ! use Kob-Andersen model for BMLJ                        
+  logical, SAVE     :: lautoES           ! auto-determination of Ewald parameter from epsw ( accuracy)
+  logical, SAVE     :: lwrite_dip_wfc    ! write dipoles from wannier centers to file
+  logical, SAVE     :: lwrite_dip        ! write dipoles 
+  logical, SAVE     :: lwrite_quad       ! write quadrupoles to QUADFF
+  logical, SAVE     :: lwrite_efg        ! write electric field gradient to EFGALL
+  logical, SAVE     :: lwrite_ef         ! write electric field s to EFALL
+  logical, SAVE     :: ldip_wfc          ! calculate electrostatic contribution from dipolar momemt coming from wfc
+  logical, SAVE     :: lquiet            ! internal stuff 
+  logical, SAVE     :: symmetric_pot     ! symmetric potential ( default .true. but who knows ?)
   integer, dimension (:) , allocatable :: pair_thole
   real(kind=dp), dimension (:) , allocatable :: pair_thole_distance
 
@@ -130,74 +129,73 @@ MODULE field
   ! ============================================================  
 
   ! type dependent properties
-  real(kind=dp)    :: mass     ( ntypemax )            !< masses ( not yet tested everywhere )
-  real(kind=dp)    :: qch      ( ntypemax )            !< charges 
-  real(kind=dp)    :: dip      ( ntypemax , 3 )        !< dipoles 
-  real(kind=dp)    :: quad     ( ntypemax , 3 , 3 )    !< quadrupoles
-  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    !< dipole     polarizability if ldip_polar( it ) = .true. 
-  real(kind=dp)    :: poldip_iso ( ntypemax )          !< isotropic dipole polarizability if ldip_polar( it ) = .true.
-  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )!< quadrupole polarizability if lquad_polar( it ) = .true.
-  real(kind=dp)    :: polquad_iso ( ntypemax )         !< isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
-  real(kind=dp)    :: quad_nuc ( ntypemax )            !< quadrupolar moment nucleus NMR
+  real(kind=dp)    :: mass     ( ntypemax )            ! masses ( not yet tested everywhere )
+  real(kind=dp)    :: qch      ( ntypemax )            ! charges 
+  real(kind=dp)    :: dip      ( ntypemax , 3 )        ! dipoles 
+  real(kind=dp)    :: quad     ( ntypemax , 3 , 3 )    ! quadrupoles
+  real(kind=dp)    :: poldip   ( ntypemax , 3 , 3 )    ! dipole     polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: poldip_iso ( ntypemax )          ! isotropic dipole polarizability if ldip_polar( it ) = .true.
+  real(kind=dp)    :: polquad  ( ntypemax , 3 , 3 , 3 )! quadrupole polarizability if lquad_polar( it ) = .true.
+  real(kind=dp)    :: polquad_iso ( ntypemax )         ! isotropic quadrupole polarizability if ldip_polar( it ) = .true. 
+  real(kind=dp)    :: quad_nuc ( ntypemax )            ! quadrupolar moment nucleus NMR
 
 
   ! =====================================================
   !                 polarizability  
   ! =====================================================  
   real(kind=dp)    :: omegakO
-  real(kind=dp)    :: conv_tol_ind                                   !< convergence tolerance of the scf induced dipole calculation
-  integer          :: min_scf_pol_iter                               !< 
-  integer          :: max_scf_pol_iter                               !< 
-  integer          :: extrapolate_order                              !< 
-  logical          :: ldip_polar   ( ntypemax )                          !< induced moment from pola. Is this type of ion polarizable ?
-  logical          :: ldip_damping ( ntypemax , ntypemax , ntypemax) !< dipole damping 
-  real(kind=dp)    :: pol_damp_b ( ntypemax, ntypemax,ntypemax )     !< dipole damping : parameter b [length]^-1
-  real(kind=dp)    :: pol_damp_c ( ntypemax, ntypemax,ntypemax )     !< dipole damping : parameter c no units
-  integer          :: pol_damp_k ( ntypemax, ntypemax,ntypemax )     !< dipole damping : Tang-Toennies function order
-  logical          :: lquad_polar    ( ntypemax )                    !< induced quadrupole from pola
+  real(kind=dp)    :: conv_tol_ind                                   ! convergence tolerance of the scf induced dipole calculation
+  integer          :: min_scf_pol_iter                               ! 
+  integer          :: max_scf_pol_iter                               ! 
+  integer          :: extrapolate_order                              ! 
+  logical          :: ldip_polar   ( ntypemax )                          ! induced moment from pola. Is this type of ion polarizable ?
+  logical          :: ldip_damping ( ntypemax , ntypemax , ntypemax) ! dipole damping 
+  real(kind=dp)    :: pol_damp_b ( ntypemax, ntypemax,ntypemax )     ! dipole damping : parameter b [length]^-1
+  real(kind=dp)    :: pol_damp_c ( ntypemax, ntypemax,ntypemax )     ! dipole damping : parameter c no units
+  integer          :: pol_damp_k ( ntypemax, ntypemax,ntypemax )     ! dipole damping : Tang-Toennies function order
+  logical          :: lquad_polar    ( ntypemax )                    ! induced quadrupole from pola
 
   ! THOLE FUNCTION RELATED
-  logical          :: thole_functions                                !< use thole functions correction on dipole-dipole interaction
-  real(kind=dp)    :: thole_param (ntypemax,ntypemax)                !< use thole functions correction on dipole-dipole interaction
+  logical          :: thole_functions                                ! use thole functions correction on dipole-dipole interaction
+  real(kind=dp)    :: thole_param (ntypemax,ntypemax)                ! use thole functions correction on dipole-dipole interaction
   character(len=6) :: thole_function_type
   character(len=6) :: thole_function_type_allowed(4)
   data                thole_function_type_allowed / 'linear','expon1','expon2', 'gauss'/
 
 
-  character(len=4) :: algo_ext_dipole                  !< set the algorithm used to get induced moments from polarization 
+  character(len=4) :: algo_ext_dipole                  ! set the algorithm used to get induced moments from polarization 
   character(len=4) :: algo_ext_dipole_allowed(2)
   data                algo_ext_dipole_allowed       / 'poly','aspc'/
 
-  character(len=11) :: algo_moment_from_pola            !< set the algorithm used to get induced moments from polarization 
-  character(len=11) :: algo_moment_from_pola_allowed(6) !< set the algorithm used to get induced moments from polarization 
-  data                 algo_moment_from_pola_allowed / 'scf' , 'scf_kO_v1' , 'scf_kO_v2' , 'scf_kO_v3' , 'scf_kO_v4_1' , 'scf_kO_v4_2'/  !! scf ( self consistent ) 
+  character(len=11) :: algo_moment_from_pola            ! set the algorithm used to get induced moments from polarization 
+  character(len=11) :: algo_moment_from_pola_allowed(6) ! set the algorithm used to get induced moments from polarization 
+  data                 algo_moment_from_pola_allowed / 'scf' , 'scf_kO_v1' , 'scf_kO_v2' , 'scf_kO_v3' , 'scf_kO_v4_1' , 'scf_kO_v4_2'/  ! scf ( self consistent ) 
   
-  integer          :: lwfc     ( ntypemax )            !< moment from wannier centers 
-  real(kind=dp)    :: rcut_wfc                         !< radius cut-off for WFs searching
+  integer          :: lwfc     ( ntypemax )            ! moment from wannier centers 
+  real(kind=dp)    :: rcut_wfc                         ! radius cut-off for WFs searching
 
   ! ewald sum related 
-  real(kind=dp)    :: epsw                             !< accuracy of the ewald sum 
-  real(kind=dp)    :: alphaES                          !< Ewald sum parameter 
-  integer          :: kES(3)                           !< kmax of ewald sum in reciprocal space
-  TYPE ( kmesh )   :: km_coul                          !< kpoint mesh ( see kspace.f90 )
-  logical          :: task_coul(6)                     !< q-q, q-d, d-d q-Q d-Q and Q-Q tasks
+  real(kind=dp)    :: epsw                             ! accuracy of the ewald sum 
+  real(kind=dp)    :: alphaES                          ! Ewald sum parameter 
+  integer          :: kES(3)                           ! kmax of ewald sum in reciprocal space
+  TYPE ( kmesh )   :: km_coul                          ! kpoint mesh ( see kspace.f90 )
+  logical          :: task_coul(6)                     ! q-q, q-d, d-d q-Q d-Q and Q-Q tasks
 
   ! direct sum
-  integer          :: ncelldirect                      !< number of cells  in the direct summation
-  TYPE ( rmesh )   :: rm_coul                          !< real space mesh ( see rspace.f90 )
+  integer          :: ncelldirect                      ! number of cells  in the direct summation
+  TYPE ( rmesh )   :: rm_coul                          ! real space mesh ( see rspace.f90 )
   logical          :: doefield , doefg
 
-  real(kind=dp), dimension ( : , : )     , allocatable :: mu_t         !< total dipoles at ions
-  real(kind=dp), dimension ( : , : , : ) , allocatable :: theta_t      !< total quadupole at ions
-  real(kind=dp), dimension ( : , : )     , allocatable :: ef_t         !< electric field vector
-  real(kind=dp), dimension ( : , : , : ) , allocatable :: efg_t        !< electric field gradient tensor
-  real(kind=dp), dimension ( : , : , : ) , allocatable :: dipia_ind_t  !< induced dipole at ions 
+  real(kind=dp), dimension ( : , : )     , allocatable :: mu_t         ! total dipoles at ions
+  real(kind=dp), dimension ( : , : , : ) , allocatable :: theta_t      ! total quadupole at ions
+  real(kind=dp), dimension ( : , : )     , allocatable :: ef_t         ! electric field vector
+  real(kind=dp), dimension ( : , : , : ) , allocatable :: efg_t        ! electric field gradient tensor
+  real(kind=dp), dimension ( : , : , : ) , allocatable :: dipia_ind_t  ! induced dipole at ions 
 
 CONTAINS
 
 ! *********************** SUBROUTINE field_default_tag *************************
-!> \brief
-!! set default values to field tags
+! set default values to field tags
 ! ******************************************************************************
 SUBROUTINE field_default_tag
 
@@ -286,8 +284,7 @@ END SUBROUTINE field_default_tag
 
 
 ! *********************** SUBROUTINE field_check_tag ***************************
-!> \brief
-!! check field tag values
+! check field tag values
 ! ******************************************************************************
 SUBROUTINE field_check_tag
 
@@ -446,8 +443,7 @@ SUBROUTINE field_check_tag
 END SUBROUTINE field_check_tag
 
 ! *********************** SUBROUTINE field_init ********************************
-!> \brief
-!! force field initialisation
+! force field initialisation
 ! ******************************************************************************
 SUBROUTINE field_init
 
@@ -576,8 +572,7 @@ SUBROUTINE field_init
 END SUBROUTINE field_init
 
 ! *********************** SUBROUTINE field_print_info **************************
-!> \brief
-!! print force field information to standard output
+! print force field information to standard output
 ! ******************************************************************************
 SUBROUTINE field_print_info ( kunit , quiet )
 
@@ -937,10 +932,8 @@ END SUBROUTINE field_print_info
 
 
 ! *********************** SUBROUTINE gen_ewald_param ***************************
-!> \brief
-!! automatic determination of ewald parameter from epsw 
-!> \note
-!! there is several methods ( we follow dl_poly )
+! automatic determination of ewald parameter from epsw
+! note : there is several methods ( we follow dl_poly )
 ! ******************************************************************************
 SUBROUTINE ewald_param
    
@@ -992,8 +985,7 @@ SUBROUTINE ewald_param
 END SUBROUTINE ewald_param
 
 ! *********************** SUBROUTINE initialize_param_non_bonded ***************
-!> \brief
-!! initialisation of principal parameters for lennard-jones and morse potentials
+! initialisation of principal parameters for lennard-jones and morse potentials
 ! ******************************************************************************
 SUBROUTINE initialize_param_non_bonded
 
@@ -1186,9 +1178,8 @@ END SUBROUTINE initialize_param_non_bonded
 
 ! *********************** SUBROUTINE engforce_driver ***************************
 !
-!> \brief
-!! this subroutine is the main driver to perform the potential energy, forces 
-!! calculation 
+! this subroutine is the main driver to perform the potential energy, forces
+! calculation
 !
 ! ******************************************************************************
 SUBROUTINE engforce_driver 
@@ -1241,7 +1232,7 @@ SUBROUTINE engforce_driver
      theta=0.0_dp
 
      ! this subroutine set the total dipole moment from :
-     ! static          (if given in control file dip TODO: read from DIPFF )
+     ! static          (if given in control file dip )
      ! wannier centers (if given in POSFF )
      ! induced         (if polar are set in control file)
      CALL get_dipole_moments ( mu , theta , didpim )
@@ -1278,15 +1269,12 @@ END SUBROUTINE engforce_driver
 
 ! *********************** SUBROUTINE engforce_nmlj_pbc *************************
 !
-!> \brief
-!! total potential energy forces for each atoms for a nmlj potential with 
-!! periodic boundaries conditions, with or without vnlist.
+! total potential energy forces for each atoms for a nmlj potential with
+! periodic boundaries conditions, with or without vnlist.
 !
-!> \author
-!! F.Affouard / FMV
+! author : F.Affouard / FMV
 !
-!> \note
-!! adapted from F. Affouard code. Parallelized in december 2008
+! note : adapted from F. Affouard code. Parallelized in december 2008
 !
 ! ******************************************************************************
 SUBROUTINE engforce_nmlj_pbc 
@@ -1460,9 +1448,8 @@ END SUBROUTINE engforce_nmlj_pbc
 
 ! *********************** SUBROUTINE engforce_nmlj_nopbc ***********************
 !
-!> \brief
-!! total potential energy forces for each atoms for a nmlj potential with 
-!! *NO* periodic boundaries conditions, with or without vnlist (lvnlist=.TRUE.OR.FALSE.)
+! total potential energy forces for each atoms for a nmlj potential with
+! *NO* periodic boundaries conditions, with or without vnlist (lvnlist=.TRUE.OR.FALSE.)
 !
 ! ******************************************************************************
 SUBROUTINE engforce_nmlj_nopbc 
@@ -1580,14 +1567,10 @@ END SUBROUTINE engforce_nmlj_nopbc
 
 ! *********************** SUBROUTINE engforce_nmlj_pbc_noshift *****************
 !
-!> \brief
-!! same as engforce_nmlj_pbc but with no shift in the potential 
+! same as engforce_nmlj_pbc but with no shift in the potential
 !
-!> \note
-!! if ok it should be merged !
+! note : if ok it should be merged !
 !
-!> \todo
-!! test it !
 !
 ! ******************************************************************************
 SUBROUTINE engforce_nmlj_pbc_noshift 
@@ -1703,13 +1686,10 @@ SUBROUTINE engforce_nmlj_pbc_noshift
 END SUBROUTINE engforce_nmlj_pbc_noshift
 
 ! *********************** SUBROUTINE initialize_coulomb ************************
-!> \brief
-!! this subroutine initialize the common quantities for charged particules.
-!! real space and reciprocal space summation
-!> \note
-!! It is used by EFG and Coulombic subroutines 
-!> \warning
-!! EFG routines and + Coulombic forces routines has be used together 
+! this subroutine initialize the common quantities for charged particules.
+! real space and reciprocal space summation
+! note : It is used by EFG and Coulombic subroutines
+! warning : EFG routines and + Coulombic forces routines has be used together
 ! ******************************************************************************
 SUBROUTINE initialize_coulomb
 
@@ -1784,8 +1764,7 @@ SUBROUTINE initialize_coulomb
 END SUBROUTINE initialize_coulomb
 
 ! *********************** SUBROUTINE finalize_coulomb **************************
-!> \brief
-!! Deallocate main quanties used during coulombic calculation
+! Deallocate main quanties used during coulombic calculation
 ! ******************************************************************************
 SUBROUTINE finalize_coulomb
 
@@ -1825,16 +1804,14 @@ SUBROUTINE finalize_coulomb
 END SUBROUTINE finalize_coulomb
 
 ! *********************** SUBROUTINE induced_moment_inner ****************************
-!> \brief
-!! this subroutine calculates the induced moment from the total Electric field and the
-!! polarizability tensor
-!! Basically used in the SCF loop to get induced_moment
-!! \f$ \mu_{i,\alpha} =  p_{i,\alpha,\beta} * E_{i,\beta} \f$
-!> \param[in]  f_ind_ext 
-!> \param[out] mu_ind induced electric dipole define at ion position 
-!> \note
-!! poldipia is the polarizability tensor
-!! algorithm by kO ( Kirill Okhotnikov ) afternoon of 28/10/14 
+! this subroutine calculates the induced moment from the total Electric field and the
+! polarizability tensor
+! Basically used in the SCF loop to get induced_moment
+! mu_{i,alpha} = sum_beta p_{i,alpha,beta} * E_{i,beta}
+! [in] f_ind_ext
+! [out] mu_ind : induced electric dipole define at ion position
+! note : poldipia is the polarizability tensor
+! algorithm by kO ( Kirill Okhotnikov ) afternoon of 28/10/14
 ! ******************************************************************************
 SUBROUTINE induced_moment_inner ( f_ind_ext , mu_ind , theta_ind )
 
@@ -1953,15 +1930,13 @@ SUBROUTINE induced_moment_inner ( f_ind_ext , mu_ind , theta_ind )
 END SUBROUTINE induced_moment_inner
 
 ! *********************** SUBROUTINE induced_moment ****************************
-!> \brief
-!! this subroutine calculates the induced moment from the total Electric field and the
-!! polarizability tensor
-!! Basically used in the SCF loop to get induced_moment
-!! \f$ \mu_{i,\alpha} =  p_{i,\alpha,\beta} * E_{i,\beta} \f$
-!> \param[in]  Efield electric field vector define at ion position 
-!> \param[out] mu_ind induced electric dipole define at ion position 
-!> \note
-!! poldipia is the polarizability tensor
+! this subroutine calculates the induced moment from the total Electric field and the
+! polarizability tensor
+! Basically used in the SCF loop to get induced_moment
+! mu_{i,alpha} = sum_beta p_{i,alpha,beta} * E_{i,beta}
+! [in] Efield : electric field vector define at ion position
+! [out] mu_ind : induced electric dipole define at ion position
+! note : poldipia is the polarizability tensor
 ! ******************************************************************************
 SUBROUTINE induced_moment ( Efield , mu_ind )
 
@@ -2003,16 +1978,13 @@ SUBROUTINE induced_moment ( Efield , mu_ind )
 END SUBROUTINE induced_moment
 
 ! *********************** SUBROUTINE multipole_ES ******************************
-!> \brief
-!! This subroutine calculates electric field, electric field gradient, 
-!! potential energy, virial, electric potential and forces at ions in
-!! a multipole expansion by Ewald summation
+! This subroutine calculates electric field, electric field gradient,
+! potential energy, virial, electric potential and forces at ions in
+! a multipole expansion by Ewald summation
 !
-!> \param[in]  mu electric dipole at ions
-!> \param[out] ef electric field
+! [in] mu : electric dipole at ions
+! [out] ef : electric field
 !
-!> \todo
-!! make it more condensed 
 ! ******************************************************************************
 SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
                           do_efield , do_efg , do_forces , do_stress , do_rec , do_dir , do_strucfact , use_ckrskr )
@@ -2184,7 +2156,7 @@ SUBROUTINE multipole_ES ( ef , efg , mu , theta , task , damp_ind , &
 
   ! =====================================================
   !                  TOTAL and units
-  !  TODO : electric field has not the output unit !!!!
+  !  electric field has not the output unit !!!!
   !         it keeps internal units because of induced_moment 
   !         subroutine. Make dipole, polarisation, electric 
   !         field more coherent !!!
@@ -3516,13 +3488,11 @@ END SUBROUTINE engforce_bmhftd_pbc
 
 ! *********************** SUBROUTINE engforce_morse_pbc ************************
 !
-!> \brief
-!! total potential energy forces for each atoms for a morse potential with 
-!! periodic boundaries conditions, with or without vnlist
-!! (lvnlist=.TRUE.OR.FALSE.)
+! total potential energy forces for each atoms for a morse potential with
+! periodic boundaries conditions, with or without vnlist
+! (lvnlist=.TRUE.OR.FALSE.)
 !
-!> \warning
-!! not fully tested
+! warning : not fully tested
 !
 ! ******************************************************************************
 SUBROUTINE engforce_morse_pbc 
@@ -3678,15 +3648,13 @@ END SUBROUTINE engforce_morse_pbc
 
 ! *********************** SUBROUTINE moment_from_pola_scf **********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf ( mu_ind , theta_ind , didpim ) 
@@ -3941,15 +3909,13 @@ END SUBROUTINE moment_from_pola_scf
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v1 ( mu_ind , theta_ind , didpim )
@@ -4229,15 +4195,13 @@ END SUBROUTINE moment_from_pola_scf_kO_v1
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v2 ( mu_ind , theta_ind , didpim ) 
@@ -4544,15 +4508,13 @@ END SUBROUTINE moment_from_pola_scf_kO_v2
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO ********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v3 ( mu_ind , theta_ind , didpim ) 
@@ -4874,15 +4836,13 @@ END SUBROUTINE moment_from_pola_scf_kO_v3
 
 ! *********************** SUBROUTINE moment_from_pola_scf_v4 **********************
 !
-!> \brief
-!! This routines evaluates the dipole moment induced by polarizabilities on atoms. 
-!! The evaluation is done self-consistently starting from the the field due the
-!! point charges only.
+! This routines evaluates the dipole moment induced by polarizabilities on atoms.
+! The evaluation is done self-consistently starting from the the field due the
+! point charges only.
 !
-!> \param[out] mu_ind induced electric dipole from polarizabilities
+! [out] mu_ind : induced electric dipole from polarizabilities
 !
-!> \note
-!! The stopping criteria is governed by conv_tol_ind
+! note : The stopping criteria is governed by conv_tol_ind
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_pola_scf_kO_v4 ( mu_ind , theta_ind , didpim ) 
@@ -5175,34 +5135,31 @@ END SUBROUTINE moment_from_pola_scf_kO_v4
 
 ! *********************** SUBROUTINE moment_from_WFc ***************************
 !
-!> \brief
-!!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
-!!  the listing of Wfc is done as for the verlet list
+!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
+!  the listing of Wfc is done as for the verlet list
 !
-!> \description  
-!!           wfc_point         : array of size natm+1 
-!!                               gives the starting and finishing index of array
-!!                               list for a given atom i
-!!                               jbegin = point(i)  jend = point(i+1) - 1
-!!           wfc_list          : index list of neighboring atoms
-!!
-!!  how to use it :
-!!                          do ia = 1, natm
-!!                            jbegin = wfc_point(i)
-!!                            jend = wfc_point(i+1) - 1
-!!                            do jvnl = jbegin , jend
-!!                              ja = wfc_list ( jvnl ) 
-!!                              then ia en ja are neighboors   
-!!                            enddo
-!!                          enddo
-!!
-!> \param[out] mu electric dipole 
+! description :
+!           wfc_point         : array of size natm+1
+!                               gives the starting and finishing index of array
+!                               list for a given atom i
+!                               jbegin = point(i)  jend = point(i+1) - 1
+!           wfc_list          : index list of neighboring atoms
 !
-!> \author
-!! FMV
+!  how to use it :
+!                          do ia = 1, natm
+!                            jbegin = wfc_point(i)
+!                            jend = wfc_point(i+1) - 1
+!                            do jvnl = jbegin , jend
+!                              ja = wfc_list ( jvnl )
+!                              then ia en ja are neighboors
+!                            enddo
+!                          enddo
 !
-!> \date 
-!! January 2013
+! [out] mu : electric dipole
+!
+! author : FMV
+!
+! date : January 2013
 !
 ! ******************************************************************************
 SUBROUTINE moment_from_WFc ( mu )
@@ -5384,13 +5341,10 @@ END SUBROUTINE moment_from_WFc
 
 ! *********************** SUBROUTINE get_dipole_moments *************************
 !
-!> \brief
-!!  get dipole moments
-!> \author
-!! FMV
+!  get dipole moments
+! author : FMV
 !
-!> \date 
-!! February 2014
+! date : February 2014
 !
 ! ******************************************************************************
 SUBROUTINE get_dipole_moments ( mu , theta , didpim )
@@ -5528,12 +5482,9 @@ SUBROUTINE get_dipole_moments ( mu , theta , didpim )
 END SUBROUTINE get_dipole_moments
 
 ! *********************** SUBROUTINE TT_damping_functions **********************
-!> \brief
-!! Tang-Toennies damping function
-!> \author
-!! FMV
-!> \date 
-!! February 2014
+! Tang-Toennies damping function
+! author : FMV
+! date : February 2014
 ! ******************************************************************************
 SUBROUTINE TT_damping_functions(b,c,r,f,fd,order)
 
@@ -5814,7 +5765,6 @@ END SUBROUTINE
 
 ! *********************** SUBROUTINE write_DIPFF ******************************
 !
-!>\brief
 ! write dipoles at ions to DIPFF file
 !
 ! ******************************************************************************
@@ -5858,7 +5808,6 @@ END SUBROUTINE write_DIPFF
 
 ! *********************** SUBROUTINE write_QUADFF ******************************
 !
-!>\brief
 ! write dipoles at ions to QUADFF file
 !
 ! ******************************************************************************
@@ -6072,7 +6021,6 @@ END FUNCTION
 
 ! *********************** SUBROUTINE write_EFGALL ******************************
 !
-!>\brief
 ! write Electric Field Gradient at ions to EFGALL file
 !
 ! ******************************************************************************
@@ -6134,7 +6082,6 @@ END SUBROUTINE write_EFGALL
 
 ! *********************** SUBROUTINE write_EFALL ******************************
 !
-!>\brief
 ! write configuration (pos,vel) to CONTFF file
 !
 ! ******************************************************************************

@@ -17,36 +17,36 @@
 ! ===== fmV =====
 
 ! *********************** MODULE CONSTANTS *************************************
-!> \author FMV
-!> \brief Main constants and units definition of the code
-!> \note
-!!
-!! Units of MDFF in input/output : 
-!! length        : angstom 
-!! energy        : eV 
-!! mass          : atomic mass unit
-!! time          : ps
-!! temperature   : Kelvin
-!! pressure      : GPa
-!! charge        : atomic charge ( proton charge )
-!! dipole moment : Debye
-!! efg           : V  / angstom**2 
-!! forces        : eV / angtrom
-!! density       : g/cm^3
-!!
-!! Internal units:
-!! length        : angstom 
-!! energy        : eV 
-!! mass          : atomic mass unit
-!! time          : angstrom * ( atomicmassunit / eV ) ** 0.5 
-!! temperature   : eV
-!! pressure      : ( eV / angstrom**3)
-!! charge        : atomic charge ( proton charge )
-!! dipole moment : angstrom * atomiccharge 
-!! efg           : atomiccharge / angstrom ** 3  
-!! forces        : eV / angtrom
-!! density       :  atomic mass unit / angstrom^3
-!! 1/4piepsilon0 : eV  * angstrom / atomiccharge **2 == 1.0
+! author : FMV
+! Main constants and units definition of the code
+! note :
+!
+! Units of MDFF in input/output :
+! length        : angstom
+! energy        : eV
+! mass          : atomic mass unit
+! time          : ps
+! temperature   : Kelvin
+! pressure      : GPa
+! charge        : atomic charge ( proton charge )
+! dipole moment : Debye
+! efg           : V  / angstom**2
+! forces        : eV / angtrom
+! density       : g/cm^3
+!
+! Internal units:
+! length        : angstom
+! energy        : eV
+! mass          : atomic mass unit
+! time          : angstrom * ( atomicmassunit / eV ) ** 0.5
+! temperature   : eV
+! pressure      : ( eV / angstrom**3)
+! charge        : atomic charge ( proton charge )
+! dipole moment : angstrom * atomiccharge
+! efg           : atomiccharge / angstrom ** 3
+! forces        : eV / angtrom
+! density       :  atomic mass unit / angstrom^3
+! 1/4piepsilon0 : eV  * angstrom / atomiccharge **2 == 1.0
 
 ! ******************************************************************************
 MODULE constants 
@@ -58,40 +58,40 @@ MODULE constants
   ! -------------------------------------------------------------------------------------------------------------------
   ! kind definitions 
  
-  integer, PARAMETER, PUBLIC    :: dp          = selected_real_kind(15,300)            !< double precision definition 
-  integer, PARAMETER, PUBLIC    :: sp          = selected_real_kind(6,30)              !< single precision definition 
+  integer, PARAMETER, PUBLIC    :: dp          = selected_real_kind(15,300)            ! double precision definition 
+  integer, PARAMETER, PUBLIC    :: sp          = selected_real_kind(6,30)              ! single precision definition 
   ! -------------------------------------------------------------------------------------------------------------------
   ! mathematical constants
-  real(kind=dp),      PARAMETER :: pi          = 3.14159265358979323846264338327950_dp !< pi
-  real(kind=dp),      PARAMETER :: dzero       = 0.0_dp                                !< zero 
-  real(kind=dp),      PARAMETER :: done        = 1.0_dp                                !< one 
-  real(kind=dp),      PARAMETER :: dthird      = 1.0_dp/3.0_dp                         !< one_third
-  real(kind=dp),      PARAMETER :: pisq        = pi * pi                               !< pi^2
-  real(kind=dp),      PARAMETER :: tpi         = 2.0_dp*pi                             !< 2pi
-  real(kind=dp),      PARAMETER :: fpi         = 2.0_dp*tpi                            !< 4pi
-  real(kind=dp),      PARAMETER :: piroot      = SQRT ( pi )                           !< sqrt(pi)
-  real(kind=dp),      PARAMETER :: radian      = 180.0_dp / pi                         !< radian 
-  complex(kind=dp),   PARAMETER :: imag        = (0.0_dp, 1.0_dp)                      !< imaginary number i
-  complex(kind=dp),   PARAMETER :: mimag       = (0.0_dp,-1.0_dp)                      !< negative imaginary number (-imag)
-  complex(kind=dp),   PARAMETER :: citpi       = imag*tpi                              !< 2*i*pi
+  real(kind=dp),      PARAMETER :: pi          = 3.14159265358979323846264338327950_dp ! pi
+  real(kind=dp),      PARAMETER :: dzero       = 0.0_dp                                ! zero 
+  real(kind=dp),      PARAMETER :: done        = 1.0_dp                                ! one 
+  real(kind=dp),      PARAMETER :: dthird      = 1.0_dp/3.0_dp                         ! one_third
+  real(kind=dp),      PARAMETER :: pisq        = pi * pi                               ! pi^2
+  real(kind=dp),      PARAMETER :: tpi         = 2.0_dp*pi                             ! 2pi
+  real(kind=dp),      PARAMETER :: fpi         = 2.0_dp*tpi                            ! 4pi
+  real(kind=dp),      PARAMETER :: piroot      = SQRT ( pi )                           ! sqrt(pi)
+  real(kind=dp),      PARAMETER :: radian      = 180.0_dp / pi                         ! radian 
+  complex(kind=dp),   PARAMETER :: imag        = (0.0_dp, 1.0_dp)                      ! imaginary number i
+  complex(kind=dp),   PARAMETER :: mimag       = (0.0_dp,-1.0_dp)                      ! negative imaginary number (-imag)
+  complex(kind=dp),   PARAMETER :: citpi       = imag*tpi                              ! 2*i*pi
   ! -------------------------------------------------------------------------------------------------------------------
   ! physical constants
-  real(kind=dp),      PARAMETER :: rytoev      = 13.6056919282781_dp                   !< Rydberg constant a.u. to eV
-  real(kind=dp),      PARAMETER :: hart        = rytoev*2.0_dp                         !< Hartree energy 
-  real(kind=dp),      PARAMETER :: bohr        = 0.52917721092_dp                      !< a.u in angstrom  
-  real(kind=dp),      PARAMETER :: evtoj       = 1.602176487e-19_dp                    !< eV to J 
-  real(kind=dp),      PARAMETER :: hplanck     = 6.62617636e-34_dp                     !< Planck constant 
-  real(kind=dp),      PARAMETER :: eh          = evtoj / 1e14_dp / hplanck             !< e/h (electron charge / Planck constant )
+  real(kind=dp),      PARAMETER :: rytoev      = 13.6056919282781_dp                   ! Rydberg constant a.u. to eV
+  real(kind=dp),      PARAMETER :: hart        = rytoev*2.0_dp                         ! Hartree energy 
+  real(kind=dp),      PARAMETER :: bohr        = 0.52917721092_dp                      ! a.u in angstrom  
+  real(kind=dp),      PARAMETER :: evtoj       = 1.602176487e-19_dp                    ! eV to J 
+  real(kind=dp),      PARAMETER :: hplanck     = 6.62617636e-34_dp                     ! Planck constant 
+  real(kind=dp),      PARAMETER :: eh          = evtoj / 1e14_dp / hplanck             ! e/h (electron charge / Planck constant )
   ! -------------------------------------------------------------------------------------------------------------------
   ! units related
   ! set to 1 if reduced unit a requested
-  real(kind=dp)                 :: press_unit  = 0.00624150964712042_dp                !< GPa = > internal unit of pressure ( eV / angstrom**3) 
-  real(kind=dp)                 :: boltz_unit  = 8.61734229648141e-05                  !< boltzmann constant ( energy in eV)
-  real(kind=dp)                 :: time_unit   = 98.2269514139276_dp                   !< unit of time picosecond => angstrom * ( atomicmassunit / eV ) ** 0.5
-  real(kind=dp)                 :: debye_unit  = 2.54174618782479816355_dp / bohr      !< Debye unit for dipole moments in eA
-  real(kind=dp)                 :: coul_unit   = 14.3996441494161_dp                   !< 1 / 4pi epsilon0  in eV
-  real(kind=dp)                 :: rho_unit    = 1.660538782_dp                        !< g/cm^3 => internal unit of density (atomicmassunit/angstrom^3)
-  real(kind=dp)                 :: cq_unit     = eh / 1000.0_dp                        !< Cq unit conversion 
+  real(kind=dp)                 :: press_unit  = 0.00624150964712042_dp                ! GPa = > internal unit of pressure ( eV / angstrom**3) 
+  real(kind=dp)                 :: boltz_unit  = 8.61734229648141e-05                  ! boltzmann constant ( energy in eV)
+  real(kind=dp)                 :: time_unit   = 98.2269514139276_dp                   ! unit of time picosecond => angstrom * ( atomicmassunit / eV ) ** 0.5
+  real(kind=dp)                 :: debye_unit  = 2.54174618782479816355_dp / bohr      ! Debye unit for dipole moments in eA
+  real(kind=dp)                 :: coul_unit   = 14.3996441494161_dp                   ! 1 / 4pi epsilon0  in eV
+  real(kind=dp)                 :: rho_unit    = 1.660538782_dp                        ! g/cm^3 => internal unit of density (atomicmassunit/angstrom^3)
+  real(kind=dp)                 :: cq_unit     = eh / 1000.0_dp                        ! Cq unit conversion 
 
 
 

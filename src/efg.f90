@@ -21,28 +21,27 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE efg *******************************************
-!> \brief
-!! calc = 'efg' : electric field gradient (EFG) of given configurations
-!!
-!! the configurations are read in TRAJFF (ncefg configurations, format given
-!! by itraj_format / trajff_data of controltag). For each configuration the
-!! EFG tensor at all ions is computed with the electrostatics of the
-!! coulombtag / pimtag sections (charges, dipoles, induced dipoles, ewald or
-!! direct sum).
-!!
-!! output files (same conventions as calc = 'md' with lwrite_efg) :
-!!  - EFGALL  : EFG tensor at each ion ( vxx vyy vzz vxy vxz vyz ), one block
-!!              per configuration (header as TRAJFF)
-!!  - NMRFF   : principal components |vxx| <= |vyy| <= |vzz| and asymmetry
-!!              eta = ( vxx - vyy ) / vzz, one block per configuration
-!!  - DTVZZFF : distribution of vzz per type          ( if lefg_stat )
-!!  - DTETAFF : distribution of eta per type          ( if lefg_stat )
-!!  - DTIBUFF : distribution of the five U_i per type ( if lefg_stat )
-!!              ( Czjzek et al. PRB 23, 2513 (1981) )
-!!
-!! lefg_restart = .true. : the EFG are not computed but read in EFGALL
-!! ( ASCII, as written by a previous calc = 'efg' ) to redo the analysis.
-!! The sign convention of NMRFF is given by lefg_vasp_sign ( fieldtag ).
+! calc = 'efg' : electric field gradient (EFG) of given configurations
+!
+! the configurations are read in TRAJFF (ncefg configurations, format given
+! by itraj_format / trajff_data of controltag). For each configuration the
+! EFG tensor at all ions is computed with the electrostatics of the
+! coulombtag / pimtag sections (charges, dipoles, induced dipoles, ewald or
+! direct sum).
+!
+! output files (same conventions as calc = 'md' with lwrite_efg) :
+!  - EFGALL  : EFG tensor at each ion ( vxx vyy vzz vxy vxz vyz ), one block
+!              per configuration (header as TRAJFF)
+!  - NMRFF   : principal components |vxx| <= |vyy| <= |vzz| and asymmetry
+!              eta = ( vxx - vyy ) / vzz, one block per configuration
+!  - DTVZZFF : distribution of vzz per type          ( if lefg_stat )
+!  - DTETAFF : distribution of eta per type          ( if lefg_stat )
+!  - DTIBUFF : distribution of the five U_i per type ( if lefg_stat )
+!              ( Czjzek et al. PRB 23, 2513 (1981) )
+!
+! lefg_restart = .true. : the EFG are not computed but read in EFGALL
+! ( ASCII, as written by a previous calc = 'efg' ) to redo the analysis.
+! The sign convention of NMRFF is given by lefg_vasp_sign ( fieldtag ).
 ! ******************************************************************************
 MODULE efg
 
@@ -52,15 +51,15 @@ MODULE efg
 
   implicit none
 
-  integer       :: ncefg          !< number of configurations read in TRAJFF ( or EFGALL )
-  logical       :: lefg_restart   !< read the EFG in EFGALL instead of computing them
-  logical       :: lefg_stat      !< distributions of vzz , eta and U_i
-  real(kind=dp) :: vzzmin         !< lower bound of the vzz distribution ( upper bound = - vzzmin )
-  real(kind=dp) :: umin           !< lower bound of the U_i distributions ( upper bound = - umin )
-  real(kind=dp) :: reseta         !< resolution of the eta distribution
-  real(kind=dp) :: resvzz         !< resolution of the vzz distribution
-  real(kind=dp) :: resu           !< resolution of the U_i distributions
-  real(kind=dp) :: smax           !< not used ( kept for old control files )
+  integer       :: ncefg          ! number of configurations read in TRAJFF ( or EFGALL )
+  logical       :: lefg_restart   ! read the EFG in EFGALL instead of computing them
+  logical       :: lefg_stat      ! distributions of vzz , eta and U_i
+  real(kind=dp) :: vzzmin         ! lower bound of the vzz distribution ( upper bound = - vzzmin )
+  real(kind=dp) :: umin           ! lower bound of the U_i distributions ( upper bound = - umin )
+  real(kind=dp) :: reseta         ! resolution of the eta distribution
+  real(kind=dp) :: resvzz         ! resolution of the vzz distribution
+  real(kind=dp) :: resu           ! resolution of the U_i distributions
+  real(kind=dp) :: smax           ! not used ( kept for old control files )
 
   integer :: nbins_eta , nbins_vzz , nbins_u
 
@@ -116,8 +115,7 @@ SUBROUTINE efg_check_tag
 END SUBROUTINE efg_check_tag
 
 ! *********************** SUBROUTINE efg_init **********************************
-!> \brief
-!! read efgtag namelist
+! read efgtag namelist
 ! ******************************************************************************
 SUBROUTINE efg_init
 
@@ -187,8 +185,7 @@ SUBROUTINE efg_print_info ( kunit )
 END SUBROUTINE efg_print_info
 
 ! *********************** SUBROUTINE efgcalc ***********************************
-!> \brief
-!! main driver of calc = 'efg'
+! main driver of calc = 'efg'
 ! ******************************************************************************
 SUBROUTINE efgcalc
 
@@ -299,9 +296,8 @@ SUBROUTINE efgcalc
 END SUBROUTINE efgcalc
 
 ! *********************** SUBROUTINE write_efgall_conf *************************
-!> \brief
-!! append the EFG of the current configuration to EFGALL ( same block as
-!! write_EFGALL for calc = 'md' : TRAJFF-like header + one line per ion )
+! append the EFG of the current configuration to EFGALL ( same block as
+! write_EFGALL for calc = 'md' : TRAJFF-like header + one line per ion )
 ! ******************************************************************************
 SUBROUTINE write_efgall_conf ( kunit )
 
@@ -336,8 +332,7 @@ SUBROUTINE write_efgall_conf ( kunit )
 END SUBROUTINE write_efgall_conf
 
 ! *********************** SUBROUTINE read_efgall_header ************************
-!> \brief
-!! natm , ntype , types of the first block of EFGALL ( lefg_restart )
+! natm , ntype , types of the first block of EFGALL ( lefg_restart )
 ! ******************************************************************************
 SUBROUTINE read_efgall_header ( kunit )
 
@@ -362,8 +357,7 @@ SUBROUTINE read_efgall_header ( kunit )
 END SUBROUTINE read_efgall_header
 
 ! *********************** SUBROUTINE read_efgall_conf **************************
-!> \brief
-!! read one block of EFGALL into efg_t ( lefg_restart )
+! read one block of EFGALL into efg_t ( lefg_restart )
 ! ******************************************************************************
 SUBROUTINE read_efgall_conf ( kunit )
 
@@ -397,9 +391,8 @@ SUBROUTINE read_efgall_conf ( kunit )
 END SUBROUTINE read_efgall_conf
 
 ! *********************** SUBROUTINE efg_principal *****************************
-!> \brief
-!! eigenvalues of a symmetric EFG tensor sorted as |w1| <= |w2| <= |w3|
-!! and asymmetry eta = ( w1 - w2 ) / w3
+! eigenvalues of a symmetric EFG tensor sorted as |w1| <= |w2| <= |w3|
+! and asymmetry eta = ( w1 - w2 ) / w3
 ! ******************************************************************************
 SUBROUTINE efg_principal ( t , w , eta )
 
@@ -432,9 +425,8 @@ SUBROUTINE efg_principal ( t , w , eta )
 END SUBROUTINE efg_principal
 
 ! *********************** SUBROUTINE nmr_conf **********************************
-!> \brief
-!! NMRFF block of the current configuration and accumulation of the
-!! distributions
+! NMRFF block of the current configuration and accumulation of the
+! distributions
 ! ******************************************************************************
 SUBROUTINE nmr_conf ( kunit , ic )
 
@@ -529,8 +521,7 @@ SUBROUTINE efg_stat_add ( it , vzz , eta , u )
 END SUBROUTINE efg_stat_add
 
 ! *********************** SUBROUTINE efg_stat_write ****************************
-!> \brief
-!! normalised distributions ( integral = 1 ) per type , column 1 = all ions
+! normalised distributions ( integral = 1 ) per type , column 1 = all ions
 ! ******************************************************************************
 SUBROUTINE efg_stat_write
 

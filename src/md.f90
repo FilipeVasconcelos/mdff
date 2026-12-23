@@ -21,8 +21,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE md ********************************************
-!> \brief 
-!! module related to molecular dynamics calculation ( calc = 'md' )
+! module related to molecular dynamics calculation ( calc = 'md' )
 ! ******************************************************************************
 MODULE md
 
@@ -31,38 +30,38 @@ MODULE md
 
   implicit none
 
-  logical, SAVE :: lleapequi               !< leap-frog used in the equilibration part together with verlet -> vv + lf 
+  logical, SAVE :: lleapequi               ! leap-frog used in the equilibration part together with verlet -> vv + lf 
 
-  integer :: npas                          !< number of time steps
-  integer :: itime                         !< current time step
-  integer :: itime0                        !< starting time step
-  integer :: itime1                        !< finish time step
-  integer :: nequil                        !< number of equilibration steps
-  integer :: nequil_period                 !< equilibration period
-  integer :: spas                          !< save configuration each spas step 
-  integer :: npropr                        !< period to calculate on-the fly property 
-  integer :: npropr_start                  !<        starting from npropr_start
-  integer :: nprint                        !< print thermo info to standard output
-  integer :: fprint                        !< print thermo info to file OSZIFF
-  integer :: updatevnl                     !< number of verlet list update  
+  integer :: npas                          ! number of time steps
+  integer :: itime                         ! current time step
+  integer :: itime0                        ! starting time step
+  integer :: itime1                        ! finish time step
+  integer :: nequil                        ! number of equilibration steps
+  integer :: nequil_period                 ! equilibration period
+  integer :: spas                          ! save configuration each spas step 
+  integer :: npropr                        ! period to calculate on-the fly property 
+  integer :: npropr_start                  !        starting from npropr_start
+  integer :: nprint                        ! print thermo info to standard output
+  integer :: fprint                        ! print thermo info to file OSZIFF
+  integer :: updatevnl                     ! number of verlet list update  
 
-  real(kind=dp) :: dt                   !< time step
-  real(kind=dp) :: temp                 !< temperature in input in Kelvin but it's kBT everywhere else
-  real(kind=dp) :: press                !< pressure
-  real(kind=dp) :: timesca_thermo       !< Nose-Hoover Chain : time scale of thermostat 
-  real(kind=dp) :: timesca_baro         !< Nose-Hoover Chain : time scale of barostat 
-  integer       :: nhc_yosh_order       !< Nose-Hoover Chain : order of the yoshida integrator 
-  integer       :: nhc_mults            !< Nose-Hoover Chain : number of multiple timesteps 
-  integer       :: nhc_n                !< Nose-Hoover Chain : length of the Nose-Hoover chain
-  real(kind=dp) :: tauTberendsen        !< characteristic time in berendsen thermostat (simple rescale if tauTberendsen = dt )
-  real(kind=dp) :: tauPberendsen        !< characteristic time in berendsen barostat   (simple rescale if tauPberendsen = dt )
-  real(kind=dp) :: taucsvr              !< characteristic time in Stochastic velocity rescaling (simple rescale if taucsvr = 0.0 )
-  real(kind=dp) :: nuandersen           !< characteristic frequency in andersen thermostat ( to be merged with timesca_thermo )
-  real(kind=dp) :: annealing            !< velocity rescaling
+  real(kind=dp) :: dt                   ! time step
+  real(kind=dp) :: temp                 ! temperature in input in Kelvin but it's kBT everywhere else
+  real(kind=dp) :: press                ! pressure
+  real(kind=dp) :: timesca_thermo       ! Nose-Hoover Chain : time scale of thermostat 
+  real(kind=dp) :: timesca_baro         ! Nose-Hoover Chain : time scale of barostat 
+  integer       :: nhc_yosh_order       ! Nose-Hoover Chain : order of the yoshida integrator 
+  integer       :: nhc_mults            ! Nose-Hoover Chain : number of multiple timesteps 
+  integer       :: nhc_n                ! Nose-Hoover Chain : length of the Nose-Hoover chain
+  real(kind=dp) :: tauTberendsen        ! characteristic time in berendsen thermostat (simple rescale if tauTberendsen = dt )
+  real(kind=dp) :: tauPberendsen        ! characteristic time in berendsen barostat   (simple rescale if tauPberendsen = dt )
+  real(kind=dp) :: taucsvr              ! characteristic time in Stochastic velocity rescaling (simple rescale if taucsvr = 0.0 )
+  real(kind=dp) :: nuandersen           ! characteristic frequency in andersen thermostat ( to be merged with timesca_thermo )
+  real(kind=dp) :: annealing            ! velocity rescaling
   logical       :: first_time_xe0
-  real(kind=dp), dimension(:)    , allocatable :: vxi , xi           !< thermostat coordinates coupled to the particules (Nose-Hoover Chain : nhcn )
-  real(kind=dp), dimension(:)    , allocatable :: vxib, xib          !< thermostat coordinates coupled to the volume (Nose-Hoover Chain : nhcnp )
-  real(kind=dp)                                :: ve, xe, xe0        !< coordinates of the barostat (Andersen) 
+  real(kind=dp), dimension(:)    , allocatable :: vxi , xi           ! thermostat coordinates coupled to the particules (Nose-Hoover Chain : nhcn )
+  real(kind=dp), dimension(:)    , allocatable :: vxib, xib          ! thermostat coordinates coupled to the volume (Nose-Hoover Chain : nhcnp )
+  real(kind=dp)                                :: ve, xe, xe0        ! coordinates of the barostat (Andersen) 
 
   ! ================================================
   !     algorithm for dynamic integration
@@ -70,7 +69,7 @@ MODULE md
   integer           :: yosh_allowed(5)
   data                 yosh_allowed / 1, 3 , 5 , 7 , 9 / 
 
-  character(len=60) :: integrator               !< integration method   
+  character(len=60) :: integrator               ! integration method   
   character(len=60) :: integrator_allowed(10)    
   data                 integrator_allowed / 'nve-vv'  , 'nve-lf'   , 'nve-be' ,  'nve-lfq',  &
                                             'nvt-and' , 'nvt-nh'   , 'nvt-nhc2' , 'nvt-nhcn', & 
@@ -88,7 +87,7 @@ MODULE md
   ! ================================================
   !  velocity distribution (Maxwell-Boltzmann or uniform)
   ! ================================================
-  character(len=60) :: setvel                   !< velocity distribution 
+  character(len=60) :: setvel                   ! velocity distribution 
   character(len=60) :: setvel_allowed(2) 
   data setvel_allowed / 'MaxwBoltz', 'Uniform' /
 
@@ -96,8 +95,7 @@ CONTAINS
 
 
 ! *********************** SUBROUTINE md_init ***********************************
-!> \brief
-!! molecular dynamics initialisation of main parameters
+! molecular dynamics initialisation of main parameters
 ! ******************************************************************************
 SUBROUTINE md_init
 
@@ -172,8 +170,7 @@ END SUBROUTINE md_init
 
 
 ! *********************** SUBROUTINE md_default_tag ****************************
-!> \brief
-!! set default values to md tag
+! set default values to md tag
 ! ******************************************************************************
 SUBROUTINE md_default_tag
 
@@ -215,8 +212,7 @@ END SUBROUTINE md_default_tag
 
 
 ! *********************** SUBROUTINE md_check_tag ******************************
-!> \brief
-!! check md tag values
+! check md tag values
 ! ******************************************************************************
 SUBROUTINE md_check_tag
 
@@ -383,8 +379,7 @@ SUBROUTINE extended_coordinates_dealloc
 END SUBROUTINE extended_coordinates_dealloc
 
 ! *********************** SUBROUTINE md_print_info *****************************
-!> \brief
-!! print general information to standard output for md control tag
+! print general information to standard output for md control tag
 ! ******************************************************************************
 SUBROUTINE md_print_info(kunit)
 

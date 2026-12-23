@@ -20,8 +20,7 @@
 #include "symbol.h"
 ! ======= Hardware =======
 
-!> \brief
-!! cell related module
+! cell related module
 MODULE cell
   
   USE constants,                ONLY :  dp 
@@ -29,33 +28,30 @@ MODULE cell
 
   implicit none      
 
-  !< 
+  !
   TYPE celltype
-    real(kind=dp) :: A(3,3)               !< direct basis vector  
-    real(kind=dp) :: B(3,3)               !< reciprocal basis vectors  
-    real(kind=dp) :: G(3,3)               !< metric tensor (A^T A)  
-    real(kind=dp) :: ANORM(3)             !< norm of direct basis vectors
-    real(kind=dp) :: BNORM(3)             !< norm of reciprocal basis vectors
-    real(kind=dp) :: OMEGA                !< volume ( direct )
-    real(kind=dp) :: ROMEGA               !< volume ( reciprocal )
-    real(kind=dp) :: WA , WB , WC         !< perpendicular width (direct) 
-    real(kind=dp) :: ALPH , BET , GAMM    !< angles ( direct )
-    real(kind=dp) :: RWA , RWB , RWC      !< perpendicular width (reciprocal)
-    real(kind=dp) :: RALPH , RBET , RGAMM !< angles ( reciprocal )
+    real(kind=dp) :: A(3,3)               ! direct basis vector  
+    real(kind=dp) :: B(3,3)               ! reciprocal basis vectors  
+    real(kind=dp) :: G(3,3)               ! metric tensor (A^T A)  
+    real(kind=dp) :: ANORM(3)             ! norm of direct basis vectors
+    real(kind=dp) :: BNORM(3)             ! norm of reciprocal basis vectors
+    real(kind=dp) :: OMEGA                ! volume ( direct )
+    real(kind=dp) :: ROMEGA               ! volume ( reciprocal )
+    real(kind=dp) :: WA , WB , WC         ! perpendicular width (direct) 
+    real(kind=dp) :: ALPH , BET , GAMM    ! angles ( direct )
+    real(kind=dp) :: RWA , RWB , RWC      ! perpendicular width (reciprocal)
+    real(kind=dp) :: RALPH , RBET , RGAMM ! angles ( reciprocal )
   END TYPE
 
 CONTAINS
 
 ! *********************** SUBROUTINE lattice ***********************************
-!> \brief
-!! subroutine for calculating the reciprocal lattice from the direct 
-!! lattice in addition the norm of the lattice-vectors and the volume of 
-!! the basis-cell are calculated
-!! \note
-!! adapted from vasp
-!! \author 
-!! gK (VASP)
-!! \param[in,out] Mylatt
+! subroutine for calculating the reciprocal lattice from the direct
+! lattice in addition the norm of the lattice-vectors and the volume of
+! the basis-cell are calculated
+! note : adapted from vasp
+! author : gK (VASP)
+! [in,out] Mylatt
 ! ****************************************************************************** 
 SUBROUTINE lattice ( Mylatt )
 
@@ -168,17 +164,14 @@ SUBROUTINE lattice ( Mylatt )
 END SUBROUTINE lattice
 
 ! *********************** SUBROUTINE kardir ************************************
-!> \brief
-!! transform a set of vectors from cartesian coordinates to
-!! ) direct lattice      (BASIS must be equal to B reciprocal lattice)
-!! ) reciprocal lattice  (BASIS must be equal to A direct lattice)
-!! \author 
-!! gK (VASP)
-!! \note 
-!! adapted from VASP
-!! \param[in] NMAX dimension of vectors VX , VY , VZ 
-!! \param[in,out] VX , VY , VZ vectors being transformed
-!! \param[in] BASIS basis vector ( direct or reciprocal lattice )
+! transform a set of vectors from cartesian coordinates to
+! ) direct lattice      (BASIS must be equal to B reciprocal lattice)
+! ) reciprocal lattice  (BASIS must be equal to A direct lattice)
+! author : gK (VASP)
+! note : adapted from VASP
+! [in] NMAX : dimension of vectors VX , VY , VZ
+! [in,out] VX : , VY , VZ vectors being transformed
+! [in] BASIS : basis vector ( direct or reciprocal lattice )
 ! ******************************************************************************
 SUBROUTINE kardir ( NMAX , VX , VY , VZ , BASIS )
 
@@ -216,18 +209,15 @@ SUBROUTINE kardir ( NMAX , VX , VY , VZ , BASIS )
 END SUBROUTINE
 
 ! *********************** SUBROUTINE dirkar ************************************
-!> \brief
-!! transform a set of vectors from
-!! ) direct lattice      (BASIS must be equal to A direct lattice)
-!! ) reciprocal lattice  (BASIS must be equal to B reciprocal lattice)
-!! to cartesian coordinates
-!! \author 
-!! gK (VASP)
-!! \note 
-!! adapted from VASP
-!! \param[in] NMAX dimension of vectors VX , VY , VZ 
-!! \param[in,out] VX , VY , VZ vectors being transformed
-!! \param[in] BASIS basis vector ( direct or reciprocal lattice )
+! transform a set of vectors from
+! ) direct lattice      (BASIS must be equal to A direct lattice)
+! ) reciprocal lattice  (BASIS must be equal to B reciprocal lattice)
+! to cartesian coordinates
+! author : gK (VASP)
+! note : adapted from VASP
+! [in] NMAX : dimension of vectors VX , VY , VZ
+! [in,out] VX : , VY , VZ vectors being transformed
+! [in] BASIS : basis vector ( direct or reciprocal lattice )
 ! ******************************************************************************
 SUBROUTINE dirkar ( NMAX , VX , VY , VZ , BASIS )
 
@@ -264,14 +254,12 @@ SUBROUTINE dirkar ( NMAX , VX , VY , VZ , BASIS )
 END SUBROUTINE dirkar 
 
 ! *********************** SUBROUTINE periodicpbc *******************************
-!> \brief
-!! replace atoms inside the MD cell 
-!! \note
-!! pbc are used in calculation of most properties but the positions are not
-!! effectively reajust to prevent big jump when using verlet list. 
-!! \param[in] natm number of atoms
-!! \param[in] latt lattice type
-!! \param[in,out] xxx , yyy , zzz position vectors 
+! replace atoms inside the MD cell
+! note : pbc are used in calculation of most properties but the positions are not
+! effectively reajust to prevent big jump when using verlet list.
+! [in] natm : number of atoms
+! [in] latt : lattice type
+! [in,out] xxx : , yyy , zzz position vectors
 ! ******************************************************************************
 SUBROUTINE periodicbc ( natm , xxx , yyy , zzz )
 
@@ -296,18 +284,15 @@ END SUBROUTINE periodicbc
 
 
 ! *********************** SUBROUTINE dirkar ************************************
-!> \brief
-!! transform a set of scalars from
-!! ) direct lattice      (BASIS must be equal to A direct lattice)
-!! ) reciprocal lattice  (BASIS must be equal to B reciprocal lattice)
-!! to cartesian coordinates
-!! \author 
-!! gK (VASP)
-!! \note 
-!! adapted from VASP
-!! \param[in] NMAX dimension of vectors VX , VY , VZ 
-!! \param[in,out] VX , VY , VZ vectors being transformed
-!! \param[in] BASIS basis vector ( direct or reciprocal lattice )
+! transform a set of scalars from
+! ) direct lattice      (BASIS must be equal to A direct lattice)
+! ) reciprocal lattice  (BASIS must be equal to B reciprocal lattice)
+! to cartesian coordinates
+! author : gK (VASP)
+! note : adapted from VASP
+! [in] NMAX : dimension of vectors VX , VY , VZ
+! [in,out] VX : , VY , VZ vectors being transformed
+! [in] BASIS : basis vector ( direct or reciprocal lattice )
 ! ******************************************************************************
 SUBROUTINE dirkar_1 ( VX , VY , VZ , BASIS , ncell )
 

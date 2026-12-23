@@ -28,8 +28,7 @@
 ! ======= Hardware =======
 
 ! *********************** MODULE field *****************************************
-!> \brief
-!! Module related to force-field calculation
+! Module related to force-field calculation
 ! ******************************************************************************
 MODULE coulomb 
 
@@ -43,41 +42,40 @@ MODULE coulomb
   implicit none
 
   logical, PRIVATE :: symmetric_pot
-  logical, SAVE     :: lautoES           !< auto-determination of Ewald parameter from epsw ( accuracy)
+  logical, SAVE     :: lautoES           ! auto-determination of Ewald parameter from epsw ( accuracy)
   logical           :: doefield , doefg
 
   ! ewald sum related 
-  real(kind=dp)    :: epsw                             !< accuracy of the ewald sum 
-  real(kind=dp)    :: alphaES                          !< Ewald sum parameter 
-  integer          :: kES(3)                           !< kmax of ewald sum in reciprocal space
-  TYPE ( kmesh )   :: km_coul                          !< kpoint mesh ( see kspace.f90 )
-  logical          :: task_coul(6)                     !< q-q, q-d, d-d q-Q d-Q and Q-Q tasks
-  real(kind=dp)    :: qch      ( ntypemax )            !< charges 
-  real(kind=dp)    :: dip      ( ntypemax , 3 )        !< dipoles 
-  real(kind=dp)    :: quad     ( ntypemax , 3 , 3 )    !< quadrupoles
-  real(kind=dp)    :: quad_nuc ( ntypemax )            !< quadrupolar moment nucleus NMR
+  real(kind=dp)    :: epsw                             ! accuracy of the ewald sum 
+  real(kind=dp)    :: alphaES                          ! Ewald sum parameter 
+  integer          :: kES(3)                           ! kmax of ewald sum in reciprocal space
+  TYPE ( kmesh )   :: km_coul                          ! kpoint mesh ( see kspace.f90 )
+  logical          :: task_coul(6)                     ! q-q, q-d, d-d q-Q d-Q and Q-Q tasks
+  real(kind=dp)    :: qch      ( ntypemax )            ! charges 
+  real(kind=dp)    :: dip      ( ntypemax , 3 )        ! dipoles 
+  real(kind=dp)    :: quad     ( ntypemax , 3 , 3 )    ! quadrupoles
+  real(kind=dp)    :: quad_nuc ( ntypemax )            ! quadrupolar moment nucleus NMR
 
  ! THOLE FUNCTION RELATED
   integer      , dimension (:) , allocatable :: pair_thole
   real(kind=dp), dimension (:) , allocatable :: pair_thole_distance
-  logical          :: thole_functions                                !< use thole functions correction on dipole-dipole interaction
-  real(kind=dp)    :: thole_param (ntypemax,ntypemax)                !< use thole functions correction on dipole-dipole interaction
+  logical          :: thole_functions                                ! use thole functions correction on dipole-dipole interaction
+  real(kind=dp)    :: thole_param (ntypemax,ntypemax)                ! use thole functions correction on dipole-dipole interaction
   character(len=6) :: thole_function_type
   character(len=6) :: thole_function_type_allowed(4)
   data                thole_function_type_allowed / 'linear','expon1','expon2', 'gauss'/
 
 
-  real(kind=dp), dimension ( : , : )     , allocatable :: mu_t         !< total dipoles at ions
-  real(kind=dp), dimension ( : , : , : ) , allocatable :: theta_t      !< total quadupole at ions
-  real(kind=dp), dimension ( : , : )     , allocatable :: ef_t         !< electric field vector
-  real(kind=dp), dimension ( : , : , : ) , allocatable :: efg_t        !< electric field gradient tensor
-  real(kind=dp), dimension ( : , : , : ) , allocatable :: dipia_ind_t  !< induced dipole at ions 
+  real(kind=dp), dimension ( : , : )     , allocatable :: mu_t         ! total dipoles at ions
+  real(kind=dp), dimension ( : , : , : ) , allocatable :: theta_t      ! total quadupole at ions
+  real(kind=dp), dimension ( : , : )     , allocatable :: ef_t         ! electric field vector
+  real(kind=dp), dimension ( : , : , : ) , allocatable :: efg_t        ! electric field gradient tensor
+  real(kind=dp), dimension ( : , : , : ) , allocatable :: dipia_ind_t  ! induced dipole at ions 
 
 CONTAINS
 
 ! *********************** SUBROUTINE coulomb_init ********************************
-!> \brief
-!! coulombic force field initialisation
+! coulombic force field initialisation
 ! ******************************************************************************
 SUBROUTINE coulomb_init
 
@@ -142,7 +140,6 @@ END SUBROUTINE coulomb_init
 
 
 ! *********************** SUBROUTINE coulomb_default_tag *************************
-!> \brief
 ! ******************************************************************************
 SUBROUTINE coulomb_default_tag
 
@@ -175,8 +172,7 @@ END SUBROUTINE coulomb_default_tag
 
 
 ! *********************** SUBROUTINE coulomb_check_tag ***************************
-!> \brief
-!! check coulomb tag values
+! check coulomb tag values
 ! ******************************************************************************
 SUBROUTINE coulomb_check_tag
 
@@ -231,8 +227,7 @@ SUBROUTINE coulomb_check_tag
 END SUBROUTINE coulomb_check_tag
 
 ! *********************** SUBROUTINE coulomb_print_info **************************
-!> \brief
-!! print force field information to standard output
+! print force field information to standard output
 ! ******************************************************************************
 SUBROUTINE coulomb_print_info ( kunit )
 
@@ -338,10 +333,8 @@ SUBROUTINE coulomb_print_info ( kunit )
 END SUBROUTINE coulomb_print_info 
 
 ! *********************** SUBROUTINE gen_ewald_param ***************************
-!> \brief
-!! automatic determination of ewald parameter from epsw 
-!> \note
-!! there is several methods ( we follow dl_poly )
+! automatic determination of ewald parameter from epsw
+! note : there is several methods ( we follow dl_poly )
 ! ******************************************************************************
 SUBROUTINE ewald_param
    
@@ -393,13 +386,10 @@ SUBROUTINE ewald_param
 END SUBROUTINE ewald_param
 
 ! *********************** SUBROUTINE initialize_coulomb ************************
-!> \brief
-!! this subroutine initialize the common quantities for charged particules.
-!! real space and reciprocal space summation
-!> \note
-!! It is used by EFG and Coulombic subroutines 
-!> \warning
-!! EFG routines and + Coulombic forces routines has be used together 
+! this subroutine initialize the common quantities for charged particules.
+! real space and reciprocal space summation
+! note : It is used by EFG and Coulombic subroutines
+! warning : EFG routines and + Coulombic forces routines has be used together
 ! ******************************************************************************
 SUBROUTINE initialize_coulomb
 
@@ -463,8 +453,7 @@ SUBROUTINE initialize_coulomb
 END SUBROUTINE initialize_coulomb
 
 ! *********************** SUBROUTINE finalize_coulomb **************************
-!> \brief
-!! Deallocate main quanties used during coulombic calculation
+! Deallocate main quanties used during coulombic calculation
 ! ******************************************************************************
 SUBROUTINE finalize_coulomb
 

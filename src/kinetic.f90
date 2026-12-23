@@ -22,8 +22,7 @@
 ! ======= Hardware =======
 
 ! *********************** SUBROUTINE init_velocities ***************************
-!> \brief 
-!!  This routine initialize the velocities. 
+!  This routine initialize the velocities.
 ! ******************************************************************************
 SUBROUTINE init_velocities
 
@@ -114,10 +113,9 @@ END SUBROUTINE init_velocities
 
 
 ! *********************** SUBROUTINE rescale_velocities ************************
-!> \brief
-!! this subroutine rescale velocities with beredsen thermostat.
-!! If tauTberendsen = dt , this becomes a simple rescale procedure
-!> \param[in] quite : make the subroutine quite
+! this subroutine rescale velocities with beredsen thermostat.
+! If tauTberendsen = dt , this becomes a simple rescale procedure
+! [in] quite : make the subroutine quite
 ! ******************************************************************************
 SUBROUTINE rescale_velocities (quite)
 
@@ -212,10 +210,9 @@ SUBROUTINE rescale_velocities (quite)
 END SUBROUTINE rescale_velocities
 
 ! *********************** SUBROUTINE rescale_volume ************************
-!> \brief
-!! this subroutine rescale the volume with a beredsen barostat.
-!! If tauPberendsen = dt , this becomes a simple rescale procedure
-!> \param[in] quite make the subroutine quite
+! this subroutine rescale the volume with a beredsen barostat.
+! If tauPberendsen = dt , this becomes a simple rescale procedure
+! [in] quite : make the subroutine quite
 ! ******************************************************************************
 SUBROUTINE rescale_volume (quite)
 
@@ -282,10 +279,8 @@ END SUBROUTINE rescale_volume
 
 
 ! *********************** SUBROUTINE andersen_velocities ***********************
-!!> \brief
-!! andersen thermostat 
-!> \note
-!! based on algorithm 15 by Frenkel and Smit
+! andersen thermostat
+! note : based on algorithm 15 by Frenkel and Smit
 ! ******************************************************************************
 SUBROUTINE andersen_velocities
 
@@ -341,12 +336,9 @@ END SUBROUTINE andersen_velocities
 
 
 ! *********************** SUBROUTINE uniform_random_velocities *****************
-!> \brief
-!! uniform random velocities distribution 
-!> \author
-!! Frenkel and Smit
-!> \note
-!! only used for test
+! uniform random velocities distribution
+! author : Frenkel and Smit
+! note : only used for test
 ! ******************************************************************************
 SUBROUTINE uniform_random_velocities
 
@@ -419,15 +411,12 @@ END SUBROUTINE uniform_random_velocities
 
 ! *********************** SUBROUTINE maxwellboltzmann_velocities ***************
 !
-!> \brief
-!! maxwell-boltzmann velocities
-!! \f$ f(v) = \sqrt{ \frac{m}{2\pi kT}} \exp{-\frac{mv^2}{2kT}}\f$
+! maxwell-boltzmann velocities
+! f(v) = sqrt( m / ( 2 pi kT ) ) * exp( - m v^2 / ( 2 kT ) )
 !
-!> \author
-!! Allen-Tildsley
+! author : Allen-Tildsley
 !
-!> \note
-!! adapted from F.24 
+! note : adapted from F.24
 !
 ! ******************************************************************************
 SUBROUTINE maxwellboltzmann_velocities
@@ -536,12 +525,10 @@ SUBROUTINE maxwellboltzmann_velocities
 END SUBROUTINE maxwellboltzmann_velocities
 
 ! *********************** SUBROUTINE calc_temp *********************************
-!> \brief
-!! calculate temperature and kinetic enegy from velocities
-!> \param[out] T temperature
-!> \param[out] ekin kinetic energy
-!> \note
-!! units : 
+! calculate temperature and kinetic enegy from velocities
+! [out] T : temperature
+! [out] ekin : kinetic energy
+! note : units :
 ! ******************************************************************************
 SUBROUTINE calc_temp (T, ekin)
 
