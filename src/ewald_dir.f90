@@ -95,6 +95,7 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
   logical       :: ipol, jpol
   logical       :: ldamp 
   logical       :: t3_dip , t3_quad
+  logical       :: charges_only
   logical       :: charge_charge, charge_dipole, dipole_dipole, charge_quadrupole, dipole_quadrupole, quadrupole_quadrupole , dip_i  , dip_j
   
   TYPE ( tensor_rank0 ) :: T0
@@ -145,6 +146,19 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
   CALL kardir ( natm , rx , ry , rz , simu_cell%B )
 
   u_damp = 0.0_dp
+
+  ! ==========================================================================
+  !  charges alone (rigid ions) : no need of the general multipole loop.
+  !  The damping of the PIM only acts on the electric field of the charges
+  ! ==========================================================================
+  charges_only = charge_charge .and. .not. ( charge_quadrupole .or. t3_quad ) .and. .not. thole_functions
+  if ( charges_only .and. ( charge_dipole .or. dipole_dipole ) ) charges_only = .not. ANY ( mu ( : , 1:natm ) .ne. 0.0_dp )
+  if ( charges_only .and. damp_ind .and. do_efield ) charges_only = .not. ANY ( ldip_damping ( 1:ntype , 1:ntype , 1:ntype ) )
+
+  if ( charges_only ) CALL charges_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_dir , tau_dir , cutsq , &
+                                           do_efield , do_efg , do_forces , do_stress )
+
+  general : if ( .not. charges_only ) then
 
   ion1 : do ia = atom_dec%istart , atom_dec%iend
     ! =====================================
@@ -744,6 +758,8 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
 
   enddo ion1
 
+  endif general
+
   ! ======================================
   !         direct to cartesian
   ! ======================================
@@ -807,6 +823,203 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
   return
 
 END SUBROUTINE multipole_ES_dir 
+
+! *********************** SUBROUTINE charges_ES_dir ****************************
+!
+! real part of the Ewald sum for charges alone (same expressions as in 
+! multipole_ES_dir, without dipoles, quadrupoles and damping). 
+! The positions are in direct coordinates, and the MPI sums are done by the 
+! calling subroutine.
+!
+! for each atom ia, the work is divided in short loops without tests or 
+! dependencies, that the compiler can vectorize ( as in engforce_nmlj_pbc )
+!
+! ******************************************************************************
+SUBROUTINE charges_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_dir , tau_dir , cutsq , &
+                            do_efield , do_efg , do_forces , do_stress )
+
+  USE control,                  ONLY :  lvnlist
+  USE coulomb,                  ONLY :  alphaES
+  USE config,                   ONLY :  natm , simu_cell , qia , rx , ry , rz , atom_dec , verlet_coul
+  USE constants,                ONLY :  piroot
+
+  implicit none
+
+  ! global
+  real(kind=dp) :: u_dir 
+  real(kind=dp) :: ef_dir   ( : , : )
+  real(kind=dp) :: efg_dir  ( : , : , : )
+  real(kind=dp) :: fx_dir   ( : ) , fy_dir ( : ) , fz_dir ( : )
+  real(kind=dp) :: tau_dir  ( : , : )
+  real(kind=dp) :: cutsq
+  logical       :: do_efield , do_efg , do_forces , do_stress
+
+  ! local 
+  integer       :: ia , ja , jb , k , ncand , npair
+  integer       , dimension (:) , allocatable :: jl                   ! neighbours of ia
+  real(kind=dp) , dimension (:) , allocatable :: xl , yl , zl , r2l   ! distance vectors and squares
+  real(kind=dp) , dimension (:) , allocatable :: ul , wl , vl         ! F0 / d , F1 / d^3 , 3 F2 / d^5
+  real(kind=dp) :: rxi , ryi , rzi , qi , qj
+  real(kind=dp) :: sxij , syij , szij
+  real(kind=dp) :: d , d2 , ad , t , ex , F0 , F1 , F2 , w
+  real(kind=dp) :: exi , eyi , ezi , t2 ( 3 , 3 ) 
+  real(kind=dp) :: txx , tyy , tzz , txy , txz , tyz
+
+  allocate ( jl ( natm ) , xl ( natm ) , yl ( natm ) , zl ( natm ) , r2l ( natm ) )
+  allocate ( ul ( natm ) , wl ( natm ) , vl ( natm ) )
+
+  txx = 0.0_dp ; tyy = 0.0_dp ; tzz = 0.0_dp
+  txy = 0.0_dp ; txz = 0.0_dp ; tyz = 0.0_dp
+
+  do ia = atom_dec%istart , atom_dec%iend
+    rxi = rx ( ia )
+    ryi = ry ( ia )
+    rzi = rz ( ia )
+    qi  = qia ( ia )
+    if ( lvnlist ) then
+      ! verlet list : ja index in point arrays
+      jb    = verlet_coul%point( ia )
+      ncand = verlet_coul%point( ia + 1 ) - jb
+      do k = 1 , ncand
+        jl ( k ) = verlet_coul%list ( jb + k - 1 )
+      enddo
+    else
+      ! else all ja > ia
+      ncand = natm - ia
+      do k = 1 , ncand
+        jl ( k ) = ia + k
+      enddo
+    endif
+
+    ! 1) distances
+    do k = 1 , ncand
+      ja   = jl ( k )
+      sxij = rxi - rx ( ja )
+      syij = ryi - ry ( ja )
+      szij = rzi - rz ( ja )
+      sxij = sxij - ANINT ( sxij )
+      syij = syij - ANINT ( syij )
+      szij = szij - ANINT ( szij )
+      xl  ( k ) = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
+      yl  ( k ) = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
+      zl  ( k ) = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
+      r2l ( k ) = xl ( k ) * xl ( k ) + yl ( k ) * yl ( k ) + zl ( k ) * zl ( k )
+    enddo
+
+    ! 2) pairs inside the cutoff
+    npair = 0
+    do k = 1 , ncand
+      if ( r2l ( k ) .le. cutsq ) then
+        npair = npair + 1
+        jl  ( npair ) = jl  ( k )
+        xl  ( npair ) = xl  ( k )
+        yl  ( npair ) = yl  ( k )
+        zl  ( npair ) = zl  ( k )
+        r2l ( npair ) = r2l ( k )
+      endif
+    enddo
+
+    ! 3) screening functions 
+    do k = 1 , npair
+      d2 = r2l ( k )
+      d  = SQRT ( d2 )
+      ad = alphaES * d
+      ex = EXP ( - ad * ad )
+      ! F0 = errfc ( alphaES * d ) of functions.f90 , written here to use the same EXP 
+      t  = 1.0_dp / ( 1.0_dp + 0.5_dp * ad )
+      F0 = t * ex * EXP ( -1.26551223_dp + t * ( 1.00002368_dp + t * ( .37409196_dp + &
+           t * ( .09678418_dp + t * ( -.18628806_dp + t * ( .27886807_dp + t * ( -1.13520398_dp + &
+           t * ( 1.48851587_dp + t * ( -.82215223_dp + t * .17087277_dp ) ) ) ) ) ) ) ) )
+      ex = ex / piroot
+      F1 = F0 + 2.0_dp * ad * ex
+      F2 = F1 + 4.0_dp * ad * ad * ad * ex / 3.0_dp
+      ul ( k ) = F0 / d
+      wl ( k ) = F1 / ( d2 * d )
+      vl ( k ) = 3.0_dp * F2 / ( d2 * d2 * d )
+    enddo
+
+    ! 4) energy, stress tensor (symmetric) and electric field on ia
+    exi = 0.0_dp
+    eyi = 0.0_dp
+    ezi = 0.0_dp
+    do k = 1 , npair
+      qj  = qia ( jl ( k ) )
+      w   = qj * wl ( k )
+      u_dir = u_dir + qi * qj * ul ( k )
+      exi = exi + w * xl ( k )
+      eyi = eyi + w * yl ( k )
+      ezi = ezi + w * zl ( k )
+      w   = 2.0_dp * qi * w
+      txx = txx + w * xl ( k ) * xl ( k )
+      tyy = tyy + w * yl ( k ) * yl ( k )
+      tzz = tzz + w * zl ( k ) * zl ( k )
+      txy = txy + w * xl ( k ) * yl ( k )
+      txz = txz + w * xl ( k ) * zl ( k )
+      tyz = tyz + w * yl ( k ) * zl ( k )
+    enddo
+    ef_dir ( 1 , ia ) = ef_dir ( 1 , ia ) + exi
+    ef_dir ( 2 , ia ) = ef_dir ( 2 , ia ) + eyi
+    ef_dir ( 3 , ia ) = ef_dir ( 3 , ia ) + ezi
+
+    ! 5) electric field on the neighbours
+    do k = 1 , npair
+      ja = jl ( k )
+      w  = qi * wl ( k )
+      ef_dir ( 1 , ja ) = ef_dir ( 1 , ja ) - w * xl ( k )
+      ef_dir ( 2 , ja ) = ef_dir ( 2 , ja ) - w * yl ( k )
+      ef_dir ( 3 , ja ) = ef_dir ( 3 , ja ) - w * zl ( k )
+    enddo
+
+    ! 6) electric field gradient 
+    if ( do_efg ) then
+      do k = 1 , npair
+        ja = jl ( k )
+        qj = qia ( ja )
+        t2 ( 1 , 1 ) = xl ( k ) * xl ( k ) * vl ( k ) - wl ( k )
+        t2 ( 2 , 2 ) = yl ( k ) * yl ( k ) * vl ( k ) - wl ( k )
+        t2 ( 3 , 3 ) = zl ( k ) * zl ( k ) * vl ( k ) - wl ( k )
+        t2 ( 1 , 2 ) = xl ( k ) * yl ( k ) * vl ( k )
+        t2 ( 1 , 3 ) = xl ( k ) * zl ( k ) * vl ( k )
+        t2 ( 2 , 3 ) = yl ( k ) * zl ( k ) * vl ( k )
+        t2 ( 2 , 1 ) = t2 ( 1 , 2 )
+        t2 ( 3 , 1 ) = t2 ( 1 , 3 )
+        t2 ( 3 , 2 ) = t2 ( 2 , 3 )
+        efg_dir ( : , : , ia ) = efg_dir ( : , : , ia ) - qj * t2
+        efg_dir ( : , : , ja ) = efg_dir ( : , : , ja ) - qi * t2
+      enddo
+    endif
+  enddo
+
+  ! ==========================================================================
+  !  forces : f = q E . Each process has the field of its own pairs
+  ! ==========================================================================
+  if ( do_forces ) then
+    do ia = 1 , natm
+      fx_dir ( ia ) = fx_dir ( ia ) + qia ( ia ) * ef_dir ( 1 , ia )
+      fy_dir ( ia ) = fy_dir ( ia ) + qia ( ia ) * ef_dir ( 2 , ia )
+      fz_dir ( ia ) = fz_dir ( ia ) + qia ( ia ) * ef_dir ( 3 , ia )
+    enddo
+  endif
+  if ( .not. do_efield ) ef_dir = 0.0_dp
+
+  if ( do_stress ) then
+    tau_dir(1,1) = tau_dir(1,1) + txx
+    tau_dir(2,2) = tau_dir(2,2) + tyy
+    tau_dir(3,3) = tau_dir(3,3) + tzz
+    tau_dir(1,2) = tau_dir(1,2) + txy
+    tau_dir(2,1) = tau_dir(2,1) + txy
+    tau_dir(1,3) = tau_dir(1,3) + txz
+    tau_dir(3,1) = tau_dir(3,1) + txz
+    tau_dir(2,3) = tau_dir(2,3) + tyz
+    tau_dir(3,2) = tau_dir(3,2) + tyz
+  endif
+
+  deallocate ( jl , xl , yl , zl , r2l , ul , wl , vl )
+
+  return
+
+END SUBROUTINE charges_ES_dir
+
 
 END MODULE ewald_dir 
 ! ===== fmV =====
