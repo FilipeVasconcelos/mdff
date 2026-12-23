@@ -376,7 +376,7 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
               else if ( thole_function_type .eq. 'expon2' ) then
                 ! expon2 = ewald 
                 Athole =  ( ialpha * jalpha ) ** onesixth
-                arthole = thole_param(ita,jta) * d * Athole
+                arthole = thole_param(ita,jta) * d / Athole
                 arthole2 = arthole * arthole / 2.0_dp
                 arthole3 = arthole2 * arthole / 3.0_dp
                 expthole = exp ( -arthole ) 
@@ -405,7 +405,7 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
                 Athole = twopiroot * ra 
                 expthole = Athole * EXP ( -ra*ra ) 
                 erfra = errf ( ra ) 
-                F2thole = F2 * ( erfra - expthole * ( 1.0_dp + twothird * ra ) ) 
+                F2thole = F2 * ( erfra - expthole * ( 1.0_dp + twothird * ra * ra ) ) 
                 F1thole = F1 * ( erfra - expthole )
                 T2%ab_thole = 0.0_dp
                 do j = 1 , 3

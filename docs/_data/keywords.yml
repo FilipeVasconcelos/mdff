@@ -31,8 +31,8 @@
     - {v: "'vib'", d: "[modes de vibration](vibrations.html) des configurations de ISCFF"}
     - {v: "'vib+fvib'", d: "modes de vibration, puis énergie libre vibrationnelle"}
     - {v: "'vib+gmod'", d: "modes de vibration, puis trajectoires le long des modes"}
-    - {v: "'vib+band'", d: "bandes de phonons"}
-    - {v: "'vib+dos'", d: "densité d'états de phonons"}
+    - {v: "'vib+band'", d: "bandes de phonons (déclarer un type par atome de la maille primitive)"}
+    - {v: "'vib+dos'", d: "densité d'états de phonons (déclarer un type par atome de la maille primitive)"}
     - {v: "'efg'", d: "[gradients de champ électrique](rmn.html) des configurations de TRAJFF"}
     - {v: "'gr'", d: "[fonctions de distribution radiale](analyse.html) de TRAJFF"}
     - {v: "'vois1'", d: "[premiers voisins](analyse.html) dans TRAJFF"}
@@ -1594,7 +1594,7 @@
   valeurs:
     - {v: "'fixed'", d: "rayon fixe [[cutvois1]]"}
     - {v: "'sann'", d: "rayon propre à chaque atome, à partir de l'angle solide (SANN)"}
-    - {v: "'sannsq'", d: "même méthode, programmée avec le carré des distances"}
+    - {v: "'sannsq'", d: "seconds voisins par la même méthode, inachevé : rien n'est écrit dans VOIS1FF ni DTNBFF"}
     - {v: "'voronoi'", d: "cellules de Voronoï"}
 - id: nconf_vois1
   nom: nconf

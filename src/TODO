@@ -87,16 +87,18 @@ block_average.f90, voisin.f90
 
 Found while writing doc/mdff.tex and the web documentation (to be checked) :
 
-* voisin.f90, sann : the sums are made on r^2 (distance is not the square root)
-  while the published algorithm (JCP 136, 234107) uses r
-* ewald_dir.f90, Thole 'expon2' : u = a * r * s instead of a * r / s
-* ewald_dir.f90, Thole 'gauss' : 1 + 2u/3 instead of 1 + 2u^2/3
+* voisin.f90, sannsq : the first neighbours are not discarded before the second
+  selection (Nb is set to zero just before the test), and nothing is written in
+  VOIS1FF and DTNBFF
+* voisin.f90, sann and fixed_distance : atypei_cluster(2) is written out of
+  bounds when there is only one type, and the names A and B are imposed
+* ewald_dir.f90, Thole functions with the Ewald sum : F1 and F2 are multiplied
+  by the damping factor f, while the reciprocal part is not damped. The
+  consistent form is F + f - 1 (small difference as long as alphaES * r << 1).
+  For 'linear' F is replaced by f
 * multi_tau.f90 : the y and z components are shifted from x ; the levels > 0
   correlate the last value and not the average
 * vib.f90 : the frequencies do not include the masses
-* vib.f90, band and doskpt : for several atoms in the primitive cell the
-  blocks have cos(k.r) - 1 everywhere, instead of cos(k.r) and a separate
-  diagonal term
 * lharm : no force ; quad_nuc : not used ; static quadrupoles are set to zero
 * msdalgo = 'pp_win', calc = 'efg+acf' and 'rmc' : do nothing
 
