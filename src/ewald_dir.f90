@@ -94,6 +94,7 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
   integer       :: cthole
   logical       :: ipol, jpol
   logical       :: ldamp 
+  logical       :: t3_dip , t3_quad
   logical       :: charge_charge, charge_dipole, dipole_dipole, charge_quadrupole, dipole_quadrupole, quadrupole_quadrupole , dip_i  , dip_j
   
   TYPE ( tensor_rank0 ) :: T0
@@ -109,6 +110,13 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
   charge_quadrupole     = task(4)
   dipole_quadrupole     = task(5)
   quadrupole_quadrupole = task(6)
+
+  ! the interaction tensors of rank 3 and 4 are expensive : they are calculated
+  ! only for the interactions using them
+  !   T3 : dipole-dipole (efg and forces only) , dipole-quadrupole , quadrupole-quadrupole
+  !   T4 : quadrupole-quadrupole
+  t3_dip  = dipole_dipole .and. ( do_efg .or. do_forces )
+  t3_quad = dipole_quadrupole .or. quadrupole_quadrupole
 
   !  few constants
   cutsq  = verlet_coul%cut * verlet_coul%cut !cutlongrange
@@ -433,43 +441,47 @@ SUBROUTINE multipole_ES_dir ( u_dir , ef_dir , efg_dir , fx_dir , fy_dir , fz_di
           !   nb of components = 27 => reduced = 10
           ! =========================================
           F3_dm7 = F3 * dm7 * 15.0_dp
-          T3%abc = 0.0_dp
-          do i = 1 , 3
-            do j = 1 , 3
-              do k = 1 , 3
-                T3%abc (i,j,k)               = - rij(i) * rij(j) * rij(k) * F3_dm7
-                if ( i.eq.j ) T3%abc (i,j,k) = T3%abc (i,j,k) + rij(k) * F2_dm5
-                if ( i.eq.k ) T3%abc (i,j,k) = T3%abc (i,j,k) + rij(j) * F2_dm5
-                if ( j.eq.k ) T3%abc (i,j,k) = T3%abc (i,j,k) + rij(i) * F2_dm5
+          if ( t3_quad .or. ( t3_dip .and. dip_i .and. dip_j ) ) then
+            T3%abc = 0.0_dp
+            do i = 1 , 3
+              do j = 1 , 3
+                do k = 1 , 3
+                  T3%abc (i,j,k)               = - rij(i) * rij(j) * rij(k) * F3_dm7
+                  if ( i.eq.j ) T3%abc (i,j,k) = T3%abc (i,j,k) + rij(k) * F2_dm5
+                  if ( i.eq.k ) T3%abc (i,j,k) = T3%abc (i,j,k) + rij(j) * F2_dm5
+                  if ( j.eq.k ) T3%abc (i,j,k) = T3%abc (i,j,k) + rij(i) * F2_dm5
+                enddo
               enddo
             enddo
-          enddo
+          endif
 
           ! =========================================
           !   multipole interaction tensor rank = 4  
           !   nb of components = 81 => reduced = 15
           ! =========================================
-          T4%abcd = 0.0_dp
           F4_dm9 = dm9 * F4 * 105.0_dp
-          do i = 1 , 3
-            do j = 1 , 3
-              do k = 1 , 3
-                do l = 1 , 3
-                  T4%abcd  (i,j,k,l) = rij(i) * rij(j) * rij(k) * rij(l) * F4_dm9
-                  if ( k.eq.l ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(i)*rij(j) * F3_dm7
-                  if ( j.eq.l ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(i)*rij(k) * F3_dm7
-                  if ( j.eq.k ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(i)*rij(l) * F3_dm7
-                  if ( i.eq.l ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(j)*rij(k) * F3_dm7
-                  if ( i.eq.k ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(j)*rij(l) * F3_dm7
-                  if ( i.eq.j ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(k)*rij(l) * F3_dm7
-                  if ( i .eq. j .and. k .eq. l ) T4%abcd  (i,j,k,l) = T4%abcd  (i,j,k,l) + F2_dm5
-                  if ( i .eq. k .and. j .eq. l ) T4%abcd  (i,j,k,l) = T4%abcd  (i,j,k,l) + F2_dm5
-                  if ( i .eq. l .and. j .eq. k ) T4%abcd  (i,j,k,l) = T4%abcd  (i,j,k,l) + F2_dm5
+          if ( quadrupole_quadrupole ) then
+            T4%abcd = 0.0_dp
+            do i = 1 , 3
+              do j = 1 , 3
+                do k = 1 , 3
+                  do l = 1 , 3
+                    T4%abcd  (i,j,k,l) = rij(i) * rij(j) * rij(k) * rij(l) * F4_dm9
+                    if ( k.eq.l ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(i)*rij(j) * F3_dm7
+                    if ( j.eq.l ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(i)*rij(k) * F3_dm7
+                    if ( j.eq.k ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(i)*rij(l) * F3_dm7
+                    if ( i.eq.l ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(j)*rij(k) * F3_dm7
+                    if ( i.eq.k ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(j)*rij(l) * F3_dm7
+                    if ( i.eq.j ) T4%abcd (i,j,k,l) = T4%abcd  (i,j,k,l) - rij(k)*rij(l) * F3_dm7
+                    if ( i .eq. j .and. k .eq. l ) T4%abcd  (i,j,k,l) = T4%abcd  (i,j,k,l) + F2_dm5
+                    if ( i .eq. k .and. j .eq. l ) T4%abcd  (i,j,k,l) = T4%abcd  (i,j,k,l) + F2_dm5
+                    if ( i .eq. l .and. j .eq. k ) T4%abcd  (i,j,k,l) = T4%abcd  (i,j,k,l) + F2_dm5
+                  enddo
                 enddo
               enddo
             enddo
-          enddo
-        
+          endif
+
           ! =========================================
           !   multipole interaction tensor rank = 5  
           !   nb of components = 243 => reduced = ?
