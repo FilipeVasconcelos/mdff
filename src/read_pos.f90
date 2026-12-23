@@ -97,6 +97,9 @@ SUBROUTINE read_pos
   else if ( posff_data == "rvn" ) then
     READ  ( kunit_POSFF , * ) ( atype ( ia ) , rx ( ia ) , ry ( ia ) , rz ( ia ) , &
                                                vx ( ia ) , vy ( ia ) , vz ( ia ) , ia = 1 , natm ) 
+  else if ( posff_data == "rnf" ) then
+    READ  ( kunit_POSFF , * ) ( atype ( ia ) , rx ( ia ) , ry ( ia ) , rz ( ia ) , &
+                                               fx ( ia ) , fy ( ia ) , fz ( ia ) , ia = 1 , natm )
   else if ( posff_data == "rvf" ) then  
     READ  ( kunit_POSFF , * ) ( atype ( ia ) , rx ( ia ) , ry ( ia ) , rz ( ia ) , &
                                                vx ( ia ) , vy ( ia ) , vz ( ia ) , &

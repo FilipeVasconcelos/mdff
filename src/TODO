@@ -97,8 +97,6 @@ Found while writing doc/mdff.tex and the web documentation (to be checked) :
 * vib.f90, band and doskpt : for several atoms in the primitive cell the
   blocks have cos(k.r) - 1 everywhere, instead of cos(k.r) and a separate
   diagonal term
-* moment_from_pola.f90 : rcut_wfc is compared to r^2
-* read_pos.f90 : posff_data = 'rnf' never reads the positions (NaN)
 * lharm : no force ; quad_nuc : not used ; static quadrupoles are set to zero
 * msdalgo = 'pp_win', calc = 'efg+acf' and 'rmc' : do nothing
 
