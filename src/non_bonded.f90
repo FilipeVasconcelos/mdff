@@ -700,13 +700,17 @@ SUBROUTINE engforce_nmlj_pbc
   implicit none
 
   ! local
-  integer          :: ia , ja , it , jt , j1 , je , jb , ierr 
+  integer          :: ia , ja , it , jt , k , jb , ncand , npair , ierr 
   integer          :: p1 , p2
+  integer       , dimension (:) , allocatable :: jl                   ! neighbours of ia
+  real(kind=dp) , dimension (:) , allocatable :: xl , yl , zl , r2l   ! distance vectors and squares
+  real(kind=dp) , dimension (:) , allocatable :: ul , wl              ! energy and force / r
   real(kind=dp) :: rxi , ryi , rzi
-  real(kind=dp) :: rxij , ryij , rzij 
   real(kind=dp) :: sxij , syij , szij 
-  real(kind=dp) :: sr2 , rijsq , srp , srq
-  real(kind=dp) :: wij , fxij , fyij , fzij
+  real(kind=dp) :: sr2 , srp , srq , lsr
+  real(kind=dp) :: fxij , fyij , fzij
+  real(kind=dp) :: fxi , fyi , fzi
+  real(kind=dp) :: txx , tyy , tzz , txy , txz , tyz
   real(kind=dp) :: ptwo ( ntype , ntype )
   real(kind=dp) :: qtwo ( ntype , ntype )
   real(kind=dp) :: ttt1 , ttt2 
@@ -745,85 +749,129 @@ SUBROUTINE engforce_nmlj_pbc
   ! ======================================
   CALL kardir ( natm , rx , ry , rz , simu_cell%B )
 
+  txx = 0.0_dp ; tyy = 0.0_dp ; tzz = 0.0_dp
+  txy = 0.0_dp ; txz = 0.0_dp ; tyz = 0.0_dp
+
+  allocate ( jl ( natm ) , xl ( natm ) , yl ( natm ) , zl ( natm ) , r2l ( natm ) , ul ( natm ) , wl ( natm ) )
+
+  ! ==========================================================================
+  !  for each atom ia, the work is divided in short loops without tests or 
+  !  dependencies, that the compiler can vectorize :
+  !   1) distances of all the candidates ( verlet list or all ja > ia )
+  !   2) selection of the pairs inside the cutoff
+  !   3) energy and force of each pair 
+  !   4) sums on ia 
+  !   5) reaction on the neighbours ja
+  ! ==========================================================================
   do ia = atom_dec%istart , atom_dec%iend
     rxi = rx ( ia )
     ryi = ry ( ia )
     rzi = rz ( ia )
-    ! =====================================
-    !  verlet list : ja index in point arrays
-    ! =====================================
+    p1  = itype ( ia )
     if ( lvnlist ) then
-      jb = verlet_vdw%point( ia )
-      je = verlet_vdw%point( ia + 1 ) - 1
+      ! verlet list : ja index in point arrays
+      jb    = verlet_vdw%point( ia )
+      ncand = verlet_vdw%point( ia + 1 ) - jb
+      do k = 1 , ncand
+        jl ( k ) = verlet_vdw%list ( jb + k - 1 )
+      enddo
     else
-    ! ====================================
-    !         else all ja   
-    ! ====================================
-      jb = 1 
-      je = natm
+      ! else all ja > ia
+      ncand = natm - ia
+      do k = 1 , ncand
+        jl ( k ) = ia + k
+      enddo
     endif
-    do j1 = jb, je
-      if ( lvnlist ) then
-        ja = verlet_vdw%list ( j1 )
-      else 
-        ja = j1
-      endif
-      if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and. ja .gt. ia )  ) then
-      !if ( ( lvnlist .and. ja .ne. ia ) .or. ( .not. lvnlist .and.  ( ( ia .gt. ja .and. ( MOD ( ia + ja , 2 ) .eq. 0 ) ) .or. &
-      !                                                                ( ia .lt. ja .and. ( MOD ( ia + ja , 2 ) .ne. 0 ) ) ) ) ) then
-        rxij = rxi - rx ( ja )
-        ryij = ryi - ry ( ja )
-        rzij = rzi - rz ( ja )
-        sxij = rxij - nint ( rxij )
-        syij = ryij - nint ( ryij )
-        szij = rzij - nint ( rzij )
-        rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-        p1 = itype ( ia )
-        p2 = itype ( ja )
-        if ( rijsq .lt. rcutsq(p1,p2) ) then
-          sr2 = sigsq(p1,p2) / rijsq
-          srp = sr2 ** (ptwo(p1,p2))
-          srq = sr2 ** (qtwo(p1,p2))
-          ! potential energy ( truncated )  
-          if ( trunc .eq. 0 ) then
-            u = u  + epsp(p1,p2) * ( plj(p1,p2) * srq -qlj(p1,p2) * srp )
-          endif
-          if ( trunc .eq. 1 ) then
-            u =  u + epsp(p1,p2) * ( plj(p1,p2) * srq -qlj(p1,p2) * srp ) - uc(p1,p2)
-          endif
-          if ( trunc .eq. 2 ) then
-            u =  u + epsp(p1,p2) * ( plj(p1,p2) * srq -qlj(p1,p2) * srp ) + uc1(p1,p2) * rijsq - uc2(p1,p2)
-          endif
-          wij = fc(p1,p2) * (srq-srp) * sr2
-          fxij = wij * rxij
-          fyij = wij * ryij
-          fzij = wij * rzij
-          !virial 
-          vir = vir + wij * rijsq
-          ! forces 
-          fx ( ia ) = fx ( ia ) + fxij
-          fy ( ia ) = fy ( ia ) + fyij
-          fz ( ia ) = fz ( ia ) + fzij
-          fx ( ja ) = fx ( ja ) - fxij
-          fy ( ja ) = fy ( ja ) - fyij
-          fz ( ja ) = fz ( ja ) - fzij
-          ! stress tensor
-          tau_nonb(1,1) = tau_nonb(1,1) + (rxij * fxij + rxij * fxij ) * 0.5_dp
-          tau_nonb(1,2) = tau_nonb(1,2) + (rxij * fyij + ryij * fxij ) * 0.5_dp
-          tau_nonb(1,3) = tau_nonb(1,3) + (rxij * fzij + rzij * fxij ) * 0.5_dp 
-          tau_nonb(2,1) = tau_nonb(2,1) + (ryij * fxij + rxij * fyij ) * 0.5_dp
-          tau_nonb(2,2) = tau_nonb(2,2) + (ryij * fyij + ryij * fyij ) * 0.5_dp
-          tau_nonb(2,3) = tau_nonb(2,3) + (ryij * fzij + rzij * fyij ) * 0.5_dp
-          tau_nonb(3,1) = tau_nonb(3,1) + (rzij * fxij + rxij * fzij ) * 0.5_dp
-          tau_nonb(3,2) = tau_nonb(3,2) + (rzij * fyij + ryij * fzij ) * 0.5_dp
-          tau_nonb(3,3) = tau_nonb(3,3) + (rzij * fzij + rzij * fzij ) * 0.5_dp
-        endif
+
+    ! 1) distances
+    do k = 1 , ncand
+      ja   = jl ( k )
+      sxij = rxi - rx ( ja )
+      syij = ryi - ry ( ja )
+      szij = rzi - rz ( ja )
+      sxij = sxij - ANINT ( sxij )
+      syij = syij - ANINT ( syij )
+      szij = szij - ANINT ( szij )
+      xl  ( k ) = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
+      yl  ( k ) = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
+      zl  ( k ) = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
+      r2l ( k ) = xl ( k ) * xl ( k ) + yl ( k ) * yl ( k ) + zl ( k ) * zl ( k )
+    enddo
+
+    ! 2) pairs inside the cutoff
+    npair = 0
+    do k = 1 , ncand
+      if ( r2l ( k ) .lt. rcutsq ( p1 , itype ( jl ( k ) ) ) ) then
+        npair = npair + 1
+        jl  ( npair ) = jl  ( k )
+        xl  ( npair ) = xl  ( k )
+        yl  ( npair ) = yl  ( k )
+        zl  ( npair ) = zl  ( k )
+        r2l ( npair ) = r2l ( k )
       endif
     enddo
+
+    ! 3) potential energy and force 
+    do k = 1 , npair
+      p2  = itype ( jl ( k ) )
+      sr2 = sigsq(p1,p2) / r2l ( k )
+      lsr = LOG ( sr2 )                  ! one LOG and two EXP : faster than two powers
+      srp = EXP ( ptwo(p1,p2) * lsr )    ! ( sigma* / r ) ^ p
+      srq = EXP ( qtwo(p1,p2) * lsr )    ! ( sigma* / r ) ^ q
+      ul ( k ) = epsp(p1,p2) * ( plj(p1,p2) * srq - qlj(p1,p2) * srp )
+      wl ( k ) = fc(p1,p2) * ( srq - srp ) * sr2
+    enddo
+    ! truncation
+    if ( trunc .eq. 1 ) then
+      do k = 1 , npair
+        ul ( k ) = ul ( k ) - uc ( p1 , itype ( jl ( k ) ) )
+      enddo
+    else if ( trunc .eq. 2 ) then
+      do k = 1 , npair
+        p2 = itype ( jl ( k ) )
+        ul ( k ) = ul ( k ) + uc1(p1,p2) * r2l ( k ) - uc2(p1,p2)
+      enddo
+    endif
+
+    ! 4) energy, virial, stress tensor (symmetric) and force on ia
+    fxi = 0.0_dp
+    fyi = 0.0_dp
+    fzi = 0.0_dp
+    do k = 1 , npair
+      fxij = wl ( k ) * xl ( k )
+      fyij = wl ( k ) * yl ( k )
+      fzij = wl ( k ) * zl ( k )
+      u    = u   + ul ( k )
+      vir  = vir + wl ( k ) * r2l ( k )
+      fxi  = fxi + fxij
+      fyi  = fyi + fyij
+      fzi  = fzi + fzij
+      txx  = txx + xl ( k ) * fxij
+      tyy  = tyy + yl ( k ) * fyij
+      tzz  = tzz + zl ( k ) * fzij
+      txy  = txy + xl ( k ) * fyij
+      txz  = txz + xl ( k ) * fzij
+      tyz  = tyz + yl ( k ) * fzij
+    enddo
+    fx ( ia ) = fx ( ia ) + fxi
+    fy ( ia ) = fy ( ia ) + fyi
+    fz ( ia ) = fz ( ia ) + fzi
+
+    ! 5) forces on the neighbours
+    do k = 1 , npair
+      ja = jl ( k )
+      fx ( ja ) = fx ( ja ) - wl ( k ) * xl ( k )
+      fy ( ja ) = fy ( ja ) - wl ( k ) * yl ( k )
+      fz ( ja ) = fz ( ja ) - wl ( k ) * zl ( k )
+    enddo
   enddo
+
+  deallocate ( jl , xl , yl , zl , r2l , ul , wl )
+
+  tau_nonb(1,1) = txx ; tau_nonb(2,2) = tyy ; tau_nonb(3,3) = tzz
+  tau_nonb(1,2) = txy ; tau_nonb(2,1) = txy
+  tau_nonb(1,3) = txz ; tau_nonb(3,1) = txz
+  tau_nonb(2,3) = tyz ; tau_nonb(3,2) = tyz
   tau_nonb = tau_nonb / simu_cell%omega / press_unit
   vir = vir/3.0_dp
 
