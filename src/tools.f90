@@ -126,7 +126,8 @@ END SUBROUTINE accur_ES_frenkel_smit
 ! *********************** SUBROUTINE distance_tab ******************************
 !
 ! this subroutine calculates distance between atoms and
-! check if the smallest distance is not too small ( i.e < sigmaAA*0.001_dp)
+! check if the smallest distance is not too small ( i.e < 0.001 A )
+! calc = 'dist' : histogram of the distances in DISTFF
 !
 ! author : FMV
 !
@@ -139,94 +140,90 @@ SUBROUTINE distance_tab
   USE control,                  ONLY :  calc
   USE constants,                ONLY :  dp
   USE config,                   ONLY :  natm , rx , ry , rz , simu_cell , itype, atype
-  USE non_bonded,               ONLY :  sigmalj 
-  USE io,                       ONLY :  ionode , stdout, stderr
+  USE io,                       ONLY :  ionode , stdout, stderr , kunit_DISTFF
   USE cell,                     ONLY :  kardir , dirkar 
 
   implicit none
   
   ! local
-  integer                             :: ia , ja , PANdis, kdis , it , jt , bin
+  integer                             :: ia , ja , PANdis, kdis , bin , lastbin
   real(kind=dp)                       :: rxi, ryi, rzi
   real(kind=dp)                       :: sxij, syij, szij
-  real(kind=dp)                       :: rxij, ryij, rzij, rij, rijsq, norm
+  real(kind=dp)                       :: rxij, ryij, rzij, rij, rijsq
   real(kind=dp)                       :: resdis,mindis 
   integer, dimension (:) ,allocatable :: dist
   integer :: indxmin(2)
 
   resdis = 0.01_dp ! should be keep hardware no need to be controled
 
-  PANdis = MAX(simu_cell%WA,simu_cell%WB,simu_cell%WC) / resdis
+  ! largest minimum image distance : half the sum of the cell vector lengths
+  PANdis = INT ( 0.5_dp * SUM ( simu_cell%ANORM ) / resdis ) + 1
 
   allocate ( dist ( 0:PANdis ) )
   dist = 0
   mindis = 100000.0_dp
+  indxmin = 1
 
   ! ======================================
   !         cartesian to direct 
   ! ======================================
   CALL kardir ( natm , rx , ry , rz , simu_cell%B )
 
-  kdis =0
-  do ia = 1 , natm 
-    it = itype ( ia ) 
-    !if ( lwfc ( it ) .eq. -1 ) cycle
+  ! each pair is counted once
+  do ia = 1 , natm - 1
     rxi = rx ( ia )
     ryi = ry ( ia )
     rzi = rz ( ia )
-    do ja = 1 , natm
-      if ( ia .ne. ja ) then
-        jt = itype ( ja ) 
-    !    if ( lwfc ( jt ) .eq. -1 ) cycle
-        rxij = rxi - rx ( ja )
-        ryij = ryi - ry ( ja )
-        rzij = rzi - rz ( ja )
-        sxij = rxij - nint ( rxij )
-        syij = ryij - nint ( ryij )
-        szij = rzij - nint ( rzij )
-        rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        rijsq = rxij *rxij + ryij * ryij + rzij * rzij
-        rij = SQRT ( rijsq ) 
-        if ( rij .lt. mindis  ) then
-          mindis = rij
-          indxmin(1) = ia
-          indxmin(2) = ja
-        endif
-        if ( rij .lt. sigmalj(1,1) * 0.001_dp ) then
-          if ( ionode ) &
-          WRITE ( stdout ,'(a,i5,a,i5,a,f12.6)') &
-          'ERROR: DISTANCE between atoms', ia ,' and ', ja ,' is very small',rij
-          STOP 
-        endif
-        kdis = INT ( rij / resdis )
-        if ( kdis .lt. 0 .or. kdis .gt. PANdis ) then
-          io_node WRITE ( stdout , '(a,2i12,f48.8,2i12,2a)' ) 'ERROR: out of bound dist in distance_tab',kdis,PANdis,rij,ia,ja,atype(ia),atype(ja)
-        endif
-        dist ( kdis ) = dist ( kdis ) + 1
+    do ja = ia + 1 , natm
+      rxij = rxi - rx ( ja )
+      ryij = ryi - ry ( ja )
+      rzij = rzi - rz ( ja )
+      sxij = rxij - nint ( rxij )
+      syij = ryij - nint ( ryij )
+      szij = rzij - nint ( rzij )
+      rxij = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
+      ryij = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
+      rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
+      rijsq = rxij *rxij + ryij * ryij + rzij * rzij
+      rij = SQRT ( rijsq ) 
+      if ( rij .lt. mindis  ) then
+        mindis = rij
+        indxmin(1) = ia
+        indxmin(2) = ja
       endif
+      if ( rij .lt. 0.001_dp ) then
+        io_node WRITE ( stdout ,'(a,i5,a,i5,a,f12.6)') 'ERROR: DISTANCE between atoms', ia ,' and ', ja ,' is very small',rij
+        STOP 
+      endif
+      kdis = INT ( rij / resdis )
+      if ( kdis .lt. 0 .or. kdis .gt. PANdis ) then
+        io_node WRITE ( stdout , '(a,2i12,f48.8,2i12,2a)' ) 'ERROR: out of bound dist in distance_tab',kdis,PANdis,rij,ia,ja,atype(ia),atype(ja)
+        STOP
+      endif
+      dist ( kdis ) = dist ( kdis ) + 1
     enddo 
   enddo
 
-  norm = natm * ( natm - 1 ) / 2
- 
   if ( ionode ) then
     WRITE ( stderr ,'(a)')       'distance check subroutine'
     WRITE ( stderr ,'(a,f13.5,2i6,2a6)') 'smallest distance = ',mindis,indxmin(1),indxmin(2),atype(indxmin(1)),atype(indxmin(2))
-    !if  ( any(lwfc .eq. -1) )  then
-    !WRITE ( stderr ,'(a)')       'WARNING : we do not check distance to wannier centers'
-    !endif
     blankline(stderr)
   endif
 
-  if ( calc .eq. 'dist' ) then
-    do bin=0,PANdis
-      write(10000,'(f16.8,i8)') REAL(bin,kind=dp)*resdis,dist(bin)
+  ! histogram of the distances ( number of pairs in [ r , r + resdis [ ), up to the largest distance
+  if ( calc .eq. 'dist' .and. ionode ) then
+    lastbin = 0
+    do bin = 0 , PANdis
+      if ( dist ( bin ) .ne. 0 ) lastbin = bin
     enddo
+    OPEN ( UNIT = kunit_DISTFF , FILE = 'DISTFF' )
+    WRITE ( kunit_DISTFF , '(a)' ) '#           r(A)   npairs'
+    do bin = 0 , lastbin
+      WRITE ( kunit_DISTFF , '(f16.8,i8)' ) REAL ( bin , kind = dp ) * resdis , dist ( bin )
+    enddo
+    CLOSE ( kunit_DISTFF )
   endif
 
-  
   deallocate(dist)
 
   ! ======================================
