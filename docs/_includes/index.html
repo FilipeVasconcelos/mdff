@@ -1,0 +1,37 @@
+<div class="filtre">
+<label for="q">Filtrer</label>
+<input id="q" type="search" placeholder="nom ou description" autocomplete="off">
+<span id="compte" aria-live="polite">{{ site.data.keywords | size }} mots-clés</span>
+</div>
+<div class="defile">
+<table id="index">
+<thead><tr><th scope="col">Mot-clé</th><th scope="col">Section</th><th scope="col">Unité</th><th scope="col">Rôle</th></tr></thead>
+<tbody>
+{%- assign tri = site.data.keywords | sort_natural: "id" -%}
+{%- for k in tri %}
+<tr>
+<td><a href="{{ k.theme }}.html#{{ k.id }}"><code>{{ k.nom }}</code></a></td>
+<td>{{ k.section }}</td>
+<td>{% if k.unite.size < 9 %}{{ k.unite }}{% endif %}</td>
+<td>{{ k.role | split: ". " | first | split: " : " | first | markdownify | remove: "<p>" | remove: "</p>" | strip }}</td>
+</tr>
+{%- endfor %}
+</tbody>
+</table>
+</div>
+<script>
+(function () {
+  var q = document.getElementById("q"), compte = document.getElementById("compte");
+  var lignes = Array.prototype.slice.call(document.querySelectorAll("#index tbody tr"));
+  function norme(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  var textes = lignes.map(function (l) { return norme(l.textContent); });
+  q.addEventListener("input", function () {
+    var mots = norme(q.value).split(/\s+/), n = 0;
+    lignes.forEach(function (l, i) {
+      l.hidden = !mots.every(function (m) { return textes[i].indexOf(m) >= 0; });
+      if (!l.hidden) n++;
+    });
+    compte.textContent = n + (n > 1 ? " mots-clés" : " mot-clé");
+  });
+})();
+</script>

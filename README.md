@@ -9,10 +9,9 @@ Thermostat NVT Molecular Dynamics : CSVR, Nose Hoover, Nose Hoover Chain
 Documentation
 -------------
 
-[Mots-clés, unités, valeurs par défaut et fichiers](https://filipevasconcelos.github.io/mdff23/),
-pour mdff et mdff23. Les sources sont dans le dossier `docs/` de
-[mdff23](https://github.com/FilipeVasconcelos/mdff23/tree/main/docs).
-Elle remplace `doc/mdff.tex`, dont une partie des mots-clés a changé de nom.
+[Mots-clés, unités, valeurs par défaut et fichiers](https://filipevasconcelos.github.io/mdff/)
+(sources dans le dossier `docs/`). Elle remplace `doc/mdff.tex`, dont une partie des
+mots-clés a changé de nom.
 
 Installation des dépendances (Ubuntu / Debian)
 ----------------------------------------------
