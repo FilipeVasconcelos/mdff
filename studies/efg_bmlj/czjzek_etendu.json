@@ -1,0 +1,299 @@
+{
+ "90:10": {
+  "ECM_fit": [
+   -17.688,
+   0.13,
+   4.152
+  ],
+  "classes": {
+   "0": {
+    "fraction": 0.34,
+    "ECM_vzz0_eta0_sigma": [
+     0,
+     0,
+     1.873
+    ],
+    "sigma_rest": 1.87,
+    "misfit_ECM": [
+     0.163,
+     0.045
+    ],
+    "misfit_contacts": [
+     0.163,
+     0.045
+    ]
+   },
+   "1": {
+    "fraction": 0.415,
+    "ECM_vzz0_eta0_sigma": [
+     -23.214,
+     0.001,
+     2.408
+    ],
+    "sigma_rest": 1.79,
+    "misfit_ECM": [
+     0.267,
+     0.193
+    ],
+    "misfit_contacts": [
+     0.018,
+     0.044
+    ]
+   },
+   "2": {
+    "fraction": 0.197,
+    "ECM_vzz0_eta0_sigma": [
+     -22.967,
+     0.203,
+     5.02
+    ],
+    "sigma_rest": 1.71,
+    "misfit_ECM": [
+     0.137,
+     0.1
+    ],
+    "misfit_contacts": [
+     0.013,
+     0.01
+    ]
+   },
+   "3+": {
+    "fraction": 0.048,
+    "ECM_vzz0_eta0_sigma": [
+     -22.684,
+     0.215,
+     6.55
+    ],
+    "sigma_rest": 1.6,
+    "misfit_ECM": [
+     0.054,
+     0.021
+    ],
+    "misfit_contacts": [
+     0.019,
+     0.01
+    ]
+   }
+  },
+  "misfit_vzz_eta": {
+   "GIM": [
+    0.435,
+    0.226
+   ],
+   "ECM": [
+    0.37,
+    0.208
+   ],
+   "ECM_by_nB": [
+    0.166,
+    0.109
+   ],
+   "contacts": [
+    0.057,
+    0.017
+   ],
+   "half_vs_half": [
+    0.011,
+    0.005
+   ]
+  }
+ },
+ "80:20": {
+  "ECM_fit": [
+   -9.292,
+   0.213,
+   2.406
+  ],
+  "classes": {
+   "0": {
+    "fraction": 0.073,
+    "ECM_vzz0_eta0_sigma": [
+     0,
+     0,
+     1.118
+    ],
+    "sigma_rest": 1.12,
+    "misfit_ECM": [
+     0.092,
+     0.017
+    ],
+    "misfit_contacts": [
+     0.092,
+     0.017
+    ]
+   },
+   "1": {
+    "fraction": 0.258,
+    "ECM_vzz0_eta0_sigma": [
+     -9.875,
+     0.009,
+     1.319
+    ],
+    "sigma_rest": 1.07,
+    "misfit_ECM": [
+     0.198,
+     0.135
+    ],
+    "misfit_contacts": [
+     0.024,
+     0.017
+    ]
+   },
+   "2": {
+    "fraction": 0.349,
+    "ECM_vzz0_eta0_sigma": [
+     -10.166,
+     0.143,
+     2.304
+    ],
+    "sigma_rest": 1.03,
+    "misfit_ECM": [
+     0.12,
+     0.08
+    ],
+    "misfit_contacts": [
+     0.022,
+     0.008
+    ]
+   },
+   "3+": {
+    "fraction": 0.32,
+    "ECM_vzz0_eta0_sigma": [
+     -9.753,
+     0.211,
+     2.993
+    ],
+    "sigma_rest": 0.97,
+    "misfit_ECM": [
+     0.041,
+     0.008
+    ],
+    "misfit_contacts": [
+     0.024,
+     0.008
+    ]
+   }
+  },
+  "misfit_vzz_eta": {
+   "GIM": [
+    0.212,
+    0.112
+   ],
+   "ECM": [
+    0.128,
+    0.101
+   ],
+   "ECM_by_nB": [
+    0.075,
+    0.062
+   ],
+   "contacts": [
+    0.019,
+    0.005
+   ],
+   "half_vs_half": [
+    0.007,
+    0.005
+   ]
+  }
+ },
+ "70:30": {
+  "ECM_fit": [
+   -5.502,
+   0.15,
+   1.724
+  ],
+  "classes": {
+   "0": {
+    "fraction": 0.009,
+    "ECM_vzz0_eta0_sigma": [
+     0,
+     0,
+     0.812
+    ],
+    "sigma_rest": 0.81,
+    "misfit_ECM": [
+     0.069,
+     0.034
+    ],
+    "misfit_contacts": [
+     0.069,
+     0.034
+    ]
+   },
+   "1": {
+    "fraction": 0.072,
+    "ECM_vzz0_eta0_sigma": [
+     -5.773,
+     0.019,
+     0.905
+    ],
+    "sigma_rest": 0.78,
+    "misfit_ECM": [
+     0.142,
+     0.085
+    ],
+    "misfit_contacts": [
+     0.028,
+     0.012
+    ]
+   },
+   "2": {
+    "fraction": 0.216,
+    "ECM_vzz0_eta0_sigma": [
+     -6.035,
+     0.168,
+     1.397
+    ],
+    "sigma_rest": 0.75,
+    "misfit_ECM": [
+     0.089,
+     0.063
+    ],
+    "misfit_contacts": [
+     0.029,
+     0.009
+    ]
+   },
+   "3+": {
+    "fraction": 0.703,
+    "ECM_vzz0_eta0_sigma": [
+     -5.69,
+     0.158,
+     1.826
+    ],
+    "sigma_rest": 0.7,
+    "misfit_ECM": [
+     0.025,
+     0.006
+    ],
+    "misfit_contacts": [
+     0.038,
+     0.005
+    ]
+   }
+  },
+  "misfit_vzz_eta": {
+   "GIM": [
+    0.112,
+    0.037
+   ],
+   "ECM": [
+    0.04,
+    0.031
+   ],
+   "ECM_by_nB": [
+    0.035,
+    0.022
+   ],
+   "contacts": [
+    0.033,
+    0.004
+   ],
+   "half_vs_half": [
+    0.009,
+    0.004
+   ]
+  }
+ }
+}

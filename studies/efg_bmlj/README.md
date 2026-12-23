@@ -137,6 +137,29 @@ rééquilibrent en partie. La forme de P(η) change peu.
 
 L'effet est faible et va dans le même sens qu'un refroidissement.
 
+### Modèle de Czjzek étendu (x = 0,9, 0,8 et 0,7, T = 1)
+
+Le modèle étendu ajoute à un tenseur local fixe un bruit gaussien isotrope. Peut-il
+décrire les A ? Part des sites mal placés dans la distribution (Vzz / η) :
+
+| modèle | 90:10 | 80:20 | 70:30 |
+|---|---|---|---|
+| Czjzek | 44 % / 23 % | 21 % / 11 % | 11 % / 4 % |
+| un seul Czjzek étendu | 37 % / 21 % | 13 % / 10 % | 4 % / 3 % |
+| somme de 4 modèles (0, 1, 2, 3+ voisins B) | 17 % / 11 % | 8 % / 6 % | 4 % / 2 % |
+| voisins B simulés + bruit gaussien | 6 % / 2 % | 2 % / 1 % | 3 % / < 1 % |
+| bruit statistique | 1 % / 1 % | 1 % / 1 % | 1 % / < 1 % |
+
+Un tenseur local fixe ne suffit pas à 90:10 et 80:20, même par nombre de voisins B :
+la distance A-B fluctue (EFG en 1/r^3) et l'ajustement compense par trop de bruit.
+Avec les positions simulées des voisins B, le reste de l'EFG se comporte bien comme un
+bruit gaussien isotrope, dont la largeur est mesurée et non ajustée. L'écart restant à
+90:10 vient surtout des A sans voisin B, dont Vzz est négatif à 65 %. La dernière
+ligne utilise la structure simulée : elle valide le principe, ce n'est pas un modèle
+ajustable sur un spectre.
+
+![Czjzek étendu](fig_czjzek_etendu.png)
+
 ### Précautions
 
 - **Le 50:50 cristallise à T = 0,5** dans les quatre départs (pic de S(k) à 640-720 au
@@ -157,6 +180,8 @@ Fichiers
 - `run` : tout refaire (environ 5 h sur 4 coeurs)
 - `analyse.py <dossier runs>` : tables et figures, à partir de TRAJFF, EFGALL_q
   et EFGALL_B (environ 10 minutes)
+- `czjzek_etendu.py <dossier runs>` : test du modèle étendu (2 minutes) ; résultats dans
+  `czjzek_etendu.json`. `efg_tools.py` : fonctions communes aux deux scripts
 - `outputs/s<départ>/x<x>_rho<rho>_T<T>/` : contrôles, OSZIFF, ISTHFF, DTVZZFF,
   DTETAFF, DTIBUFF (charges neutres)
 - `table.txt`, `results.json` : tous les cas, erreurs, distances au modèle
