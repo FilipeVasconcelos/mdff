@@ -90,8 +90,6 @@ Found while writing doc/mdff.tex and the web documentation (to be checked) :
 * voisin.f90, sannsq : the first neighbours are not discarded before the second
   selection (Nb is set to zero just before the test), and nothing is written in
   VOIS1FF and DTNBFF
-* voisin.f90, sann and fixed_distance : atypei_cluster(2) is written out of
-  bounds when there is only one type, and the names A and B are imposed
 * ewald_dir.f90, Thole functions with the Ewald sum : F1 and F2 are multiplied
   by the damping factor f, while the reciprocal part is not damped. The
   consistent form is F + f - 1 (small difference as long as alphaES * r << 1).

@@ -59,7 +59,6 @@ MODULE voisin
   ! ===============
   integer       , dimension(:,:)  , allocatable :: dib_nb 
   integer                                         :: nbmax
-  integer       , dimension (:)   , allocatable   :: kk 
 
   ! =========================================
   !     neighbor algorithm
@@ -130,6 +129,7 @@ SUBROUTINE vois1_default_tag
   !  default values
   ! =================
   nconf    = 0
+  nbmax    = 20
   cutvois1 = 0.0_dp
 
   return
@@ -142,8 +142,22 @@ SUBROUTINE vois1_check_tag
 
   implicit none
 
+  ! local
+  integer :: it , jt
 
   CALL check_allowed_tags( size( vois1algo_allowed ), vois1algo_allowed , vois1algo , 'vois1tag' , 'vois1algo' ) 
+
+  ! cutvois1(i,j) or cutvois1(j,i) is enough : the table is made symmetric
+  do it = 1 , ntypemax
+    do jt = it + 1 , ntypemax
+      if ( cutvois1 ( it , jt ) .eq. 0.0_dp ) cutvois1 ( it , jt ) = cutvois1 ( jt , it )
+      cutvois1 ( jt , it ) = cutvois1 ( it , jt )
+    enddo
+  enddo
+  if ( nbmax .lt. 1 ) then
+    io_node WRITE ( stderr , '(a)' ) 'ERROR vois1tag : nbmax must be >= 1'
+    STOP
+  endif
 
   return
 
@@ -205,7 +219,8 @@ SUBROUTINE vois1_driver
   implicit none
 
   ! local 
-  integer            :: i , inb , iconf ,it
+  integer            :: inb , iconf ,it
+  real(kind=dp)      :: nion_type ( 0:ntypemax )
   character(len=20) :: FMT
   dectime
 
@@ -239,8 +254,6 @@ SUBROUTINE vois1_driver
   ! ============================================
   ! LOOP OVER CONFIGURATIONS 
   ! ============================================
-  allocate ( kk ( 0:nbmax ) ) 
-  kk = 0
   do iconf = 1, nconf
 #ifdef MPI
     statime
@@ -283,22 +296,23 @@ SUBROUTINE vois1_driver
 #endif
 
   enddo
-  do i=0,nbmax
-    write(20000,*) i,kk(i)
-  enddo
-  deallocate ( kk ) 
 
   ! ===================
   !  write distrib Nb 
   ! ===================
+  ! P(Nb) : fraction of the ions ( of each type ) with Nb neighbours
+  nion_type ( 0 ) = REAL ( natm , kind = dp )
+  do it = 1 , ntype
+    nion_type ( it ) = REAL ( natmi ( it ) , kind = dp )
+  enddo
   OPEN (UNIT = kunit_DTNBFF , FILE = 'DTNBFF')
-  WRITE( kunit_DTNBFF , '(a)') '#nb    P(Nb)'
+  WRITE( kunit_DTNBFF , '(a,20(1x,a))') '#nb    P(Nb) : ALL' , ( TRIM ( atypei ( it ) ) , it = 1 , ntype )
   do inb = 0 , nbmax
 #ifdef GFORTRAN
      WRITE ( FMT , * ) ntype + 1
-     WRITE( kunit_DTNBFF , '(i6,'// ADJUSTL(FMT) //'f12.6)' ) inb , ( REAL ( dib_nb ( it , inb ) ) / ( REAL ( nconf , kind = dp ) ) , it = 0 , ntype )
+     WRITE( kunit_DTNBFF , '(i6,'// ADJUSTL(FMT) //'f12.6)' ) inb , ( REAL ( dib_nb ( it , inb ) , kind = dp ) / ( nion_type ( it ) * REAL ( nconf , kind = dp ) ) , it = 0 , ntype )
 #else
-     WRITE( kunit_DTNBFF , '(i6,<ntype+1>f12.6)' ) inb , ( REAL ( dib_nb ( it , inb ) ) / ( REAL ( nconf , kind = dp ) ) , it = 0 , ntype )
+     WRITE( kunit_DTNBFF , '(i6,<ntype+1>f12.6)' ) inb , ( REAL ( dib_nb ( it , inb ) , kind = dp ) / ( nion_type ( it ) * REAL ( nconf , kind = dp ) ) , it = 0 , ntype )
 #endif
   enddo
   CLOSE ( kunit_DTNBFF )
@@ -329,7 +343,7 @@ SUBROUTINE fixed_distance
   real(kind=dp) :: rxij ,ryij ,rzij
   real(kind=dp) :: sxij ,syij ,szij
   integer       , dimension (:)   , allocatable  :: natmi_cluster 
-  character(len=2), dimension (:) , allocatable  :: atypei_cluster 
+  character(len=4), dimension (:) , allocatable  :: atypei_cluster 
 
   integer , dimension (:)   , allocatable  :: Nb 
   integer , dimension (:,:) , allocatable  :: selectedneighbors ! neighbour table
@@ -377,6 +391,10 @@ SUBROUTINE fixed_distance
         rzij = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
         dist = rxij * rxij + ryij * ryij + rzij * rzij
         if ( sqrt(dist) .lt. cutvois1(itype(ia),itype(ja)) ) then
+           if ( Nb ( ia ) .gt. nmaxneigh ) then
+             io_node WRITE ( stderr , '(a,3i12)' ) 'ERROR: out of bound neighbor in fixed_distance',Nb(ia),nmaxneigh,ia
+             STOP
+           endif
            selectedneighbors ( ia , Nb ( ia ) ) = ja
            Nb ( ia ) = Nb ( ia ) + 1 
 #ifdef debug_vois1_fixed
@@ -404,8 +422,7 @@ SUBROUTINE fixed_distance
   do ia = 1 , natm
     it = itype ( ia )
     atypei_cluster(0) = 'C'//atype(ia)
-    atypei_cluster(1) = 'A'
-    atypei_cluster(2) = 'B'
+    atypei_cluster(1:ntype) = atypei(1:ntype)
     natmi_cluster     = 0
     do ja = 1 , Nb ( ia )
       jnb = selectedneighbors ( ia , ja )
@@ -414,7 +431,6 @@ SUBROUTINE fixed_distance
     enddo
     natmi_cluster(0)    = 1
     kkkk = 10000+Nb ( ia ) + 1
-    kk(Nb ( ia ) + 1) = kk(Nb ( ia ) + 1) + 1
     WRITE ( kkkk , * ) Nb ( ia ) + 1
     WRITE ( kkkk , '(a)' ) 'cluster'
     WRITE ( kkkk , '(3f20.12)' )  1000.0_dp ,    0.0_dp ,    0.0_dp
@@ -535,7 +551,7 @@ SUBROUTINE sann
 
   integer       , dimension (:)   , allocatable  :: Nb
   integer       , dimension (:)   , allocatable  :: natmi_cluster 
-  character(len=2), dimension (:) , allocatable  :: atypei_cluster 
+  character(len=4), dimension (:) , allocatable  :: atypei_cluster 
   integer       , dimension (:)   , allocatable  :: countneighbors 
   integer       , dimension (:,:) , allocatable  :: neighbor 
   integer       , dimension (:,:) , allocatable  :: sortneighbor 
@@ -624,6 +640,7 @@ SUBROUTINE sann
         ! build a list of neighbours
           if ( countneighbors(ia) .gt. nmaxneigh ) then
             io_node WRITE ( stderr , '(a,4i12)' ) 'ERROR: out of bound neighbor in sann',countneighbors(ia),nmaxneigh,ia,ja
+            STOP
           endif
           neighbor(ia,countneighbors(ia)) = ja
         ! create a list with the distance between ia and ja 
@@ -702,8 +719,7 @@ SUBROUTINE sann
   do ia = 1 , natm
     it = itype ( ia ) 
     atypei_cluster(0) = 'C'//atype(ia)
-    atypei_cluster(1) = 'A'
-    atypei_cluster(2) = 'B'
+    atypei_cluster(1:ntype) = atypei(1:ntype)
     natmi_cluster     = 0
     do ja = 1 , Nb ( ia )
       jnb = selectedneighbors ( ia , ja )
@@ -712,7 +728,6 @@ SUBROUTINE sann
     enddo
     natmi_cluster(0)    = 1
     kkkk = 10000+Nb ( ia ) + 1
-    kk(Nb ( ia ) + 1) = kk(Nb ( ia ) + 1) + 1
     WRITE ( kkkk , * ) Nb ( ia ) + 1
     WRITE ( kkkk , '(a)' ) 'cluster'
     WRITE ( kkkk , '(3f20.12)' )  1000.0_dp ,    0.0_dp ,    0.0_dp
@@ -743,10 +758,6 @@ SUBROUTINE sann
   enddo
   deallocate ( natmi_cluster )
   deallocate ( atypei_cluster )
-  ! ======================================
-  !         cartesian to direct 
-  ! ======================================
-  CALL kardir ( natm , rx , ry , rz , simu_cell%B )
 
   ! ===================================================
   !  Square version : discard selectedneighbors atoms
@@ -792,6 +803,7 @@ SUBROUTINE sann
             countneighbors(ia) = countneighbors(ia) + 1
             if ( countneighbors(ia) .gt. nmaxneigh ) then
               io_node WRITE ( stderr , '(a,4i12)' ) 'ERROR: out of bound neighbor in sann',countneighbors(ia),nmaxneigh,ia,ja
+              STOP
             endif
             neighbor(ia,countneighbors(ia)) = ja
             distance(ia,countneighbors(ia)) = sqrt(dist)

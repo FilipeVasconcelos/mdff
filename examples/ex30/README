@@ -1,0 +1,56 @@
+Example 30: first neighbours along a trajectory (calc = 'vois1')
+
+With calc = 'vois1', mdff reads nconf configurations in TRAJFF and finds the first
+neighbours of every ion :
+  vois1algo = 'fixed' : the ions j closer than cutvois1 of the pair of types (i,j)
+  vois1algo = 'sann' : solid angle nearest neighbours (SANN) of van Meel, Filion,
+                    Valeriani and Frenkel, J. Chem. Phys. 136, 234107 (2012).
+                    No parameter : the distances r1 <= r2 <= ... of the
+                    candidates (within 0.75 cutshortrange) are sorted and the
+                    number of neighbours is the smallest m >= 3 such that
+                    R(m) = (r1 + ... + rm) / (m - 2) <= r(m+1)
+                    (R(m) is the radius of the sphere in which the m neighbours
+                    fill a solid angle 4pi)
+Outputs :
+  VOIS1FF : for each configuration, one line per ion : ion, Nb, then the number
+            of neighbours of each type
+  DTNBFF  : P(Nb), fraction of the ions with Nb neighbours, for all ions then
+            for each type
+  fort.100NN : every ion with NN-1 neighbours and its neighbours, as a cluster
+            in POSFF format (one block per ion)
+
+System : molten NaCl, 216 rigid ions, 1500 K (same model and MD as ex29),
+20 configurations every 0.2 ps.
+  run_md    : MD, TRAJFF
+  run_gr    : g(r) and running coordination numbers n_ab(r) (GRTFF, NRTFF)
+  run_fixed : Na-Cl pairs closer than 4.0 A, the first minimum of g_NaCl
+              (Na-Na and Cl-Cl excluded with a cut-off of 0.5 A)
+  run_sann  : SANN
+
+Outputs :
+  run_md/OSZIFF, TRAJFF ; run_gr/GRTFF, NRTFF
+  run_<algo>/VOIS1FF, DTNBFF
+  vois1.png : P(Nb) of the two definitions
+  a summary printed at the end of ./run
+
+What to look at :
+  - fixed : the mean number of Cl around a Na is exactly n_NaCl(4.0 A) of NRTFF
+    (about 4.9) : the same pairs are counted by the two calculations
+  - P(Nb) of fixed is centred on 5 (4 to 6 unlike neighbours in the liquid,
+    6 in the crystal)
+  - sann counts like and unlike ions : about 10 to 11 neighbours, about 5.7 of
+    the other type and 4.7 to 4.9 of the same type ; its radius is adapted to
+    each ion, so it takes a few more unlike ions than the fixed 4.0 A
+  - mdff and mdff23 give the same VOIS1FF and DTNBFF on the same TRAJFF
+
+same example as mdff23 examples/ex30
+
+more details in config/ :
+control_md.F
+control_gr.F
+control_fixed.F
+control_sann.F
+POSFF
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
