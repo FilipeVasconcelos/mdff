@@ -6,6 +6,13 @@ This code perform molecular dynamics simulation with simple non-bonding potentia
 
 Thermostat NVT Molecular Dynamics : CSVR, Nose Hoover, Nose Hoover Chain
 
+Documentation
+-------------
+
+[Mots-clés, unités, valeurs par défaut et fichiers](https://filipevasconcelos.github.io/mdff/)
+(sources dans le dossier `docs/`). Elle remplace `doc/mdff.tex`, dont une partie des
+mots-clés a changé de nom.
+
 Installation des dépendances (Ubuntu / Debian)
 ----------------------------------------------
 
