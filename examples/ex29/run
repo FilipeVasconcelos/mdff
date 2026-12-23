@@ -1,0 +1,108 @@
+#!/bin/bash
+# =====================================================
+# Example 29 : electric field gradients (EFG) along a trajectory (lefg)
+# molten NaCl (216 rigid ions, 1500 K) :
+#   run_md  : MD, 20 configurations written in TRAJFF
+#   run_efg : EFG tensor at each ion of each configuration (point charges, Ewald),
+#             principal components (NMRFF) and distributions of vzz, eta and of
+#             the five Czjzek components U_i (DTVZZFF, DTETAFF, DTIBUFF)
+# In a disordered system the EFG is a sum of many random contributions : the U_i
+# are then independent Gaussians of same width (Czjzek model) and the asymmetry
+# eta follows p(eta) = 3 eta (1 - eta^2/9) / (1 + eta^2/3)^(5/2)
+# (same example as mdff23 examples/ex29)
+# =====================================================
+description="Example 29: electric field gradients along a trajectory (lefg)\nmolten NaCl, distributions of vzz, eta and Czjzek model"
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+show=false                      # true: also open the figure in a gnuplot window
+# =====================================================
+# outputs:
+#   run_md/OSZIFF, TRAJFF        : MD thermodynamics and the 20 configurations
+#   run_efg/EFGALL               : EFG tensors (V/A^2) of all configurations
+#   run_efg/NMRFF                : vxx vyy vzz eta of each ion (|vxx| <= |vyy| <= |vzz|)
+#   run_efg/DTVZZFF, DTETAFF     : distributions of vzz and eta (ALL, Na, Cl)
+#   run_efg/DTIBUFF              : distributions of U1..U5 (ALL, Na, Cl)
+#   efg.png                      : p(eta) with the Czjzek law, p(U_i) with a Gaussian
+#   summary printed at the end
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+rm -rf run_md run_efg
+echo "running md"
+mkdir run_md
+cd run_md
+cp ${rootexample}/config/control_md.F .
+cp ${rootexample}/config/POSFF .
+${exe} control_md.F > stdout
+if [ ! -s TRAJFF ]
+then
+    echo "mdff failed in run_md : see run_md/stdout"
+    exit 1
+fi
+cd ..
+echo "running efg"
+mkdir run_efg
+cd run_efg
+cp ${rootexample}/config/control_efg.F .
+cp ../run_md/TRAJFF .
+${exe} control_efg.F > stdout
+if [ ! -s NMRFF ]
+then
+    echo "mdff failed in run_efg : see run_efg/stdout"
+    exit 1
+fi
+cd ..
+
+echo "----------------------------------------"
+# OSZIFF : two lines per step, temperature = 2nd field of the 2nd line ; production = t > 2 ps
+awk '$1 ~ /^[0-9]+$/ {n++; if (n%2==1) t=$2; else if (t>4.0) {s+=$2; m++}} END {printf "md      : <T> = %.0f K over the production (4 to 8 ps)\n", s/m}' run_md/OSZIFF
+awk '/^# config/ {nc++} END {printf "efg     : %d configurations\n", nc}' run_efg/NMRFF
+# NMRFF : ia type vxx vyy vzz eta
+awk '!/^#/ {for (k=0;k<2;k++) { if (k==1) t=$2; else t="ALL";
+        n[t]++; z[t]+=$5*$5; e[t]+=$6 } }
+     END { printf "  %-4s %6s %14s %10s\n", "type", "sites", "rms vzz(V/A2)", "<eta>"
+           split("ALL Na Cl", l, " ")
+           for (i=1;i<=3;i++) { t=l[i]; printf "  %-4s %6d %14.3f %10.3f\n", t, n[t], sqrt(z[t]/n[t]), e[t]/n[t] }
+           printf "  Czjzek law : <eta> = 0.610\n" }' run_efg/NMRFF
+# DTIBUFF : U, then U1..U5 for ALL (columns 2-6)
+awk '!/^#/ {for (i=1;i<=5;i++) {w=$(i+1); s[i]+=w; m1[i]+=w*$1; m2[i]+=w*$1*$1; m4[i]+=w*$1^4}}
+     END { print "  Czjzek components U_i (ALL) : mean, standard deviation, kurtosis (Gaussian : 3)"
+           for (i=1;i<=5;i++) { mu=m1[i]/s[i]; v=m2[i]/s[i]-mu*mu
+               printf "    U%d : %8.3f %8.3f %8.2f\n", i, mu, sqrt(v), m4[i]/s[i]/(v*v) } }' run_efg/DTIBUFF
+echo "----------------------------------------"
+echo "what to look at (see README) :"
+echo "  the five U_i have zero mean, the same width and a kurtosis close to 3 :"
+echo "  the EFG is a sum of many random contributions (central limit theorem)"
+echo "  p(eta) follows the Czjzek law and vzz is symmetric around zero"
+
+# standard deviation of the U_i (ALL), for the Gaussian of the figure
+sig=$(awk '!/^#/ {for (i=1;i<=5;i++) {w=$(i+1); s+=w; m2+=w*$1*$1}} END {printf "%.6f", sqrt(m2/s)}' run_efg/DTIBUFF)
+if command -v gnuplot > /dev/null
+then
+cat > plot.gnu << eof
+set termoption noenhanced
+set multiplot layout 1,2 title "Example 29 : EFG in molten NaCl (point charges)"
+set xlabel "eta"
+set ylabel "p(eta)"
+set key top left
+set xrange [0:1]
+set yrange [0:*]
+czjzek(x)=3*x*(1-x*x/9)/(1+x*x/3)**2.5
+p 'run_efg/DTETAFF' u 1:2 w histeps lw 2 title "all ions", '' u 1:3 w histeps lw 1 title "Na", '' u 1:4 w histeps lw 1 title "Cl", czjzek(x) w l lw 2 dt 2 lc rgb "black" title "Czjzek law"
+set xlabel "U_i (V/A^2)"
+set ylabel "p(U_i)"
+set key top left
+set xrange [-2:2]
+s=${sig}
+gauss(x)=exp(-x*x/(2*s*s))/(s*sqrt(2*pi))
+p for [i=1:5] 'run_efg/DTIBUFF' u 1:(column(i+1)) w histeps title sprintf("U%d",i), gauss(x) w l lw 2 dt 2 lc rgb "black" title sprintf("Gaussian, sigma = %.3f",s)
+unset multiplot
+eof
+    gnuplot -e "set terminal pngcairo size 1200,500; set output 'efg.png'" plot.gnu && echo "figure : efg.png"
+    if [ "${show}" = true ]
+    then
+        gnuplot -persist plot.gnu
+    fi
+else
+    echo "gnuplot not found : data are in run_efg/DTETAFF and run_efg/DTIBUFF"
+fi

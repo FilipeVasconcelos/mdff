@@ -1381,7 +1381,7 @@
   type: entier
   defaut: "1"
   role: "Nombre de configurations à lire dans TRAJFF ([[calc]] = 'efg')."
-  exemples: [ex04]
+  exemples: [ex04, ex29]
 - id: lefg_restart
   nom: lefg_restart
   theme: rmn
@@ -1398,7 +1398,7 @@
   type: logique
   defaut: ".false."
   role: "Calcule les distributions de V<sub>zz</sub>, de η et des composantes U<sub>i</sub> (fichiers DTVZZFF, DTETAFF et DTIBUFF)."
-  exemples: [ex04]
+  exemples: [ex04, ex29]
 - id: vzzmin
   nom: vzzmin
   theme: rmn
@@ -1408,7 +1408,7 @@
   defaut: "-4.0"
   unite: "V/Å²"
   role: "Borne inférieure de la distribution de V<sub>zz</sub>. La borne supérieure est son opposé."
-  exemples: [ex04]
+  exemples: [ex04, ex29]
 - id: resvzz
   nom: resvzz
   theme: rmn
@@ -1418,6 +1418,7 @@
   defaut: "0.01"
   unite: "V/Å²"
   role: "Largeur des intervalles de la distribution de V<sub>zz</sub>."
+  exemples: [ex29]
 - id: umin
   nom: umin
   theme: rmn
@@ -1427,7 +1428,7 @@
   defaut: "-2.0"
   unite: "V/Å²"
   role: "Borne inférieure de la distribution des U<sub>i</sub>. La borne supérieure est son opposé."
-  exemples: [ex04]
+  exemples: [ex04, ex29]
 - id: resu
   nom: resu
   theme: rmn
@@ -1437,6 +1438,7 @@
   defaut: "0.01"
   unite: "V/Å²"
   role: "Largeur des intervalles de la distribution des U<sub>i</sub>."
+  exemples: [ex29]
 - id: reseta
   nom: reseta
   theme: rmn
@@ -1445,6 +1447,7 @@
   type: réel
   defaut: "0.01"
   role: "Largeur des intervalles de la distribution de η, entre 0 et 1."
+  exemples: [ex29]
 - id: smax
   nom: smax
   theme: rmn

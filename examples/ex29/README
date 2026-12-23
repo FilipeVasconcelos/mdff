@@ -1,0 +1,58 @@
+Example 29: electric field gradients along a trajectory (calc = 'efg')
+
+The electric field gradient (EFG) at a nucleus sets its quadrupolar coupling,
+measured by NMR. With calc = 'efg', mdff reads ncefg configurations in TRAJFF and computes
+the EFG tensor at every ion of every configuration, from the charges (and the
+dipoles, if any) by an Ewald sum :
+  EFGALL : the tensors vxx vyy vzz vxy vxz vyz (V/A^2), one block per configuration
+  NMRFF  : principal components sorted as |vxx| <= |vyy| <= |vzz| and the
+           asymmetry eta = (vxx - vyy) / vzz
+With lefg_stat = .true., the distributions of vzz (DTVZZFF), eta (DTETAFF) and of the five
+components of Czjzek et al., Phys. Rev. B 23, 2513 (1981) (DTIBUFF), computed in
+the frame of the box,
+  U1 = vzz/2, U2 = vxz/sqrt(3), U3 = vyz/sqrt(3), U4 = vxy/sqrt(3),
+  U5 = (vxx - vyy)/(2 sqrt(3)),
+are written for all ions, then for each type (normalised to 1).
+With lefg_restart = .true. the tensors are read again in EFGALL, to redo only NMRFF and
+the distributions.
+
+In a disordered system the EFG is a sum of many random contributions. By the
+central limit theorem the U_i are then independent Gaussians of zero mean and
+same width (the five U_i are the components of the traceless tensor on an
+orthonormal basis, so an isotropic medium gives them the same width), and the
+asymmetry follows
+
+  p(eta) = 3 eta (1 - eta^2/9) / (1 + eta^2/3)^(5/2) ,  <eta> = 0.610
+
+(Czjzek model, obtained by integrating the joint distribution of vzz and eta).
+
+System : molten NaCl, 216 rigid ions, charges +-1, Born-Mayer repulsion of Tosi
+and Fumi without dispersion, Ewald (cut-offs 8 A), box 18.9 A (1.55 g/cm3).
+  run_md  : NVE, dt = 2 fs, 4 ps of equilibration at 1500 K (velocities rescaled
+            every 10 steps), then 4 ps ; 20 configurations in TRAJFF (every 0.2 ps)
+  run_efg : calc = 'efg' on these 20 configurations (4320 sites), point charges
+
+Outputs :
+  run_md/OSZIFF, TRAJFF
+  run_efg/EFGALL, NMRFF, DTVZZFF, DTETAFF, DTIBUFF
+  efg.png : p(eta) for all ions, Na and Cl with the Czjzek law ;
+            p(U_i) of the five components with a Gaussian of same width
+  a summary printed at the end of ./run
+
+What to look at :
+  - the five U_i have zero mean, the same standard deviation (about 0.39 V/A^2)
+    and a kurtosis close to 3 : they are Gaussian
+  - p(eta) follows the Czjzek law and <eta> is close to 0.61, for Na and Cl
+  - the trajectory differs from one code to the other (different random
+    velocities), not the distributions ; on the same TRAJFF mdff and mdff23 give
+    the same EFGALL and NMRFF
+
+same example as mdff23 examples/ex29
+
+more details in config/ :
+control_md.F
+control_efg.F
+POSFF
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
