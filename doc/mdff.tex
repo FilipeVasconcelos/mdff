@@ -412,6 +412,10 @@ same $\rho(\kk)$. The sum runs over $\kk=2\pi(n_1\mathbf{a}^*+n_2\mathbf{b}^*+n_
 with $|n_i|\leqslant k_{max,i}$. Only one half of the vectors is used because of the
 symmetry $\kk\to-\kk$, and the vectors are sorted by increasing length
 (\src{kspace.f90}). They are distributed over the MPI processes.
+The factors $e^{i\kk\cdot\rr_j}$ are products of the powers of
+$e^{2\pi i\,\mathbf{a}^*\cdot\rr_j}$, $e^{2\pi i\,\mathbf{b}^*\cdot\rr_j}$ and
+$e^{2\pi i\,\mathbf{c}^*\cdot\rr_j}$, calculated by recurrence for small blocks of ions, so that
+no sine or cosine is calculated for each $\kk$~\cite{B-ALLEN_TILDESLEY}.
 
 \paragraph{Direct part (\src{ewald\_dir.f90})} The multipole interaction tensors
 are screened. With $F_0=\erfc(\alpha r)$ and
