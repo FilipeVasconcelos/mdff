@@ -55,7 +55,6 @@ integration.f90
 non_bonded.f90
 * engforce_nmlj_pbc_noshift : test it
 * rskinmax : check it
-* engforce_morse_pbc : not fully tested
 
 read_pos.f90
 * POSFF and other configuration files : choose between positions only,
