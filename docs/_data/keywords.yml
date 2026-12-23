@@ -206,7 +206,7 @@
     - {v: "'rnn'", d: "positions"}
     - {v: "'rvn'", d: "positions et vitesses"}
     - {v: "'rvf'", d: "positions, vitesses et forces"}
-  note: "`'rnf'` est accepté mais les positions ne sont pas lues : ne pas l'utiliser."
+    - {v: "'rnf'", d: "positions et forces"}
   exemples: [ex23, ex24, ex27]
 - id: trajff_data
   nom: trajff_data
@@ -1102,10 +1102,10 @@
   groupe: wannier
   section: pimtag
   type: réel
-  defaut: "0.5"
-  unite: "Å (voir la note)"
+  defaut: "0.71"
+  unite: "Å"
   role: "Rayon dans lequel un centre de Wannier est attribué à un ion."
-  note: "Le code compare `rcut_wfc` au carré de la distance. Le rayon effectif est donc sa racine carrée : environ 0.71 Å pour la valeur par défaut. Pour un rayon R, donner R²."
+  note: "Le calcul s'arrête si un ion n'a pas le nombre de centres donné par [[lwfc]] dans ce rayon."
 - id: ldip_wfc
   nom: ldip_wfc
   theme: pim

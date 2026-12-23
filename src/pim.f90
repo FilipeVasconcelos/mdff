@@ -153,7 +153,7 @@ SUBROUTINE pim_default_tag
   ! wannier centers related
   lwfc           = 0
   ldip_wfc       = .true.            
-  rcut_wfc       = 0.5_dp
+  rcut_wfc       = 0.71_dp
 
   return
 
@@ -516,7 +516,7 @@ SUBROUTINE moment_from_WFc ( mu )
           ryij  = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
           rzij  = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
           rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-          if ( rijsq .lt. rcut_wfc ) then
+          if ( rijsq .lt. cutsq ) then
             cwfc ( ia ) = cwfc ( ia ) + 1
             icount = icount+1
             k = k + 1
