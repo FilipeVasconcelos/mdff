@@ -1,89 +1,696 @@
-%MDFF documentation
-\documentclass[a4paper,8pt]{article}
-\usepackage{lscape}
-\usepackage{geometry}
-\usepackage[strict]{changepage}
+%MDFF documentation : algorithms implemented in the code
+% (input keywords and file formats : web documentation, directory docs/)
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=2.5cm]{geometry}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{multirow}
-\usepackage{array}
-\usepackage{longtable}
-\usepackage{color}
+\usepackage{lmodern}
+\usepackage{booktabs}
 \usepackage{amssymb}
 \usepackage{amsmath}
-
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
 
 %##############################################
 %new commands
 %##############################################
 \newcommand{\MDFF}{{\sc MDff}}
 \newcommand{\FMV}{{\sc fmv}}
-\newcommand{\wiki}{\textcolor{red}{[wiki]}} 
-\newcommand{\addref}{\textcolor{blue}{[ref]}}
+\newcommand{\src}[1]{\texttt{#1}}
+\newcommand{\kw}[1]{\texttt{#1}}
 
 % math symbol
-\def\nn{{\bf n}}
-\def\kk{{\bf k}}
-\def\rr{{\bf r}}
-\def\00{{\bf 0}}
+\newcommand{\nn}{\mathbf{n}}
+\newcommand{\kk}{\mathbf{k}}
+\newcommand{\rr}{\mathbf{r}}
+\newcommand{\vv}{\mathbf{v}}
+\newcommand{\ff}{\mathbf{f}}
+\newcommand{\EE}{\mathbf{E}}
+\newcommand{\muv}{\boldsymbol{\mu}}
+\newcommand{\zero}{\mathbf{0}}
+\newcommand{\kT}{k_BT}
+\newcommand{\dt}{\delta t}
+\newcommand{\erfc}{\mathrm{erfc}}
+\newcommand{\sinhc}{\mathrm{sinhc}}
 
+\numberwithin{equation}{section}
 
-
-
-\title{Molecular Dynamics FF, Manual }
+\title{\MDFF{}: implemented algorithms}
+\author{F. Vasconcelos}
+\date{}
 
 \begin{document}
 
-%\changepage{ text height }{ text width }{ even-side margin } { odd-side margin }{ column sep. }{ topmargin }{ headheight }{ headsep }{ footskip }
-\changepage{0pt}{30pt}{0pt}{0pt}{0pt}{0pt}{0pt}{0pt}{0pt}
 \maketitle
-\clearpage
 \tableofcontents
-
 \clearpage
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Aim}
-
-Le but de ce document est de repertorier les differents 
-algorithmes utilis\'es par \MDFF. Notamment, definir les 
-commandes (TAG) et leurs valeurs par défaut. Mais également, 
-les r\'eferences aux codes, articles originaux, livres dont 
-sont extraits les diff\'erents algorithmes, ou preciser dans 
-le cas contraire (i.e \FMV!) ce que fait la routine point par point. 
-Ce travail de documentation permettra de faciliter la d\'ecouverte
-de bug qui independamment de ma volont\'e sont (et seront) 
-forc\'ement pr\'esents. 
-
-\clearpage
-
-\section{Theory}
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Molecular Dynamics\label{sec:MD}}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsubsection{Integration\label{sec:integrator}}
-\subsubsection{Force-Field}
-\paragraph{Binary Mixture Lennard-Jones\label{sec:BMLJ}}
-\paragraph{Kob-Andersen model\label{sec:KA}}
-\paragraph{Morse potential\label{sec:morse}}
-\paragraph{Born-Mayer-Huggins-Fumi-Tosi\label{sec:BMHFT}}
-\paragraph{Long-range electrostatic\label{sec:COUL}}
-\paragraph{Multipole expansion: polarizabilities \label{sec:pola}}
-
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Optimisation\label{sec:OPT}}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Phonons\label{sec:VIB}}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+This document describes the algorithms used by \MDFF{} \emph{as they are
+programmed}, and gives the articles, books or codes they come from. When there
+is no such source (i.e. \FMV!), it says what the routine does step by step. The
+source file is given for each algorithm, so that the text and the code can be
+compared: this is the best way to find the bugs which are, against my will,
+certainly there.
+
+The input keywords, their default values and the format of the input and output
+files are not described here. They are in the web documentation (directory
+\src{docs/} of the repository). A keyword is only quoted in this document to say
+which one selects an algorithm.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Electric-Field Gradient\label{sec:EFG}}
+\section{Conventions\label{sec:conv}}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\subsubsection{Some general definition: NMR oriented}
+\subsection{Units\label{sec:units}}
+
+Table~\ref{tab:units} gives the units of the input and output files and the
+internal ones (\src{constants.f90}). With reduced units (\kw{lreduced}) all the
+conversion factors are set to one.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+quantity & input/output & internal \\
+\midrule
+length        & \AA              & \AA \\
+energy        & eV               & eV \\
+mass          & atomic mass unit & atomic mass unit \\
+time          & ps               & \AA\,(amu/eV)$^{1/2}$ \; (1~ps $=98.22695$) \\
+temperature   & K                & eV \; ($k_B=8.617342\times10^{-5}$~eV/K) \\
+pressure      & GPa              & eV/\AA$^3$ \; (1~GPa $=6.241510\times10^{-3}$) \\
+charge        & $e$              & $e$ \\
+dipole moment & Debye            & $e$\,\AA \\
+force         & eV/\AA           & eV/\AA \\
+EFG           & V/\AA$^2$        & $e$/\AA$^3$ \\
+density       & g/cm$^3$         & amu/\AA$^3$ \\
+$1/4\pi\epsilon_0$ &             & $14.39964$ eV\,\AA/$e^2$ \\
+\bottomrule
+\end{tabular}
+\caption{Units.\label{tab:units}}
+\end{table}
+
+The electrostatic quantities are calculated in Gaussian-like units
+($1/4\pi\epsilon_0=1$), and the energies and forces are multiplied by
+$1/4\pi\epsilon_0$ at the end.
+
+\subsection{Cell and periodic boundary conditions}
+
+The cell is defined by three vectors $\mathbf{a}$, $\mathbf{b}$, $\mathbf{c}$ of
+any orientation. They are the columns of the matrix $\mathbf{A}$ used in the
+code, and $\mathbf{B}=(\mathbf{A}^{-1})^{T}$ holds the reciprocal vectors without
+the $2\pi$ factor (\src{lattice.f90}, adapted from \textsc{vasp}~\cite{VASP}).
+$V$ is the volume. The perpendicular widths of the cell are
+\begin{equation}
+ w_a=\frac{V}{|\mathbf{b}\times\mathbf{c}|},\qquad
+ w_b=\frac{V}{|\mathbf{c}\times\mathbf{a}|},\qquad
+ w_c=\frac{V}{|\mathbf{a}\times\mathbf{b}|}.
+\end{equation}
+
+Distances are calculated with the minimum image convention, in direct
+coordinates: the separation $\mathbf{s}_{ij}$ is replaced by
+$\mathbf{s}_{ij}-\mathrm{nint}(\mathbf{s}_{ij})$ and converted back to Cartesian
+coordinates. This is exact as long as the cut-off is smaller than half of the
+smallest width.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Molecular dynamics\label{sec:MD}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The instantaneous temperature is $T=2K/(Lk_B)$, where $K$ is the kinetic energy
+and $L=3N$ the number of degrees of freedom: the three degrees of freedom of the
+centre of mass are not removed. The instantaneous pressure is
+\begin{equation}
+  P=\frac{2K}{3V}+P_{vir},\qquad P_{vir}=\frac{1}{3V}\sum_i\rr_i\cdot\ff_i ,
+\end{equation}
+the virial being calculated from the pair contributions.
+
+\subsection{Initial velocities\label{sec:setvel}}
+
+\begin{itemize}
+\item \kw{MaxwBoltz}: each component is drawn from the Maxwell-Boltzmann
+  distribution
+  \begin{equation}
+   f(v)=\sqrt{\frac{m}{2\pi\kT}}\exp\left(-\frac{mv^2}{2\kT}\right)
+  \end{equation}
+  (adapted from F.24 of Allen and Tildesley~\cite{B-ALLEN_TILDESLEY}).
+  The Gaussian numbers come from the Box-Muller method, in its basic
+  (trigonometric) or polar form, or from the polynomial approximation of
+  Knuth~\cite{B-Knuth} (\src{rand.f90}).
+\item \kw{Uniform}: uniform random velocities rescaled to the requested
+  temperature, following Frenkel and Smit~\cite{B-FRENKEL_Smit}.
+\end{itemize}
+The velocity of the centre of mass is then removed (\src{kinetic.f90}).
+
+\subsection{Integration of the equations of motion\label{sec:integrator}}
+
+All the integrators are in \src{integration.f90}. $\dt$ is the time step.
+
+\subsubsection{Position Verlet (\kw{nve-lf}, \kw{nve-lfq})}
+
+In spite of its name (leap-frog), this integrator is the original algorithm of
+Verlet~\cite{PR.159.98}. The positions at the previous step are kept:
+\begin{align}
+ \rr(t+\dt)&=2\rr(t)-\rr(t-\dt)+\frac{\ff(t)}{m}\dt^2, \\
+ \vv(t)&=\frac{\rr(t+\dt)-\rr(t-\dt)}{2\dt}.
+\end{align}
+With \kw{nve-lfq} the velocity Verlet algorithm is used during the
+equilibration, because the velocities cannot be rescaled with this one.
+
+\subsubsection{Velocity Verlet (\kw{nve-vv})}
+\begin{align}
+ \rr(t+\dt)&=\rr(t)+\vv(t)\dt+\frac{\ff(t)}{2m}\dt^2, \\
+ \vv(t+\dt)&=\vv(t)+\frac{\ff(t)+\ff(t+\dt)}{2m}\dt .
+\end{align}
+
+\subsubsection{Beeman (\kw{nve-be})}
+The trajectory is the same as with the Verlet algorithm, but the velocities are
+more accurate~\cite{JCompPhys.20.130}:
+\begin{align}
+ \rr(t+\dt)&=\rr(t)+\vv(t)\dt+\left[\frac{2}{3}\ff(t)-\frac{1}{6}\ff(t-\dt)\right]\frac{\dt^2}{m}, \\
+ \vv(t+\dt)&=\vv(t)+\left[\frac{1}{3}\ff(t+\dt)+\frac{5}{6}\ff(t)-\frac{1}{6}\ff(t-\dt)\right]\frac{\dt}{m}.
+\end{align}
+
+\subsubsection{Nos\'e-Hoover thermostat (\kw{nvt-nh})}
+One thermostat~\cite{JCP.81.511,PRA.31.1695} of mass $Q=L\kT\tau^2$ is coupled to
+the particles, where $\tau$ is the characteristic time of the thermostat. The
+propagator is split symmetrically: thermostat over $\dt/2$, velocity Verlet over
+$\dt$, thermostat over $\dt/2$. The thermostat half step is
+\begin{align}
+ v_\xi &\leftarrow v_\xi+(2K-L\kT)\frac{\dt}{4Q}, &
+ \vv_i &\leftarrow \vv_i\,e^{-v_\xi\dt/2}, \nonumber\\
+ \xi   &\leftarrow \xi+v_\xi\frac{\dt}{2}, &
+ v_\xi &\leftarrow v_\xi+(2K-L\kT)\frac{\dt}{4Q},
+\end{align}
+$K$ being updated after the scaling of the velocities. The conserved quantity is
+\begin{equation}
+ H'=K+U+\tfrac12 Qv_\xi^2+L\kT\,\xi .
+\end{equation}
+
+\subsubsection{Nos\'e-Hoover chains (\kw{nvt-nhc2}, \kw{nvt-nhcn})\label{sec:nhc}}
+\kw{nvt-nhc2} is a chain of two thermostats, programmed as in the book of Frenkel
+and Smit~\cite{B-FRENKEL_Smit}. \kw{nvt-nhcn} is a chain of $M$
+thermostats~\cite{MP.87.1117} with the momenta $p_{\xi_k}$ and the masses
+\begin{equation}
+ Q_1=L\kT\tau^2,\qquad Q_{k>1}=\kT\tau^2 .
+\end{equation}
+The forces on the thermostats are
+\begin{equation}
+ G_1=2K-L\kT,\qquad G_{k>1}=\frac{p_{\xi_{k-1}}^2}{Q_{k-1}}-\kT .
+\end{equation}
+The half step of the chain is divided into $n_c$ multiple steps, and each of them
+into $n_{ys}$ steps of weight $w_j$, so that $\delta=w_j\dt/n_c$. For each
+$\delta$:
+\begin{enumerate}
+\item $p_{\xi_M}\leftarrow p_{\xi_M}+G_M\delta/4$;
+\item for $k=M-1,\ldots,1$:
+  $p_{\xi_k}\leftarrow\left(p_{\xi_k}e^{-x}+G_k\delta/4\right)e^{-x}$ with
+  $x=p_{\xi_{k+1}}\delta/(8Q_{k+1})$;
+\item $\vv_i\leftarrow\vv_i\exp(-p_{\xi_1}\delta/2Q_1)$, and
+  $\xi_k\leftarrow\xi_k+p_{\xi_k}\delta/2Q_k$;
+\item $G_1$ is updated, then step 2 is repeated from $k=1$ to $M-1$, $G_{k+1}$
+  being updated after each $p_{\xi_k}$, and finally step 1.
+\end{enumerate}
+The weights are those of Yoshida and Suzuki~\cite{PLA.150.262}, for
+$n_{ys}=1,3,5,7$ or $9$. For $n_{ys}=3$, $w_1=w_3=1/(2-2^{1/3})$ and
+$w_2=1-2w_1$; for $n_{ys}=5$, $w_1=w_2=w_4=w_5=1/(4-4^{1/3})$ and
+$w_3=1-4w_1$; the two others are tabulated.
+The conserved quantity is
+\begin{equation}
+ H'=K+U+L\kT\,\xi_1+\sum_{k=2}^{M}\kT\,\xi_k+\sum_{k=1}^M\frac{p_{\xi_k}^2}{2Q_k}.
+\end{equation}
+
+\subsubsection{Andersen thermostat (\kw{nvt-and})}
+Velocity Verlet, after which each ion has a probability $\nu\dt$ to collide with
+the heat bath: its velocity is then drawn again from the Maxwell-Boltzmann
+distribution~\cite{JCP.72.2384} (algorithm 15 of Ref.~\cite{B-FRENKEL_Smit}).
+There is no conserved quantity, and the dynamics is not the real one.
+
+\subsubsection{Constant pressure, isotropic (\kw{npt-nhcnp})}
+This is the algorithm of Martyna, Tuckerman, Tobias and Klein~\cite{MP.87.1117}
+for isotropic volume fluctuations. The barostat has the position
+$\epsilon=\frac13\ln(V/V_0)$, the momentum $p_\epsilon$ and the mass
+$W=(L+3)\kT\tau_b^2$. The particles and the barostat are coupled to two different
+chains of $M$ thermostats, whose masses are
+$Q_1=L\kT\tau^2$, $Q_{k>1}=\kT\tau^2$ for the particles, and
+$Q^b_k=\kT\tau_b^2$ for the barostat. The force on the barostat is
+\begin{equation}
+ G_\epsilon=\alpha\,2K+3V(P_{vir}-P_{ext}),\qquad \alpha=1+\frac{3}{L}.
+\end{equation}
+One time step is:
+\begin{enumerate}
+\item $p_\epsilon\leftarrow p_\epsilon+G_\epsilon\dt/2$;
+\item half step of the two chains (Sec.~\ref{sec:nhc}); the first force of the
+  barostat chain is $p_\epsilon^2/W-\kT$;
+\item kick of the velocities, with $y=\alpha p_\epsilon\dt/(4W)$:
+ \begin{equation}
+  \vv_i\leftarrow\vv_i\,e^{-2y}+\frac{\ff_i}{m_i}\frac{\dt}{2}\,e^{-y}\,\sinhc(y);
+ \end{equation}
+\item $\epsilon\leftarrow\epsilon+p_\epsilon\dt/W$, the cell vectors are multiplied
+  by $\exp(p_\epsilon\dt/W)$, and with $z=p_\epsilon\dt/(2W)$:
+ \begin{equation}
+  \rr_i\leftarrow\rr_i\,e^{2z}+\vv_i\,\dt\,e^{z}\,\sinhc(z);
+ \end{equation}
+\item forces and virial at $t+\dt$, then step 3, step 2 and step 1 again.
+\end{enumerate}
+$\sinhc(x)=\sinh(x)/x$ is calculated from its power series up to $x^{10}$. The
+$\kk$ vectors of the Ewald sum follow the cell, $\kk\propto V^{-1/3}$, and the
+tail corrections (Sec.~\ref{sec:tail}) are scaled, $U_{tail}\propto V^{-1}$ and
+$P_{tail}\propto V^{-2}$. The conserved quantity is
+\begin{equation}
+ H'=K+U+P_{ext}V+\frac{p_\epsilon^2}{2W}+L\kT\,\xi_1+\sum_{k\geqslant2}\kT\,\xi_k
+ +\sum_{k\geqslant1}\kT\,\xi^b_k+\sum_k\frac{p_{\xi_k}^2}{2Q_k}+\sum_k\frac{p_{\xi^b_k}^2}{2Q^b_k}.
+\end{equation}
+Since the barostat is driven by the virial part of the tail, $U_{tail}$ is replaced in
+$H'$ by the corresponding potential $P^{vir}_{tail}V$.
+
+\subsection{Rescaling during the equilibration}
+
+These methods (\src{kinetic.f90}) act every \kw{nequil\_period} steps during the
+\kw{nequil} first steps.
+
+\paragraph{Berendsen thermostat}~\cite{JCP.81.3684} The velocities are multiplied
+by
+\begin{equation}
+ \lambda=\sqrt{1+\frac{\dt}{\tau_T}\left(\frac{T_0}{T}-1\right)} .
+\end{equation}
+With $\tau_T=\dt$ this is a plain rescaling to $T_0$. For the annealing, $\lambda$ is
+a constant given by the user.
+
+\paragraph{Stochastic rescaling (CSVR)}~\cite{JCP.126.014101} The kinetic energy
+$K$ is replaced by a new one drawn with the right distribution, Eq.~(A7) of the
+article of Bussi, Donadio and Parrinello:
+\begin{equation}
+ K'=c\,K+(1-c)\frac{\bar K}{N_f}\left(R_1^2+S_{N_f-1}\right)
+ +2R_1\sqrt{c(1-c)\frac{\bar K K}{N_f}},\qquad c=e^{-1/\tau'},
+\end{equation}
+where $R_1$ is a Gaussian number, $S_{N_f-1}$ the sum of $N_f-1$ squared Gaussian
+numbers (drawn from a gamma distribution), $N_f=3N-3$, $\bar K=N_f\kT/2$ and
+$\tau'=\tau/(\dt\,\kw{nequil\_period})$. The accumulated value of $K-K'$ is added
+to the energy, which gives a conserved quantity.
+
+\paragraph{Berendsen barostat (\kw{npe-vv})}~\cite{JCP.81.3684} The volume is
+multiplied by
+\begin{equation}
+ \lambda=1-\frac{\dt}{\tau_P}(P_0-P),
+\end{equation}
+that is, the cell and the positions by $\lambda^{1/3}$. The $\kk$ vectors and
+the tail corrections are updated.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Force field\label{sec:FF}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Verlet list\label{sec:vnlist}}
+The neighbours of each ion are kept in a list (\src{tools.f90}), built with the
+radius $r_c+\Delta$, where $\Delta$ is the skin (\kw{skindiff}). Each pair is
+stored once: the pair $(i,j)$ belongs to $i$ if $i>j$ and $i+j$ is even, or if
+$i<j$ and $i+j$ is odd. In this way the lists have all about the same length, which
+balances the work between the processes. The displacements since the last construction are
+calculated at each step, and the list is built again when the sum of the two
+largest ones is greater than $\Delta$~\cite{B-ALLEN_TILDESLEY}. There is one list
+for the short-range potentials and one for the real part of the Ewald sum. The
+atoms are distributed over the MPI processes (atom decomposition) and the forces
+are summed.
+
+\subsection{n-m Lennard-Jones potential (\kw{lnmlj})\label{sec:BMLJ}}
+For each pair of types (\src{non\_bonded.f90}):
+\begin{equation}
+ V(r)=\frac{\varepsilon}{q-p}\left[p\left(\frac{\sigma^*}{r}\right)^{q}
+ -q\left(\frac{\sigma^*}{r}\right)^{p}\right],\qquad \sigma^*=2^{1/6}\sigma .
+\label{eq:nmlj}
+\end{equation}
+$\sigma^*$ is the position of the minimum and $\varepsilon$ its depth. With
+$q=12$ and $p=6$ this is the usual Lennard-Jones potential.
+
+The parameters are given for each pair of types: there is no mixing rule.
+
+\paragraph{Kob-Andersen mixture (\kw{lKA})\label{sec:KA}}~\cite{PRE.51.4626} The
+parameters are set, in reduced units, to
+$\varepsilon_{AA}=\sigma_{AA}=1$,
+$\varepsilon_{AB}=1.5$, $\sigma_{AB}=0.8$,
+$\varepsilon_{BB}=0.5$, $\sigma_{BB}=0.88$.
+
+\subsubsection{Truncation\label{sec:trunc}}
+\begin{itemize}
+\item \kw{notrunc}: Eq.~\ref{eq:nmlj} is used for $r<r_c$.
+\item \kw{linear}: $V(r)-V(r_c)$. The energy is continuous at $r_c$, not the force.
+\item \kw{quadratic}: $V(r)+c_1r^2-c_2$, with~\cite{JCP.135.194503}
+ \begin{align}
+  c_1&=\frac{\varepsilon\,pq}{2(q-p)r_c^2}\left[\left(\frac{\sigma^*}{r_c}\right)^q-\left(\frac{\sigma^*}{r_c}\right)^p\right],\\
+  c_2&=\frac{\varepsilon}{2(q-p)}\left[(2p+pq)\left(\frac{\sigma^*}{r_c}\right)^q-(2q+pq)\left(\frac{\sigma^*}{r_c}\right)^p\right].
+ \end{align}
+ The energy and the force are continuous at $r_c$.
+\end{itemize}
+
+\subsubsection{Tail correction\label{sec:tail}}
+Assuming $g(r)=1$ beyond $r_c$~\cite{B-ALLEN_TILDESLEY}:
+\begin{align}
+ U_{tail}&=\sum_{a,b}\frac{2\pi N_aN_b}{V}\frac{\varepsilon\,r_c^3}{q-p}
+ \left[\frac{p}{q-3}\left(\frac{\sigma^*}{r_c}\right)^q-\frac{q}{p-3}\left(\frac{\sigma^*}{r_c}\right)^p\right],\\
+ P_{tail}&=\sum_{a,b}\frac{2\pi N_aN_b}{3V^2}\frac{\varepsilon\,pq\,r_c^3}{q-p}
+ \left[\frac{1}{q-3}\left(\frac{\sigma^*}{r_c}\right)^q-\frac{1}{p-3}\left(\frac{\sigma^*}{r_c}\right)^p\right].
+\end{align}
+
+\subsection{Morse potential (\kw{lmorse})\label{sec:morse}}
+\begin{equation}
+ V(r)=\varepsilon\left[e^{-2\rho(r-\sigma)}-2e^{-\rho(r-\sigma)}\right],
+\end{equation}
+where $\sigma$ is the position of the minimum and $\varepsilon$ its depth.
+
+\subsection{Born-Mayer-Huggins-Fumi-Tosi potential (\kw{lbmhft}, \kw{lbmhftd})\label{sec:BMHFT}}
+\begin{equation}
+ V(r)=A\,e^{-Br}-f_6(r)\frac{C}{r^6}-f_8(r)\frac{D}{r^8}+\frac{D_{24}}{r^{24}} .
+\end{equation}
+With \kw{lbmhftd} the dispersion terms are damped at short range by the functions
+of Tang and Toennies~\cite{JCP.80.3726} (\src{tt\_damp.f90}), otherwise $f_6=f_8=1$:
+\begin{equation}
+ f_n(r)=1-e^{-br}\sum_{k=0}^{n}\frac{(br)^k}{k!},\qquad
+ \frac{df_n}{dr}=b\,\frac{(br)^n}{n!}e^{-br}.
+\label{eq:TT}
+\end{equation}
+The term in $r^{-24}$ and the smooth truncation (\kw{lsmooth\_bmhft})
+\begin{equation}
+ V_s(r)=\left[V(r)-V(r_c)\right]\exp\left(-\frac{\gamma^2}{(r-r_c)^2}\right)
+\end{equation}
+are used by the CHIK potential for silica~\cite{EPL.82.17001,CMS.124.323}. When
+$r_c$ is greater than half of the smallest width of the cell, the sum runs over
+all the images within $r_c$ instead of the nearest one, and the Verlet list is
+not used.
+
+\subsection{Electrostatic interactions\label{sec:COUL}}
+
+Each ion $i$ has a charge $q_i$ and, if requested, a dipole $\muv_i$, permanent
+or induced (Sec.~\ref{sec:pola}).
+
+\subsubsection{Ewald summation}
+The energy is written~\cite{ANDP:ANDP19213690304,B-ALLEN_TILDESLEY,JCP.119.7471}
+\begin{equation}
+ U=U_{dir}+U_{rec}+U_{self}\;(+\,U_{surf}).
+\end{equation}
+
+\paragraph{Reciprocal part (\src{ewald\_rec.f90})} With the structure factor of
+charges and dipoles
+\begin{equation}
+ \rho(\kk)=\sum_j\left(q_j+i\,\kk\cdot\muv_j\right)e^{i\kk\cdot\rr_j},
+ \qquad A_k=\frac{e^{-k^2/4\alpha^2}}{k^2},
+\end{equation}
+\begin{equation}
+ U_{rec}=\frac{2\pi}{V}\sum_{\kk\neq\zero}A_k|\rho(\kk)|^2 .
+\end{equation}
+The potential, the electric field, the forces and the stress are calculated from the
+same $\rho(\kk)$. The sum runs over $\kk=2\pi(n_1\mathbf{a}^*+n_2\mathbf{b}^*+n_3\mathbf{c}^*)$
+with $|n_i|\leqslant k_{max,i}$. Only one half of the vectors is used because of the
+symmetry $\kk\to-\kk$, and the vectors are sorted by increasing length
+(\src{kspace.f90}). They are distributed over the MPI processes.
+
+\paragraph{Direct part (\src{ewald\_dir.f90})} The multipole interaction tensors
+are screened. With $F_0=\erfc(\alpha r)$ and
+\begin{equation}
+ F_n(r)=F_{n-1}(r)+\frac{2^n\alpha^{2n-1}r^{2n-1}}{(2n-1)!!\,\sqrt{\pi}}\,e^{-\alpha^2r^2},
+\label{eq:Fn}
+\end{equation}
+they are
+\begin{align}
+ T&=\frac{F_0}{r},\qquad
+ T_a=-\frac{r_aF_1}{r^3},\qquad
+ T_{ab}=\frac{3r_ar_bF_2}{r^5}-\frac{\delta_{ab}F_1}{r^3},\nonumber\\
+ T_{abc}&=-\frac{15r_ar_br_cF_3}{r^7}+\frac{3F_2}{r^5}\left(r_a\delta_{bc}+r_b\delta_{ac}+r_c\delta_{ab}\right),
+ \;\ldots
+\end{align}
+with $\rr=\rr_i-\rr_j$. For charges and dipoles,
+\begin{align}
+ U_{dir}&=\sum_{i<j}\Big[q_iq_jT+\big(\mu_{i,a}q_j-q_i\mu_{j,a}\big)T_a-\mu_{i,a}\mu_{j,b}T_{ab}\Big],\\
+ E_{i,a}&=\sum_{j\neq i}\Big[-q_jT_a+\mu_{j,b}T_{ab}\Big]
+\end{align}
+(sum over repeated indices). The energy terms of the quadrupoles, with the tensor of rank 4, are
+also programmed in this part, but not in the reciprocal one: quadrupoles cannot be used yet. The minimum image convention is used, so that the
+cut-off of the direct part must not be greater than half of the smallest width.
+
+\paragraph{Self term}
+\begin{equation}
+ U_{self}=-\frac{\alpha}{\sqrt{\pi}}\sum_iq_i^2-\frac{2\alpha^3}{3\sqrt{\pi}}\sum_i\mu_i^2,\qquad
+ \EE^{self}_i=\frac{4\alpha^3}{3\sqrt{\pi}}\muv_i .
+\end{equation}
+
+\paragraph{Surface term (\kw{lsurf})} It is added for a spherical sample surrounded by
+vacuum. Without it the boundary conditions are those of a conductor
+(``tin-foil'').
+\begin{equation}
+ U_{surf}=\frac{2\pi}{3V}\left|\mathbf{M}\right|^2,\qquad
+ \EE_i^{surf}=-\frac{4\pi}{3V}\mathbf{M},\qquad
+ \mathbf{M}=\sum_i\left(q_i\rr_i+\muv_i\right).
+\end{equation}
+The corresponding forces and stress are not programmed yet.
+
+\subsubsection{Choice of the parameters}
+With \kw{lautoES}, $\alpha$ and $k_{max}$ are calculated from the requested
+relative error $\varepsilon$ and the cut-off, with the formulas of
+\textsc{dl\_poly}~\cite{DL_POLY}. The cut-off is first reduced, if necessary, to half of
+the smallest width of the cell.
+\begin{align}
+ t&=\sqrt{\left|\ln(\varepsilon r_c)\right|},\qquad
+ \alpha=\frac{\sqrt{\left|\ln(\varepsilon r_ct)\right|}}{r_c},\qquad
+ t_1=\sqrt{-\ln\left[\varepsilon r_c(2t\alpha)^2\right]},\\
+ k_{max,i}&=\mathrm{nint}\left(\frac14+\frac{L_i\,\alpha\,t_1}{\pi}\right),
+\end{align}
+where $L_i$ is the length of the cell vector $i$.
+
+\subsection{Induced dipoles: polarizable ion model\label{sec:pola}}
+
+Each polarizable ion has a dipole proportional to the total field,
+\begin{equation}
+ \muv_i=\boldsymbol{\alpha}_i\,\EE_i(\{q\},\{\muv\}),\qquad
+ U_{pol}=\frac12\sum_i\muv_i^{T}\boldsymbol{\alpha}_i^{-1}\muv_i .
+\label{eq:pola}
+\end{equation}
+At short range, the field created by the charges on the polarizable ions, and the
+corresponding charge-dipole energy and forces, are damped~\cite{JCP.119.7471} by
+\begin{equation}
+ f(r)=1-c\,e^{-br}\sum_{n=0}^{k}\frac{(br)^n}{n!},
+\end{equation}
+that is, Eq.~\ref{eq:TT} with an amplitude $c$. The damped tensors are obtained by a
+recursion like Eq.~\ref{eq:Fn}, see Eq.~(10) of Ref.~\cite{JCP.133.234101}.
+
+\subsubsection{Self-consistent solution (\src{moment\_from\_pola.f90})}
+The field of the charges $\EE^0$ is calculated once per step. Only the
+field of the induced dipoles is calculated again at each iteration. The iterations stop when
+\begin{equation}
+ \left[\frac{1}{N_{pol}}\sum_{i,a}\left(\frac{\mu_{i,a}}{\alpha_{i,aa}}-E_{i,a}\right)^2\right]^{1/2}
+ <\kw{conv\_tol\_ind}.
+\label{eq:rmsd}
+\end{equation}
+In the following, $\mathbf{g}=\EE-\boldsymbol{\alpha}^{-1}\muv$ is the residual. The keyword
+\kw{algo\_moment\_from\_pola} selects one of the following algorithms. Those named
+\kw{kO} are due to Kirill Okhotnikov (October 2014, unpublished).
+\begin{description}
+\item[\kw{scf}] Fixed point: $\muv^{(n+1)}=\boldsymbol{\alpha}\EE(\muv^{(n)})$.
+\item[\kw{scf\_kO\_precond}] $\muv^{(n+1)}=\muv^{(n)}+\delta\muv$. The correction
+  solves approximately the same problem for the residual,
+  $\delta\muv=\boldsymbol{\alpha}\left[\mathbf{g}+\EE_{sr}(\delta\muv)\right]$, where
+  $\EE_{sr}$ is the dipolar field limited to the real space cut-off (without the
+  reciprocal part, much more expensive). It is solved by at most 10 relaxed
+  iterations,
+  $\delta\muv\leftarrow(1-\omega)\delta\muv+\omega\boldsymbol{\alpha}[\mathbf{g}+\EE_{sr}(\delta\muv)]$
+  with $\omega=\kw{omegakO}$, stopped when the residual is ten times smaller.
+\item[\kw{scf\_kO\_precond\_linmin}] The same correction, followed by a
+  minimisation along the line between the last two iterates:
+  \begin{equation}
+   \lambda=-\frac{\mathbf{g}_0\cdot\mathbf{g}_0}{\mathbf{g}_0\cdot(\mathbf{g}_1-\mathbf{g}_0)},\qquad
+   \muv=\muv_0+\lambda(\muv_1-\muv_0),\qquad
+   \mathbf{g}=\mathbf{g}_0+\lambda(\mathbf{g}_1-\mathbf{g}_0).
+  \label{eq:linmin}
+  \end{equation}
+  The problem being linear, the new residual is exact and no field has to be calculated.
+\item[\kw{scf\_kO\_precond\_linmin\_aspc}] The same, for the use with the ASPC
+  predictor described below.
+\item[\kw{scf\_kO\_linmin}] Fixed point iterations with the line minimisation of
+  Eq.~\ref{eq:linmin}.
+\item[\kw{scf\_kO\_subspace}] All the previous iterates $\muv_m$ of the step are kept with
+  $\mathbf{F}_m=\boldsymbol{\alpha}^{-1}\muv_m-\EE_{ind}(\muv_m)$. The new dipoles
+  $\muv=\sum_mb_m\muv_m$ minimise $|\sum_mb_m\mathbf{F}_m-\EE^0|^2$, which gives the
+  linear system
+  \begin{equation}
+   \sum_n(\mathbf{F}_m\cdot\mathbf{F}_n)\,b_n=\mathbf{F}_m\cdot\EE^0 ,
+  \end{equation}
+  solved with LAPACK. This is close to GMRES.
+\end{description}
+
+\subsubsection{Extrapolation from the previous steps}
+During the dynamics the first guess is extrapolated from the dipoles of the
+previous steps, with the method given by \kw{algo\_ext\_dipole}.
+
+\kw{poly} is a polynomial extrapolation: $\muv(t+\dt)=\muv(t)$ at order 0,
+$2\muv(t)-\muv(t-\dt)$ at order 1, and the polynomial which goes through the last
+$k+1$ points at order $k$.
+
+\kw{aspc} is the ``always stable predictor-corrector'' of
+Kolafa~\cite{JCC.25.335}. The predictor of order $k$ is
+\begin{equation}
+ \muv^p=\sum_{j=1}^{k+1}B_j\,\muv(t-(j-1)\dt),
+\end{equation}
+with the coefficients of Table~\ref{tab:aspc}, and the corrector
+\begin{equation}
+ \muv=\omega\,\boldsymbol{\alpha}\EE(\muv^p)+(1-\omega)\muv^p,\qquad\omega=\frac{k+1}{2k+1}
+\end{equation}
+($\omega=0$ at order 0). A lower order is used for the first steps.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cccccccc}
+\toprule
+$k$ & $B_1$ & $B_2$ & $B_3$ & $B_4$ & $B_5$ & $B_6$ & $\omega$ \\
+\midrule
+0 & 1 & & & & & & 0 \\
+1 & 2 & $-1$ & & & & & 2/3 \\
+2 & 5/2 & $-2$ & 1/2 & & & & 3/5 \\
+3 & 14/5 & $-14/5$ & 6/5 & $-1/5$ & & & 4/7 \\
+4 & 3 & $-24/7$ & 27/14 & $-4/7$ & 1/14 & & 5/9 \\
+5 & 22/7 & $-55/14$ & 55/21 & $-22/21$ & 5/21 & $-1/42$ & 6/11 \\
+\bottomrule
+\end{tabular}
+\caption{Coefficients of the ASPC predictor and corrector.\label{tab:aspc}}
+\end{table}
+
+\subsubsection{Polarization catastrophe and Thole functions}
+The calculation stops if a component of a dipole exceeds 10~$e$\,\AA. To avoid the
+catastrophe the dipole-dipole tensor can be damped at short
+range~\cite{ChemPhys.59.341} (\kw{thole\_functions}): $F_1$ and $F_2$ of $T_{ab}$
+are replaced by the products of Table~\ref{tab:thole}, with $a$ the parameter
+and $s=(\alpha_i\alpha_j)^{1/6}$. For \kw{linear}, $F_1$ and $F_2$ are replaced (not
+multiplied), only when $r<as$: this function is not consistent with the Ewald sum.
+They apply to the energy and to the fields, not to the forces, and they are not
+validated.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{llll}
+\toprule
+ & $u$ & factor of $F_1$ & factor of $F_2$ \\
+\midrule
+\kw{linear} & $r/(as)$ & $4u^3-3u^4$ & $u^4$ \\
+\kw{expon1} & $a(r/s)^3$ & $1-e^{-u}$ & $1-(1+u)e^{-u}$ \\
+\kw{expon2} & $a\,r\,s$ & $1-(1+u+\frac{u^2}{2})e^{-u}$ & $1-(1+u+\frac{u^2}{2}+\frac{u^3}{6})e^{-u}$ \\
+\kw{gauss} & $r/a$ & $\mathrm{erf}(u)-\frac{2u}{\sqrt{\pi}}e^{-u^2}$ & $\mathrm{erf}(u)-\frac{2u}{\sqrt{\pi}}e^{-u^2}\left(1+\frac{2u}{3}\right)$ \\
+\bottomrule
+\end{tabular}
+\caption{Thole functions, as they are programmed. The usual forms are $u=ar/s$ for
+\kw{expon2}, and $1+2u^2/3$ in the last factor of \kw{gauss}: to be checked, see
+\src{src/TODO}.\label{tab:thole}}
+\end{table}
+
+\subsubsection{Dipoles from Wannier centres}
+When the configuration contains the centres of the maximally localised Wannier
+functions of a DFT calculation, given as an additional type, the dipole of the ion
+$i$ is
+\begin{equation}
+ \muv_i=-2e\sum_{w\in i}(\rr_w-\rr_i),
+\end{equation}
+where the sum runs over the centres near the ion. The calculation stops if their
+number is not the expected one.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Optimisation\label{sec:OPT}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The configurations of a trajectory are quenched one after the other to the nearest
+local minimum of the potential energy (inherent structure) (\src{opt.f90}).
+
+\subsection{Conjugate gradient of S. Sastry (\kw{sastry})}
+The search directions are those of the Polak-Ribi\`ere conjugate gradient. The
+minimum along a direction is found with a cubic interpolation:
+\begin{enumerate}
+\item the energy and its derivative along the direction are calculated at the two
+  ends of an interval;
+\item if the derivative changes sign, the next point is the minimum of the cubic
+  polynomial defined by these four values. If not, it is extrapolated linearly from the
+  derivatives, by at most three times the interval if the curvature is positive,
+  and by 1.5 times the interval otherwise;
+\item if the energy of the new point is higher than at the beginning of the search, the
+  step is divided by two until it is lower;
+\item the interval is updated, until the relative change of the energy is
+  smaller than $10^{-12}$ (or lower: this threshold follows the convergence).
+\end{enumerate}
+The direction is reset to the force when it is not a descent direction. The
+optimisation stops when a line minimisation does not change the energy.
+
+\subsection{Limited memory quasi-Newton methods}
+\begin{description}
+\item[\kw{lbfgs}] The L-BFGS routine of Nocedal~\cite{MathProg.45.503}
+  (\src{lbfgs.f90}), with the line search of Mor\'e and Thuente~\cite{TOMS.20.286}. It stops when
+  $\|\mathbf{g}\|<\varepsilon\max(1,\|\mathbf{x}\|)$. If the line search fails, the
+  minimisation is started again from the current point with an empty memory.
+\item[\kw{m1qn3}] The routine M1QN3 (version 3.3) of Gilbert and
+  Lemar\'echal~\cite{MathProg.45.407}, INRIA (\src{m1qn3.f90}).
+\end{description}
+
+\subsection{Cell relaxation}
+With \kw{optvar = cel} the variable is the matrix $\mathbf{M}=\mathbf{1}+\boldsymbol{\epsilon}$
+which transforms the reference cell and, with it, the positions. The gradient is
+\begin{equation}
+ \frac{\partial U}{\partial\mathbf{M}}=\mathbf{W}\mathbf{M}^{-T},\qquad
+ W_{ab}=-V\tau_{ab}-U_{tail}\delta_{ab},
+\end{equation}
+where $\boldsymbol{\tau}$ is the pressure tensor of the configuration. With
+\kw{optvar = all} the positions and the cell are relaxed alternately, until the
+relative change of the energy in one cycle is lower than $10^{-10}$ or the maximum number of
+cycles is reached.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Vibrations\label{sec:VIB}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The Hessian matrix is analytical and programmed only for the potential of
+Eq.~\ref{eq:nmlj} (\src{vib.f90}). For $i\neq j$,
+\begin{equation}
+ H_{ia,jb}=\frac{\varepsilon pq}{(q-p)\sigma^{*2}}\left\{\frac{r_ar_b}{\sigma^{*2}}
+ \left[(p+2)s^{p+4}-(q+2)s^{q+4}\right]+\delta_{ab}\left[s^{q+2}-s^{p+2}\right]\right\},
+ \qquad s=\frac{\sigma^*}{r},
+\end{equation}
+and the diagonal blocks follow from the translational invariance,
+$H_{ia,ib}=-\sum_{j\neq i}H_{ia,jb}$. The configurations must be local minima.
+
+\paragraph{Modes (\kw{vib})} The $3N$ eigenvalues $\lambda_m$ are obtained with LAPACK. The
+frequencies are $\omega_m=\sqrt{\lambda_m}$: \emph{the masses are not included}, the
+results are those of a system of unit masses. The first three modes are the
+translations.
+
+\paragraph{Band structure and density of states (\kw{vib+band}, \kw{vib+dos})} In a
+supercell of a crystal with inversion symmetry, the dynamical matrix is
+\begin{equation}
+ D_{ab}(\kk)=-\frac{2}{N}\sum_i\sum_{j\neq i}H_{ia,jb}\,\sin^2\left(\frac{\kk\cdot\rr_{ij}}{2}\right).
+\end{equation}
+It is diagonalised along a line of the reciprocal space, or on a mesh of
+$(\kw{nkphon}+1)^3$ points of the Brillouin zone. This expression is that of a
+crystal with one atom in the primitive cell. For several atoms the code uses the
+same one for each block of two types (each atom of the primitive cell must then be
+declared as a type), without the separate diagonal term which is expected: to be checked, see
+\src{src/TODO}.
+
+\paragraph{Vibrational free energy (\kw{vib+fvib})} The harmonic term
+\begin{equation}
+ F_{vib}=\frac{3}{2(3N-n_s)}\sum_m\ln\lambda_m
+\end{equation}
+($n_s$ is the number of modes left out: the translations and the negative
+eigenvalues) is averaged over the inherent structures, in bins of their energy.
+
+\paragraph{Configurations along a mode (\kw{vib+gmod})} Displacements along the mode
+$m$ are drawn from a Gaussian distribution of width
+\begin{equation}
+ \langle x_m^2\rangle=\frac{1+e^{-\omega_m/\kT}}{2\omega_m\left(1-e^{-\omega_m/\kT}\right)},
+\end{equation}
+Eq.~(11) of Ref.~\cite{JPCB.109.7245} with $\hbar=m=1$. This part is in development and not
+tested.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Electric-field gradient\label{sec:EFG}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{NMR parameters}
 
 In solid-state NMR, the  quadrupolar interaction is  characterised by two parameters:
 $C_Q$ and $\eta_Q$ (respectively the quadrupolar coupling constant, and  the
@@ -91,26 +698,26 @@ quadrupolar asymmetry), which are both defined from the  three principal  compon
 of the diagonal  EFG tensor  ($\bf{V}$), by relations:
 \begin{equation}
   \label{eq:quad}
- C_Q=\frac{e|Q|}{h}|V_{zz}| ,\;\;\;\;\;\; \eta_Q=\frac{V_{yy}-V_{xx}}{V_{zz}}
+ C_Q=\frac{e|Q|}{h}|V_{zz}| ,\;\;\;\;\;\; \eta_Q=\frac{V_{xx}-V_{yy}}{V_{zz}}
 \end{equation}
 where $e$ is the elementary charge, $h$ is the Planck's constant, $Q$
 is the quadrupolar  moment and the principal components $V_{ii},\ (i=x,y,z)$ are sorted
-such that  $|V_{zz}|  \geqslant |V_{xx}| \geqslant |V_{yy}|$. 
+such that  $|V_{zz}| \geqslant |V_{yy}| \geqslant |V_{xx}|$. 
 We only consider the parameters $V_{zz}$ and $\eta_Q$ to report the principal
 components of the diagonal EFG tensor. Even if, NMR experiments at room temperature, are unable
-to determined the sign of the larger principal component~\cite{B-Abragam}, this sign property,
-which is explicitly available by DFT calculation, is important to characterise the distribution~\cite{VasconcelosPRB}
+to determine the sign of the larger principal component~\cite{B-Abragam}, this sign property,
+which is explicitly available by DFT calculation, is important to characterise the distribution~\cite{VasconcelosPRB}.
 
 In the general  case, the  zero trace  EFG tensor  is not
-diagonal,  and it  is  necessary to  defined  three others  parameters
+diagonal,  and it  is  necessary to  define  three other  parameters
 which  define the orientation  of the tensor in a fixed reference frame.
 Consequently, the EFG tensor is completely defined by five independent
 variables as expected by a symmetric second-rank tensor without trace.
-Following Czjzek at al.~\cite{PRB.23.2513}, we define five real parameters
+Following Czjzek et al.~\cite{PRB.23.2513}, we define five real parameters
 $U_i$ from the Cartesian components of the EFG tensor.
 \begin{equation}
   \label{eq:U_i}
-  U_1=v_{zz}/2, U_2=\frac{v_{xz}}{\sqrt{3}},U_3=\frac{v_{yz}}{\sqrt{3}},U_4=\frac{v_{xy}}{\sqrt{3}},U_5=\frac{(v_{xx}-v_{yy})}{2\sqrt{3}}  
+  U_1=\frac{v_{zz}}{2},\; U_2=\frac{v_{xz}}{\sqrt{3}},\; U_3=\frac{v_{yz}}{\sqrt{3}},\; U_4=\frac{v_{xy}}{\sqrt{3}},\; U_5=\frac{(v_{xx}-v_{yy})}{2\sqrt{3}}  
 \end{equation}
 The five-dimensional vector ${\bf{U}}=(U_1,\ldots,U_5)$ constitutes a random vector
 representative of the EFG tensor distribution of an amorphous solid in a fixed frame
@@ -118,1095 +725,123 @@ of reference for all the nuclei sites. To get access to the distribution of the 
 parameters $V_{zz}$ and $\eta_Q$, it is necessary to diagonalise the EFG tensor from
 site to site~\cite{JPCM.10.10715}.
 
+\subsection{Calculation}
 
-\subsubsection{EFG calculation: Implemented formulas}
-
-Consider a finite number $N$ of point charge particules, the EFG tensor
-($\bf{V}$) at the position $\rr_i$ of a particule $i$ due to the
-$N-1$ other point charges $q_j$ at distance $\rr_{ij}=\rr_i-\rr_j$.
+The EFG tensor at the position of the ion $i$ due to point charges is
 \begin{equation}
-V_{i,\alpha\beta} = - \sum_{j\ne i}^N q_j \bigg( \frac {3 r_{ij,\alpha} r_{ij,\beta} - r_{ij}^2\delta_{\alpha\beta} } {r_{ij}^5} \bigg )
+V_{i,\alpha\beta} = - \sum_{j\ne i} q_j
+ \frac {3 r_{ij,\alpha} r_{ij,\beta} - r_{ij}^2\delta_{\alpha\beta} } {r_{ij}^5}
 \label{eq:EFG}
 \end{equation}
-where  $\alpha$ end $\beta$ are the cartesian components, $\delta_{\alpha\beta}$
-is the Kronecker delta.
-In periodic boundaries conditions, a further summation is added to
-Eq.~\ref{eq:EFG} arising from the particules which belong to other cells.
-This method is called the direct summation. The EFG tensor by the direct
-summation technique is given by
-%\begin{widetext}
+where $\rr_{ij}=\rr_i-\rr_j$, and the sum runs also over the periodic images. It is
+calculated by an Ewald summation in the same routines as the energy
+(Sec.~\ref{sec:COUL}), with the contributions of the dipoles,
+$\mathbf{V}=\mathbf{V}^{dir}+\mathbf{V}^{rec}+\mathbf{V}^{self}$. With the notations of this section,
+\begin{align}
+V^{dir}_{i,\alpha\beta} &= \sum_{j\ne i}\left[-q_jT_{\alpha\beta}+\mu_{j,\gamma}T_{\alpha\beta\gamma}\right],\\
+V^{rec}_{i,\alpha\beta} &= \frac{4\pi}{V}\sum_{\kk\ne\zero} A_k\,k_\alpha k_\beta\,
+ \mathrm{Re}\left[e^{i\kk\cdot\rr_i}\rho^*(\kk)\right],\\
+V^{self}_{i,\alpha\beta} &= -\frac{4\alpha^3}{3\sqrt{\pi}}\,q_i\,\delta_{\alpha\beta}.
+\end{align}
+The dispersion of the results with $\alpha$ is a good test of the convergence of the
+two sums, which is slower than for the energy.
+
+The tensors are diagonalised with LAPACK and sorted as above. In \src{efg.f90} the
+components $U_i$, $V_{zz}$ and $\eta_Q$ of each ion are accumulated in normalised
+histograms, for all the ions and by type. With \kw{lefg\_vasp\_sign} the sign of the
+tensors is that of \textsc{vasp}.
+
+For a random tensor, the $U_i$ are independent Gaussian variables of the same
+width, and the distribution of the parameters is that of
+Czjzek~\cite{PRB.23.2513,JPCM.10.10715}. The extended model adds a constant tensor to the
+random one~\cite{VasconcelosPRB}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Structure\label{sec:struct}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Radial distribution functions\label{sec:GR}}
+The pairs are counted in bins of width $\Delta r$ (\src{radial\_distrib.f90}). The
+volume of the shell of centre $r$ is
+$v(r)=4\pi\left(r^2\Delta r+\Delta r^3/12\right)$ and
 \begin{equation}
-V^{DS}_{i,\alpha\beta} = - \sum_\nn^{n_{max}} \sideset{}{'}\sum^{N}_j \\ q_j\bigg(\frac{3 (r_{ij,\alpha}+n_\alpha) (r_{ij,\beta}+n_\beta) - |\rr_{ij}+\nn|^2\delta_{\alpha\beta} } { |\rr_{ij}+\nn|^5 } \bigg )
+ g_{ab}(r)=\frac{\langle V\rangle\;n_{ab}(r)}{N_{conf}\,v(r)\,N_aN_b},\qquad
+ n_b(r)=4\pi\rho_b\int_0^r g_{ab}(s)\,s^2ds ,
 \end{equation}
-%\end{widetext}
-where $\nn$ is an integer vector such $\nn=(n_x,n_y,n_z)L$, the prime indicates
-that the $j=i$ term is ommited when $\nn=\00$. In practice a further spherical
-radial cutoff $r^{cut}_{efg}$ is applied to the cubic cutoff $n_{max}$ which is set
-according to the ratio $r^{cut}_{efg}/L$.
+where $n_{ab}(r)$ is the number of pairs in the shell for the $N_{conf}$
+configurations and $\langle V\rangle$ the average volume. $n_b(r)$ is the mean number of
+ions $b$ around an ion $a$. For all the pairs, $N_aN_b$ is replaced by $N(N-1)$.
 
-%As the EFG scales as $r^{-3}$, the direct summation technique converge relatively
-%fast. For a typical configurations discussed in that paper, we oberved that the EFG
-%tensor converged within a spherical radius cutoff of 40 $[\sigma_{AA}]$,
-%which corresponds to $n_{max}=$~4.
+\subsection{First neighbours\label{sec:vois}}
+Three definitions of the first neighbours are available (\src{voisin.f90}). This module is
+still in construction.
+\begin{description}
+\item[\kw{fixed}] All the ions closer than a cut-off given for each pair of types.
+\item[\kw{sann}, \kw{sannsq}] The ``solid angle nearest neighbour'' algorithm of van Meel
+  \emph{et al.}~\cite{JCP.136.234107}, which has no parameter. The neighbours are sorted
+  by distance, and $m$ is increased from 3 as long as
+  \begin{equation}
+   R(m)=\frac{1}{m-2}\sum_{j=1}^{m}r_{ij}
+  \end{equation}
+  decreases. With \kw{sannsq} a second selection is made on the result. The candidates are taken within $0.75\,r_c$. The current version sums
+  $r_{ij}^2$ instead of $r_{ij}$: to be checked, see \src{src/TODO}.
+\item[\kw{voronoi}] The neighbours are the ions whose Voronoi polyhedra share a face. Adapted
+  from F.35 of Allen and Tildesley~\cite{B-ALLEN_TILDESLEY} to any cell. Beware of the
+  degenerate cases, as the simple cubic and fcc crystals, where more than four polyhedra
+  share a vertex.
+\end{description}
 
-The EFG tensor can be also obtained from an Ewald summation
-~\cite{ANDP:ANDP19213690304,B-ALLEN_TILDESLEY} like technique.
-The main advantage of this approach is the rapid convergence of
-the k-space summation compared to the direct summation only technique.
-%Ici on suit la notation de Nymand and Linse(en partie), mais les equations
-% correspondent aux equations implementees dans MDFF. 
-The EFG tensor of atom $i$ from the Ewald Sum $V^{ES}_{i,\alpha\beta}$ is
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Dynamics\label{sec:dyn}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+These quantities are accumulated during the simulation.
+
+\subsection{Mean square displacement (\src{msd.f90})}
+The displacements over long times do not need to be sampled as often as over the short
+ones. The samples, separated by $\Delta t$, are therefore organised in blocks: the block
+$b$ holds $n$ elements separated by $n^{b-1}\Delta t$.
+\begin{description}
+\item[\kw{otf\_frenkel}] Order-$n$ algorithm of Frenkel and Smit (algorithm 9 of
+  Ref.~\cite{B-FRENKEL_Smit}). The displacements are the sums of the velocities,
+  $\Delta\rr=\sum\vv\,\Delta t$. An element of the block $b$ is the sum of $n$
+  elements of the block $b-1$.
+\item[\kw{otf\_multwin}] Multiple-window algorithm of Dubbeldam
+  \emph{et al.}~\cite{MolSim.35.1084}. Each block stores its last $n$ positions,
+  and each new position is compared with all of them.
+\end{description}
+The diffusion coefficient is the slope at long time,
+$\langle|\Delta\rr|^2\rangle=6Dt$.
+
+\subsection{Velocity autocorrelation function (\src{vacf.f90})}
 \begin{equation}
-V^{ES}_{i,\alpha\beta} = V^{real}_{i,\alpha\beta} + V^{rec}_{i,\alpha\beta}
-\label{eq:EFG_ES}
+ Z(t)=\langle\vv(0)\cdot\vv(t)\rangle,\qquad D(t)=\frac13\int_0^tZ(s)\,ds .
 \end{equation}
-where $V^{real}_{i,\alpha\beta}$ is the real part contribution given by
-\begin{equation}
-V^{real}_{i,\alpha\beta} = - \sum^{N}_{j\ne i} q_j (3 r_{ij,\alpha}r_{ij,\beta} - r_{ij}^2\delta_{\alpha\beta} ) ( T_0 + T_1 + T_2 ) 
-\end{equation}
-with
-\begin{eqnarray}
-T_0&=& \frac{{\rm erfc}( \alpha r_{ij} )} {r_{ij}^5} \nonumber \\
-T_1&=& \frac{2 \alpha \exp(-\alpha^2 r_{ij}^2)}{\sqrt{\pi}r_{ij}^4}  \nonumber \\
-T_2&=& \frac{4 \alpha^3 \exp(-\alpha^2 r_{ij}^2)}{3\sqrt{\pi} r_{ij}^2};
-\end{eqnarray}
-and where $V^{rec}_{i,\alpha\beta}$ is the reciprocal contribution given by
-\begin{equation}
-V^{rec}_{i,\alpha\beta} = \frac{4\pi}{3V}\sum_{\kk\ne\00} A_k Re\Big[ \sum^N_j q_j e^{i\kk\cdot(\rr_i-\rr_j)} \Big] \Big( 3 k_\alpha k_\beta - k^2\delta_{\alpha\beta} \Big)
-\end{equation}
-with
-\begin{equation}
-A_k = \frac{\exp( - k^2 / 4\alpha^2 )}{k^2} 
-\end{equation}
-In practice, we calculate the charge density $\rho_N(\kk)$ defined in k-space by
-\begin{equation}
-\rho_N(\kk) = \sum^N_j q_j e^{i\kk\rr_j}
-\end{equation}
-only once at the beginning, and for each $i$ particule and k-point mesh
-we calculate $e^{i\kk\rr_i} \rho^*_N(\kk)$ where $*$ denotes the complex conjugate.
-The k-space summation runs over all k-points defined by the vector
-\begin{eqnarray}
-\kk=2\pi(n_x/L,n_y/L,n_z/L) \\
-{\rm with}\; |n_x|,|n_y|,|n_z| < n_{max}.
-\end{eqnarray}
-The convergence of the EFG obtained by the Ewald Summation technique
-depends on two main parameters, the Ewald screening parameter $\alpha$
-and on the k-space cut-off $k_{max}=2\pi n_{max}/L$.
+A new time origin is taken every \kw{it0} samples~\cite{B-FRENKEL_Smit}. The integral is
+calculated with the trapezoidal rule, and $D$ is the plateau of $D(t)$.
 
-In the direct summation procedure, there is no need to use the minimum
- image convention as all the neighbour cells are explicitely take into account.
-In the real part of the Ewald summation, however, the minimum image convention
-is used. the screening parameter $\alpha$ should choose such that that only particles
-in the primary box need to be considered when calculating the real space sum.
-This cutoff is then implictely set to half of the box size.
-
+\subsection{Multiple-tau correlator (\src{multi\_tau.f90})}
+Correlation functions on a logarithmic time scale, after Ram\'irez
+\emph{et al.}~\cite{JCP.133.154103}: the level $l$ correlates averages of the signal over
+$m^l$ samples. This module is not finished.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Radial distribution function\label{sec:GR}}
+\section{Miscellaneous\label{sec:misc}}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Verlet list\label{sec:vnlist}}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\paragraph{Block averages (\src{block\_average.f90})} Statistical errors of correlated data
+by the method of Flyvbjerg and Petersen~\cite{JCP.91.461}. Not tested.
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Units \label{sec:units}}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\paragraph{Compositions (\src{stochio.f90})} From the proportions $x_o$ of the oxides of a
+glass and a requested number of ions $N_t$, the numbers of oxide units are
+$\mathrm{int}(n\,x_o)$. $n$ is decreased from $N_t$ until the total number of ions is
+exactly $N_t$. The cell parameters are then calculated from the density.
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Miscellaneous \label{sec:misc}}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-\section{Usage}
-
-The main file (usually called control.F~\footnote{the .F extension permits to get nice colors with vim}) is read in input as :
-\begin{verbatim}
-mdff.x control.F
-\end{verbatim}
-
-\MDFF~reads configuration from different files, depending on the task :
-\begin{verbatim}
-POSFF : md
-TRAJFF : opt, efg
-ISCFF : vib
-\end{verbatim}
-
-\subsection{Main input : control.F}
-
-The input file is composed of different sections. 
-Each section is defined by  \&SECTIONNAME and \&END.
-Everything outside the sections is ignored.
-\\
-\\
-In \MDFF, three sections are always required :
-
-\begin{itemize}
-\item \&controltag ... \&end $\rightarrow$ General control parameters for calculation 
-\item \&mdtag ... \&end      $\rightarrow$ General Molecular dynamics parameters.
-\item \&fieldtag ... \&end   $\rightarrow$ Set the Force-Field.
-\end{itemize}
-
-see examples/ex0/control.F for the some minimum settings example
-Using this minimum settings the code runs with several default values.
-It correspond to a molecular dynamics trajectory of 10 unit of times of a fcc lennard-jones 
-crystal (256 atoms) at $\rho=$1.0 at $T=$1.0. In the next sextion we show the standard output of this minimum setting. 
+\paragraph{Sorting (\src{tools.f90})} Recursive merge sort, which also returns the
+permutation.
 
 \clearpage
-\subsection{Minimum setting: standard output}
-\begin{verbatim}
-                            \\|//                            
-                           -(o o)-                           
-========================oOO==(_)==OOo========================
-          ____    ____  ______   ________  ________  
-         |_   \  /   _||_   _ `.|_   __  ||_   __  | 
-           |   \/   |    | | `. \ | |_ \_|  | |_ \_| 
-           | |\  /| |    | |  | | |  _|     |  _|    
-          _| |_\/_| |_  _| |_.' /_| |_     _| |_     
-         |_____||_____||______.'|_____|   |_____|    
-
-=============================================================
-
-MOLECULAR DYNAMICS ...for fun                 
-mdff.r70  (build Mar 28 2014 12:40:00) parallel                                 
-filipe.manuel.vasconcelos@gmail.com  
-Running on  :    1 nodes                  
-by user     : filipe                        
-host        : IRAM-CE-004776
-date        : 2014/03/28    12:45:23
-
-CONTROL MODULE ... WELCOME
-
-calc        =  md                                                          
-lnmlj       =  T
-lbmhft      =  F
-lbmhftd     =  F
-lmorse      =  F
-lcoulomb    =  F
-lsurf       =  F
-lvnlist     =  T
-lstatic     =  T
-lreduced    =  F
-lrestart    =  F
-
-=============================================================
-
-reading configuration
-config from file POSFF
-found type information on POSFF : A  
-atomic positions in direct coordinates in POSFF
-
-=============================================================
-
-CONFIG MODULE ... WELCOME
-
-system                : CONFIG                                                      
-natm                  =             4000
-ntype                 =                1
-nA                    =             4000  100.00%
-
--------------------------------------------------------------
-direct     basis : 
--------------------------------------------------------------
-a_vector              =      15.4144      0.0000      0.0000
-b_vector              =       0.0000     15.4144      0.0000
-c_vector              =       0.0000      0.0000     15.4144
-cell param.           =      15.4144     15.4144     15.4144
-perpend. width        =      15.4144     15.4144     15.4144
-angles                =      90.0000     90.0000     90.0000
-volume                =    3662.4913
-
-
--------------------------------------------------------------
-reciprocal basis : 
--------------------------------------------------------------
-a*_vector             =       0.0649      0.0000      0.0000
-b*_vector             =       0.0000      0.0649      0.0000
-c*_vector             =       0.0000      0.0000      0.0649
-
-cell param.           =       0.0649      0.0649      0.0649
-perpend. width        =       0.0649      0.0649      0.0649
-angles                =      90.0000     90.0000     90.0000
-volume                =       1.0000
-
--------------------------------------------------------------
-
-density               =       1.0922
-
- long range correction (init)  -169.435784080640     
-=============================================================
-
-FIELD MODULE ... WELCOME
-
--------------------------------------------------------------
-point charges: 
--------------------------------------------------------------
-q   A                   =  0.000E+00
-quadA                   =  0.000E+00 mb
-total charge            =  0.000E+00
-second moment of charge =  0.000E+00
-
--------------------------------------------------------------
-static dipoles: 
--------------------------------------------------------------
-muA        =    0.00000   0.00000   0.00000
-
--------------------------------------------------------------
-lennard-jones           
--------------------------------------------------------------
-
-       eps    /    / sigma* \ q       / sigma*  \ p \
- V = ------- |  p | ------- |    - q | -------- |   |
-      q - p   \    \   r    /         \    r    /   /
-
-cutoff      =    6.00000
-truncation  = linear                                                      
-long range correction :       -169.435784081
-
-
--------------------------------------------------------------
-A  -A   interactions:
--------------------------------------------------------------
-sigma                                =   0.10000000E+01
-eps                                  =   0.10000000E+01
-q                                    =   0.12000000E+02
-p                                    =   0.60000000E+01
-shift correction (linear)            :   -0.00009
-
-
-=============================================================
-
-=============================================================
-
-MD MODULE ... WELCOME
-
-static  calculation ....boring                 
-number of steps                       =           10
-timestep                              =  0.00000E+00  ps
-time range                            =  0.00000E+00  ps
-temperature                           =      1.00000   K
-pressure                              =      0.00000 GPa
-print thermo  periodicity             =            1
-
-paralelisation - atoms decomposition
-rank =         0   atoms       1 to    4000 load :     4000
-=============================================================
-properties at t=0
-
-  Thermodynamic information 
-  ---------------------------------------------
-  step                  =         0
-  time                  =  0.00000000E+00
-  Ekin                  =  0.00000000E+00
-  Temp                  =  0.00000000E+00
-  Utot                  = -0.34102600E+05
-  U_vdw                 = -0.34102600E+05
-  U_coul                =  0.00000000E+00
-  Pressure              =  0.35716516E+04
-  Pvir_vdw              =  0.22292498E+02
-  Pvir_coul             =  0.00000000E+00
-  Pvir_tot              =  0.22292498E+02
-  volume                =  0.36624913E+04
-  a cell                =  0.15414361E+02
-  b cell                =  0.15414361E+02
-  c cell                =  0.15414361E+02
-  ---------------------------------------------
-  Etot                  = -0.34102600E+05
-  Htot                  = -0.34102600E+05
-
-stress tensor of initial configuration
-
-TAU_NONB
-  0.44584996E+02  0.34094247E-14  0.15735806E-14
-  0.34094247E-14  0.44584996E+02  0.64934485E-14
-  0.15735806E-14  0.64934485E-14  0.44584996E+02
-iso =   0.44584996E+02(  0.11146249E-01)
-
-
-TAU_TOTA
-  0.44584996E+02  0.34094247E-14  0.15735806E-14
-  0.34094247E-14  0.44584996E+02  0.64934485E-14
-  0.15735806E-14  0.64934485E-14  0.44584996E+02
-iso =   0.44584996E+02(  0.11146249E-01)
-
-
-starting main loop
-=============================================================
-=============================================================
-end of the main loop
-
-
-stress tensor of final configuration
-
-TAU_NONB
-  0.44584996E+02  0.34094247E-14  0.15735806E-14
-  0.34094247E-14  0.44584996E+02  0.64934485E-14
-  0.15735806E-14  0.64934485E-14  0.44584996E+02
-iso =   0.44584996E+02(  0.11146249E-01)
-
-
-TAU_TOTA
-  0.44584996E+02  0.34094247E-14  0.15735806E-14
-  0.34094247E-14  0.44584996E+02  0.64934485E-14
-  0.15735806E-14  0.64934485E-14  0.44584996E+02
-iso =   0.44584996E+02(  0.11146249E-01)
-
-=============================================================
-
-TIME MODULE ... WELCOME
-
--------------------------------------------------------------
-                           TOTAL :  cpu time     0.66
-                          kardir :  cpu time     0.00
-                          dirkar :  cpu time     0.00
-
--------------------------------------------------------------
-main subroutines:
--------------------------------------------------------------
-MD:
--------------------------------------------------------------
-             engforce_nmlj       :  cpu time     0.35
--------------------------------------------------------------
-=============================================================
-\end{verbatim}
-
-\subsection{Miniumim setting : Output files}
-For this minimum setting, the code generates 4 files:
-
-\begin{itemize}
-\item OSZIFF : thermodynamic parameters 
-\item TRAJFF : trajectory file (empty in this case) 
-\item CONTFF : final configuration
-\end{itemize}
-theses files and other output files are described in a following section.
-
-\newpage
-
-\subsection{Input file : Description}
-
-%###################################################################################################"
-%                                         CONTROLTAG
-%###################################################################################################"
-\subsubsection{\&controltag }
-
-Where : \verb?SUBROUTINE control_init? in \verb?control.f90?
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-2.5cm]{0cm}{5cm}
-\verb?calc?      & (CHARACTER)        & \newline \verb?'md'?  : molecular dynamics simulation (see section~\ref{sec:MD}) \newline
-
-                                        \verb?'opt'? : unconstrained optimization of configuation saved in TRAJFF file 
-					(see section~\ref{sec:OPT}) \newline
-
-					\verb?'vib'? : 'vib+fvib', 'vib+gmod', 'vib+band', 'vib+dos' : phonons related 
-					(see section~\ref{sec:VIB})\newline
-
-					\verb?'efg'? : Electric Field Gradient calculation from configuration in TRAJFF 
-					(see section~\ref{sec:EFG})\newline
-
-					\verb?'efg+acf?' : EFG auto-correlation function from EFGALL file 
-					(see section~\ref{sec:EFG})\newline
-
-					\verb?'gr'? : radial distribution function of configurations in TRAJFF
-					(see section~\ref{sec:GR}) \newline                                                 & \verb?'md'?   \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lnmlj?     & (LOGICAL)          &  switch on the binary mixture lennard-jones potential (see section~\ref{sec:BMLJ})  & \verb?.FALSE.?  \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lcoulomb?  & (LOGICAL)          &  switch on the coulombic potentials                                                 & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lmorse?    & (LOGICAL)          &  switch on morse potential (to be tested )                                          & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lbmhft?    & (LOGICAL)          &  switch on Born–Mayer–Huggins–Fumi–Tosi (BMHFT) potential                           & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lbmhftd?   & (LOGICAL)          &  switch on Born–Mayer–Huggins–Fumi–Tosi  with damping functions                     & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lvnlist?   & (LOGICAL)          &  use verlet neighbour list (see section~\ref{sec:vnlist})                           & \verb?.TRUE.?  \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?skindiff?  
-                 & (REAL)             &  verlet-list cutoff ( cutoff + skindiff )                                           & \verb?0.1?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lstatic?   & (LOGICAL)          &  static calculation                                                                 & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lcsvr?   & (LOGICAL)            &  switch on the stochastic velocity rescaling method by Bussi-Donadio-Parrinello     & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lmsd?      & (LOGICAL)          & calculate mean square displacment on the fly during the md (see \verb?&msdtag? )    & \verb?.FALSE? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lvacf?     & (LOGICAL)          & calculate velocity autocorrelation function on the fly during the md 
-                                        (see \verb?&vacftag? not the final version )                                        & \verb?.FALSE? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lsurf?     & (LOGICAL)          &  add "surface" contribution to electrostatic quantities (see \ref{sec:COUL})        & \verb?.FALSE.?  \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lreduced?  & (LOGICAL)          &  \newline reduced units and reduced the output quantities by the 
-                                         total number of particules \newline
-
-					 Units are discussed in section \ref{sec:units} \newline                            & \verb?.FALSE.? \\ 
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ltest?     & (LOGICAL)          &  get around the main code (for test purpose only)                                   & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lrestart?   & (LOGICAL)         &  restart calculation and consider previous positions and velocities                 & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?restart_data?  
-                 & (CHARACTER)        &  format of  \verb?POSFF? file : 'rvf' , 'rnn' , 'rnf' , 'rvn' \newline
-
-                                         \verb?'rnn'? : positions only                   (ion\_type + 3 columns) \newline 
-                                         \verb?'rnf'? : positions and forces             (ion\_type + 6 columns) \newline 
-                                         \verb?'rvn'? : positions and velocities         (ion\_type + 6 columns) \newline 
-                                         \verb?'rvf'? : positions, velocities and forces (ion\_type + 9 columns) 
-
-                                                                                                                            & \verb?'rnn'? \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?dgauss?    & (CHARACTER)        & \newline algorithm for gaussian distribution (no fondamental differences test purpose only) 
-                                        (see section~\ref{sec:misc}) \newline  
-
-                                        \verb?'boxmuller_basic'? : also known as the cartesian form  \newline
-
-					\verb?'boxmuller_polar'? : supposed to be faster than the basic method because it is 
-					simpler to compute.     \newline
-
-					\verb?'knuth'? : knuth algorithm cited by~\cite{B-ALLEN_TILDESLEY} \newline         & \verb?'boxmuller_basic'? \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?seed?      & (INTEGER)          & \newline seed of the random number generator (initial velocities, stochastic thermostats, ...). \newline
-                                        If present, the generator is initialized with this value and runs are reproducible
-                                        (same seed, same compiler, any number of MPI processes). \newline
-                                        If absent, the seed is taken from the system clock and changes at each run.         & absent (random) \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?longrange? & (CHARACTER)        & \newline algorithm for long-range interactions. It will be used for coulombic potential 
-                                        calculation and Electric-Field Gradient calculation, if both are set together. \newline
-
-					\verb?'direct'? : Direct summation (can be used for EFG but difficult to converge for columbic potential) \newline
-
-					\verb?'ewald'? : Ewald summation technique \newline                                 &  \verb?'ewald?'      \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?cutshortrange?    
-                 & (REAL)             &  real-space cut-off for short-range interactions  
-                                         [(lnmlj, lmorse, lbmhft, lmhftd )  & \verb?-?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?cutlongrange?     
-                 & (REAL)             &  real-space cut-off for long-range interactions ( lcoulomb )                        & \verb?-?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ltraj?     & (LOGICAL)          &  save trajectory (pos, vel, forces) during MD                                       & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?itraj_start?   
-                 & (INTEGER)          &  write trajectory from step \verb?itraj_start?                                      & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?itraj_period?  
-                 & (INTEGER)          &  write trajectory each \verb?itraj_period? steps                                    & \verb?10000? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?itraj_format?  
-                 & (INTEGER)          &  format of TRAJFF file ( = 0 BINARY, = 1 FORMATED )                                 & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?traj_data? & (CHARACTER)        &  type of data in TRAJFF (see \verb?restart_data?)                                   & \verb?'rnn'? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?iscff_data?& (CHARACTER)        &  type of data in ISCFF (see \verb?restart_data?)                                    & \verb?'rnn'? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?iscff_format? 
-                 & (INTEGER)          &  format of TRAJFF file ( = 0 BINARY, = 1 FORMATED )                                 & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?iefall_format? 
-                 & (INTEGER)          &  format of EFALL file ( = 0 BINARY, = 1 FORMATED )                                  & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?iefgall_format? 
-                 & (INTEGER)          &  format of EFGALL file ( = 0 BINARY, = 1 FORMATED )                                 & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?idipall_format? 
-                 & (INTEGER)          &  format of DIPFF file ( = 0 BINARY, = 1 FORMATED )                                  & \verb?1? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         MDTAG
-%###################################################################################################"
-\subsubsection{\&mdtag}
-
-Where : \verb?SUBROUTINE md_init? in \verb?md.f90?
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?integrator?& (CHARACTER)        &  \newline algorithm for dynamic integration (see section~\ref{sec:integrator}) \newline                   
-
-                                         \verb?'nve-vv'?    : NVE velocity-verlet \newline
-					  
-					 \verb?'nve-lf'?    : NVE leap-frog \newline
-					   
-				         \verb?'nve-be'?    : NVE beeman \newline
-
-					 \verb?'nve-lfq'?   : NVE leap-frog +  equilibration \newline                        
-
-					 \verb?'npe-vv'?    : NPE beredsen barostat \newline                        
-					 
-					 \verb?'nvt-and'?   : NVT Andersen \newline
-					 
-					 \verb?'nvt-nhc2'?  : NVT Nosé-Hoover two chains \newline
-
-					 \verb?'nvt-nhcn'?  : NVT Nosé-Hoover chains \newline
-
-					 \verb?'npt-nhcnp'? : NPT Martyna-Tuckerman-Tobias-Klein + Nosé-Hoover thermostat \newline 
-                                                                                                                            & \verb?'nve-vv'? \tabularnewline
-					 
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?setvel?    & (CHARACTER)        &  \newline velocity distribution \newline 
-                                        
-					 \verb?'MaxwBoltz'? : Maxwell-Boltzmann distribution \newline 
-
-					 \verb?'uniform'?   : Uniform distribution (test purpose) \newline                  & \verb?'MaxwBoltz'? \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?npas?      & (INTEGER)          &  total number of time steps                                                         & \verb?10?    \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nequil?    & (INTEGER)          &  total number of equilibration steps                                                & \verb?10? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nequil_period? 
-                 & (INTEGER)          &  equilibration period                                                               & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?annealing? & (REAL)             &  rescaling factor for annealing velocities                                          & \verb?1.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nprint?    & (INTEGER)          &  print thermo info to standard output (period)                                      & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?fprint?    & (INTEGER)          &  print thermo info to file OSZIFF (period)                                          & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?npropr?    & (INTEGER)          &  period to calculate on-the-fly properties (\verb?lmsd,lvacf?)                      & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?npropr_start?   
-                 & (INTEGER)          &  starting point to calculate on-the-fly properties (\verb?lmsd,lvacf?)              & \verb?0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?spas?      & (INTEGER)          &  save configuration each \verb?spas? steps in file CONTFF                           & \verb?1000? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?dt?        & (REAL)             &  time step for integration [ps]                                                     & \verb?0.001? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?temp?      & (REAL)             &  temperature [K]                                                                    & \verb?1.0?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?press?     & (REAL)             &  pressure [GPa]                                                                     & \verb?0.0?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?timesca_thermo? 
-                 & (REAL)             &  time scale of thermostat [ps]                                                      & \verb?NULL? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?timesca_baro?   
-                 & (REAL)             &   time scale of barostat [ps]                                                       & \verb?NULL? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?taucsvr?   & (REAL)             &  characteristic time in Stochastic velocity rescale method by 
-                                         Bussi-Donadio-Parrinello (see \verb?&controltag lcsvr?)                            & \verb?-? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nuandersen?     
-                 & (REAL)             &  characteristic frequency in andersen thermostat (obsolete)                         & \verb?NULL? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?tauTberendsen?  
-                 & (REAL)             &  characteristic time in berendsen thermostat [ps] 
-                                         (simple rescale if tauberendsen = dt )                                             & \verb?dt? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?tauPberendsen?  
-                 & (REAL)             &  characteristic time in berendsen barostat [ps]
-                                         (simple rescale if tauberendsen = dt )                                             & \verb?dt? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nhc_n?     & (INTEGER)          &  Nose-Hoover Chain : number of chains (extended variable)                           & \verb?4? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nhc_yosh_order? 
-                 & (INTEGER)          &  Nose-Hoover Chain : order of the yoshida integrator 
-                                         $(2n+1)$ \, from $n=~$0 to 4                                  & \verb?3? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nhc_mults?      
-                 & (INTEGER)          &  Nose-Hoover Chain : number of multiple timesteps                                   & \verb?2? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         FIELDTAG
-%###################################################################################################"
-
-\subsubsection{\&fieldtag}
-
-Where : \verb?SUBROUTINE field_init? in \verb?field.f90?
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lKA?       &  (LOGICAL)         & use the Kob-Andersen model for BMLJ (see \S \ref{sec:KA})                           & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ctrunc?    &  (CHARACTER)       & \newline truncation and shift of the potential \newline 
-
-                                                    \verb?'notrunc'? : no shift of the truncation \newline 
-                                                    \verb?'linear'?  : linear correction (potential 
-                                                                       discontinuity at $r=r_{cut}$) \newline 
-                   			            \verb?'quadratic'?: quadratic correction ( potential and force 
-                                                    discontinuity at $r=r_{cut}$) \newline                                  & \verb?'notrunc'? \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?symmetric_pot?         
-                 & (LOGICAL)          &  make all potentials symmetric ( default .true. but who knows ?) \newline  
-	                                   only the upper triangle in matrices in needed                                    & \verb?.TRUE.? \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?mass(X)?   &  (REAL)            & mass of the particule type with X = 1 , 2 \ldots \verb?ntype? [a.m.u]               & \verb?1.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?quad_efg(X)? 
-                 &  (REAL)            & quadrupolar moment of nucleus for NMR interaction for type $X$ with $X=~$1,2 \ldots \verb?ntype? [mb]     
-                                                                                                                            & \verb?1.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-                 &                    & if \verb?lcoulomb=.TRUE.? & \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?doefield?         
-                 & (LOGICAL)          &  calculate electric field (internaly switch on for self-consistent calculation  $\ge$ dipole) 
-                                                                                                                            & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?doefg?         
-                 & (LOGICAL)          &  calculate electric field gradient (internaly switch on for self-consistent calculation $\ge$ quadrupole)     
-                                                                                                                            & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?qch(X)?    &  (REAL)            & charge of the particule type with X = 1 , 2 \ldots \verb?ntype? [e]                 & \verb?0.0?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?dip(X,3)?  &  (REAL)            & static dipole on particule of type $X$ with $X=$~1 , 2 \ldots \verb?ntype? [e\AA]   & \verb?0.0?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?quad(X,3,3)?
-                 &  (REAL)            & static quadrupole on particule of type $X$ with $X=$~1 , 2 \ldots \verb?ntype? [e\AA$^2$]  
-	                                                                                                                    & \verb?0.0?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ncelldirect?           
-                 &  (INTEGER)         & \newline number of neighboring cells in the direct summation 
-                                         (total number of cells $=ncelldirect^3$ \newline 
-
-                                          for \verb?lcoulomb=.TRUE.? and \verb?longrange='direct'?  \newline                  
-					  
-					  not efficient for coulombic quantities $<$ electric field gradient order          & \verb?2? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?kES(3)?    &  (INTEGER)         & \newline number of kpoints in the reciprocal contribution of the Ewald summation
-                                         (total number of cells $=ncellewald^3$ \newline                                      
-					 
-					 for \verb?lcoulomb=.TRUE.? and \verb?longrange='ewald'?  \newline                  & \verb?10 10 10? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?alphaES?   &  (REAL)            & Ewald screening parameter                                                           & \verb?1.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lautoES?   & (LOGICAL)          & auto-determination of Ewald parameter (\verb?kES?, \verb?alphaES?) 
-                                        from \verb?epsw? (accuracy) and \verb?cutlongrange? ( accuracy )                    & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?epsw?      &  (REAL)            & targeted error in the ewald summation (see \ref{sec:COUL} $\epsilon_\omega$) 
-                                                                                                                            & \verb?1.0? \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-                 &                    & if \verb?lnmlj=.TRUE.?                                                              & \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?epslj(X,Y)?& (REAL)             & depth of the potential well of the Lennard jones potential 
-                                        with X,Y = 1 , 2 \ldots \verb?ntype? [eV]                                           & \verb?1.0? \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?sigmalj(X,Y)?          
-                 & (REAL)             & finite distance at which the inter-particle potential is zero with 
-                                          X,Y = 1 , 2 \ldots \verb?ntype? [\AA]                                             & \verb?1.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?qlj(X,Y)?  & (REAL)             & exponent of the repulsive part with X,Y = 1 , 2 \ldots \verb?ntype?                 & \verb?12? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?plj(X,Y)?  & (REAL)             & exponent of the attractive part with X,Y = 1 , 2 \ldots \verb?ntype?                & \verb?6? \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-                 &                    & if \verb?lbmhft=.TRUE.? or \verb?lbmhftd=.TRUE.?                                    & \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?Abmhftd(X,Y)?          
-                 & (REAL)             & parameter of the Born-Mayer-Huggins potential 
-                                        with X,Y = 1 , 2 \ldots \verb?ntype? [eV]                                           & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?Bbmhftd(X,Y)?          
-                 & (REAL)             & parameter of the Born-Mayer-Huggins potential 
-                                        with X,Y = 1 , 2 \ldots \verb?ntype? [\AA$^1$]                                      & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?Cbmhftd(X,Y)?          
-                 & (REAL)             & parameter of the Born-Mayer-Huggins potential
-                                        with X,Y = 1 , 2 \ldots \verb?ntype? [eV\AA$^6$]                                    & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?Dbmhftd(X,Y)?          
-                 & (REAL)             & parameter of the Born-Mayer-Huggins potential
-                                        with X,Y = 1 , 2 \ldots \verb?ntype? [eV\AA$^8$]                                    & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?BDbmhftd(X,Y)?         
-                 & (REAL)             &  damping terms of dispersion contribution only \verb?lbmhftd=.TRUE.?                & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?D24bmhft(X,Y)?         
-                 & (REAL)             & short-range repulsive wall $D_{24}/r^{24}$ added to the potential
-                                        with X,Y = 1 , 2 \ldots \verb?ntype? [eV\AA$^{24}$] (CHIK)                        & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lsmooth_bmhft?         
-                 & (LOGICAL)          & shift and smooth the potential at \verb?cutshortrange? ($r_c$) :
-                                        $V_s(r) = (V(r)-V(r_c)) \exp(-\gamma^2/(r-r_c)^2)$ (CHIK)                         & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?gamma2_bmhft?          
-                 & (REAL)             & $\gamma^2$ of the smoothing function [\AA$^2$]                                     & \verb?0.05? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-                 &                    & when \verb?cutshortrange? is larger than half the smallest perpendicular width
-                                        of the cell, the bmhft(d) sum runs over the periodic images (no Verlet list)        & \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-                 &                    & for polarizabilities                                                                &  \\
-
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?algo_pol?  & (CHARACTER)        & \verb?'scf'? : self-consistent determination of induced field from polarizabilities
-                                        \verb?'cg'? :  dev. stage                                                           & \verb?.FALSE.?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ldip_polar(X)? 
-                 & (LOGICAL)          & switch (dipole) polarizabilities for ion X= 1 , 2 \ldots \verb?ntype?               & \verb?.FALSE.?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lquad_polar(X)? 
-                 & (LOGICAL)          & switch (quadrupole) polarizabilities for ion X= 1 , 2 \ldots \verb?ntype?           & \verb?.FALSE.?\\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?poldip(X,3,3)?
-                 & (REAL)             & dipole-dipole polarizability tensor for type X=1 , 2 \ldots \verb?ntype?            & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?polquad(X,3,3,3)?
-                 & (REAL)             & quadrupole-quadrupole polarizability tensor for type X=1 , 2 \ldots \verb?ntype?    & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?poldip_iso(X)?
-                 & (REAL)             & dipole-dipole polarizability isotropic part only for type X=1 , 2 \ldots \verb?ntype?            
-                                                                                                                            & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?polquad_iso(X)?
-                 & (REAL)             & quadrupole-quadrupole polarizability tensor for type X=1 , 2 \ldots \verb?ntype?    & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ldip_damp(X,3,3)?      
-                 & (LOGICAL)          & switch on damping function on dipole for type X=1 , 2 \ldots \verb?ntype? (see \ref{sec:pola})         
-                                                                                                                            & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?dip_pol_damp_b(X,3,3)?     
-                 & (REAL)             & $b$ parameter of damping function on dipole for type X=1 , 2 \ldots \verb?ntype? (see \ref{sec:pola})
-                                                                                                                            & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?dip_pol_damp_c(X,3,3)?     
-                 & (REAL)             & $c$ parameter of damping function on dipole for type X=1 , 2 \ldots \verb?ntype? (see \ref{sec:pola})
-                                                                                                                            & \verb?0.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?dip_pol_damp_k(X,3,3)?     
-                 & (INTEGER)          & $k$ parameter of damping function on dipole for type X=1 , 2 \ldots \verb?ntype? (see \ref{sec:pola})
-                                                                                                                            & \verb?4? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         OPTTAG
-%###################################################################################################"
-\subsubsection{\&opttag}
-
-Where : \verb?SUBROUTINE opt_init? in \verb?opt.f90?
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?optalgo?   & (CHARACTER)        & \newline choose unconstrained optimization algorithm \newline 
-
-                                        \verb?'sastry'? : Linear minimisation via cubic extrapolation of potential 
-					Original author S. Sastry JNCASR \newline
-
-					\verb?'lbfgs'? : Limited memory BFGS method for large scale optimisation
-					Author: J. Nocedal~\addref  \newline 
-					 
-					\verb?'m1qn3'? : M1QN3, Version 3.3, October 2009
-					Authors: Jean Charles Gilbert, Claude Lemarechal, INRIA.~\addref \newline            & \verb?sastry? \tabularnewline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ncopt?     & (INTEGER)          & number of configurations in TRAJFF                                                   & \verb?0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nskipopt?  & (INTEGER)          & number of configurations skipped in the beginning of TRAJFF                          & \verb?0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nmaxopt?   & (INTEGER)          & number of configurations to be optimize                                              & \verb?1? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         VIBTAG
-%###################################################################################################"
-\subsubsection{\&vibtag}
-
-Where : \verb?SUBROUTINE vib_init? in \verb?vib.f90?
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lwrite_vectff? 
-                 & (LOGICAL)          & write the vector field (i.e eigenvectors) in VECTFF file                            & \verb?.FALSE.?  \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ncvib?     & (INTEGER)          & number of configurations in ISCFF to be analysed                                    & \verb?0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ngconf?    & (INTEGER)          & number of configurations generated with \verb?calc='vib+gmod'?                      & \verb?0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?imod?      & (INTEGER)          & if \verb?calc='vib+gmod'? generate the mode \verb?imod?                             & \verb?4? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nkphon?    & (INTEGER)          & number of kpoint between ks and kf used when calc = 'vib+band'                      & \verb?NULL? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?resdos?    & (REAL)             & resolution in vibrational density of states distribution [\AA]                      & \verb?1.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?omegamax?  & (REAL)             & maximum value in dos                                                                & \verb?100.0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ksx,ksy,ksz?  
-                 & (REAL)             & first kpoint                                                                        & \verb?NULL? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?kfx,kfy,kfz?  
-                 & (REAL)             & last kpoint                                                                         & \verb?NULL? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         EFGTAG
-%###################################################################################################"
-
-\subsubsection{\&efgtag}
-
-Where : \verb?SUBROUTINE efg_init? in \verb?efg.f90?
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lefgprintall?    
-                 & (LOGICAL)          &  whether or not we want to print all the efg for each atoms and 
-                                               configurations in file EFGALL                                                & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?lefg_it_contrib? 
-                 & (LOGICAL)          & if one wants to get the contribution to EFG separated in types 
-                                              (only \verb?'direct'? and test purpose)                                       & \verb?.FALSE.? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ncefg?     & (INTEGER)          & number of configurations read in TRAJFF for EFG calculation ( \verb?calc='efg'? )   & \verb?0? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ntcor?     & (INTEGER)          & maximum number of steps for the efg auto-correlation function( \verb?calc='efg+acf'?)
-                                                                                                                            & \verb?10? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?resvzz?    & (REAL)             & resolution in $V_{zz}$ distribution                                                 & \verb?0.1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?reseta?    & (REAL)             & resolution in $\eta_Q$ distribution                                                 & \verb?0.1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?resu?      & (REAL)             & resolution in $U_i$ ditribution                                                     & \verb?0.1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?vzzmin?    & (REAL)             & minimum value of $V_{zz}$ distribution which is then between [vzzmin, -vzzmin]      & \verb?-4.0? \\ 
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?umin?      & (REAL)             & minimum value of umin distribution which is then between [umin, -umin]              & \verb?-4.0? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         MSDTAG
-%###################################################################################################"
-
-\subsubsection{\&msdtag}
-
-Where : \verb?SUBROUTINE msd_init? in \verb?msd.f90?
-BE CAREFUL !!! NOT HEAVELY TESTED !
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nblock?    & (INTEGER)          & ???????? I forgot ;)                                                                & \verb?10? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?ibmax?     &  (INTEGER)         & ???????? I forgot ;)                                                                & \verb?20? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?tdifmax?   & (REAL)             & ???????? I forgot ;)                                                                & \verb?100.0? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         GRTAG
-%###################################################################################################"
-
-\subsubsection{\&grtag}
-
-Where : \verb?SUBROUTINE control_init? in \verb?radial_distribution.f90?
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nc?        & (INTEGER)          & number of configurations to read in TRAJFF                                          & \verb?0? \\
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?nskip?     & (INTEGER)          & number of configurations skipped in the beginning of TRAJFF                         & \verb?0? \\
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?resg?      & (REAL)             & resolution in the radial distribution function                                      & \verb?0.1? \\
-\hline
-\hline
-\end{longtable}
-
-%###################################################################################################"
-%                                         VACFTAG
-%###################################################################################################"
-\subsubsection{\&vacftag}
-
-Where : \verb?SUBROUTINE vacf_init? in \verb?vacf.f90?
-BE CAREFUL
-\newline
-
-\begin{longtable}{l|c|m{8cm}|m{2cm}}
-\hline
-\hline
-Parameter        &  Type              &          Short Description                                                          & Default value \\
-\hline
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?it0?       & (INTEGER)          & ???????? I forgot ;)                                                                & \verb?1? \\
-\hline
-\rule[-0.75cm]{0cm}{1.5cm}
-\verb?tdifmax?   & (REAL)             & ???????? I forgot ;)                                                                & \verb?100.0? \\ 
-\hline
-\hline
-\end{longtable}
-
-\subsubsection{\&stochiotag }
-\subsubsection{\&vois1tag }
-\subsubsection{\&rmctag }
-
-%###################################################################################################"
-%                                         OUTFILE DESCRIPTION
-%###################################################################################################"
-\section{Output files description}
-
+\bibliographystyle{unsrt}
 \bibliography{mdff}
-\bibliographystyle{amsplain}
 
 \end{document}

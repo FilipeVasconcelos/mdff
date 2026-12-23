@@ -10,8 +10,10 @@ Documentation
 -------------
 
 [Mots-clés, unités, valeurs par défaut et fichiers](https://filipevasconcelos.github.io/mdff/)
-(sources dans le dossier `docs/`). Elle remplace `doc/mdff.tex`, dont une partie des
-mots-clés a changé de nom.
+(sources dans le dossier `docs/`).
+
+Algorithmes tels qu'ils sont programmés, avec leurs références : `doc/mdff.tex`
+(`cd doc ; pdflatex mdff ; bibtex mdff ; pdflatex mdff ; pdflatex mdff`).
 
 Installation des dépendances (Ubuntu / Debian)
 ----------------------------------------------
