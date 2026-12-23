@@ -69,3 +69,6 @@ ex26: fcc copper, Morse potential (Girifalco and Weizer 1959) : lattice paramete
 
 ex27: amorphous silica, at 2.20 g/cm3 or at P = 0 (648 ions, CHIK potential) : quench of the liquid from 4000 K
       to 300 K, g(r), coordination, U(T) and P(T) (same as mdff23 ex27)
+
+ex28: surface term of the Ewald sum (lsurf) : NaCl sublattice oscillation in a conducting
+      medium (tin foil) and in vacuum (same as mdff23 ex28)
