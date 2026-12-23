@@ -102,3 +102,8 @@ examples/ex12/plot_gr
 # ex22 run outputs (reference data are in config/dft)
 /examples/ex22/md/
 /examples/ex22/dft/
+
+# ex27 run outputs
+/examples/ex27/run_*/
+/examples/ex27/silica.png
+/examples/ex27/plot.gnu

@@ -1,0 +1,141 @@
+#!/bin/bash
+# =====================================================
+# Example 27 : amorphous silica at 2.20 g/cm3, melt-quench with the CHIK potential
+# (same example as mdff23 examples/ex27)
+# =====================================================
+description="Example 27: amorphous silica, 2.20 g/cm3 (648 ions, CHIK)\nquench of the liquid from 4000 K to 300 K, structure of the glass"
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+launch=${LAUNCH-mpirun -np 4}   # LAUNCH="" : serial
+show=false                      # true: also open the figure in a gnuplot window
+rates="100"                     # quench rates (K/ps), ex. "100 30 10" ; the time goes as 1/rate
+thigh=4000                      # config/POSFF is a liquid equilibrated at this temperature (K)
+tlow=300                        # temperature of the glass (K)
+dtemp=50                        # temperature step of the quench (K)
+tglass=10                       # run at tlow after the quench (ps)
+dt=0.0016                       # time step (ps), as in the control file
+seed=12345
+ext=F
+# =====================================================
+# outputs:
+#   run_<rate>/quench.dat   : T(K) <T>(K) <U>(eV/SiO2) <P>(GPa) for each step of the quench
+#   run_<rate>/glass/       : glass at tlow, CONTFF (final configuration), GRTFF g(r), NRTFF n(r)
+#   silica.png              : g(r), n(r), U(T) and P(T)
+#   summary printed at the end (distances, coordination, energy, pressure)
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+# md <temperature> <time (ps)> <period of the trajectory (steps)> : run in the current directory
+md () {
+    np=$(awk -v t=$2 -v d=${dt} 'BEGIN{printf "%d", t/d+0.5}')
+    iseed=$((iseed+1))
+    period=$3
+    [ ${period} -eq 0 ] && period=$((np+1))
+    sed -e "s/@TEMP@/$1.0/" -e "s/@NPAS@/${np}/g" -e "s/@TPRINT@/${period}/" -e "s/@SEED@/${iseed}/" \
+        ${rootexample}/config/control_md.${ext} > control_md.${ext}
+    rm -f CONTFF
+    ${launch} ${exe} control_md.${ext} > stdout 2>&1
+    if [ ! -s CONTFF ] || grep -qi nan OSZIFF || grep -q ERROR stdout
+    then
+        echo "mdff failed at $1 K : see ${PWD}/stdout"
+        exit 1
+    fi
+}
+# averages of the second half of OSZIFF (2 lines per step)
+average () {
+    awk -v T=$1 '$1 ~ /^[0-9]+$/ && NF>5 {k++; if (k%2) {n++; u[n]=$5} else {t[n]=$2; p[n]=$3}}
+         END {for (i=int(n/2)+1;i<=n;i++) {st+=t[i]; su+=u[i]; sp+=p[i]; m++}
+              printf "%6d %10.1f %12.5f %10.4f\n", T, st/m, su/m/216, sp/m}' OSZIFF
+}
+for rate in ${rates}
+do
+    echo "quench at ${rate} K/ps : ${thigh} K -> ${tlow} K"
+    rm -rf run_${rate}
+    mkdir -p run_${rate}/quench run_${rate}/glass
+    iseed=${seed}
+    tstep=$(awk -v d=${dtemp} -v r=${rate} 'BEGIN{print d/r}')
+    echo "# T(K)   <T>(K)   <U>(eV/SiO2)   <P>(GPa)" > run_${rate}/quench.dat
+    cp config/POSFF run_${rate}/quench/POSFF
+    cd run_${rate}/quench
+    for ((T=thigh; T>=tlow; T-=dtemp))
+    do
+        md ${T} ${tstep} 0
+        average ${T} >> ../quench.dat
+        cp CONTFF POSFF
+    done
+    cp CONTFF ../glass/POSFF
+    cd ../glass
+    md ${tlow} ${tglass} 30
+    average ${tlow} > glass.dat
+    # g(r) and n(r) from TRAJFF (first line of each configuration : number of ions)
+    nconf=$(awk 'NF==1 && $1==648' TRAJFF | wc -l)
+    sed "s/@NCONF@/${nconf}/" ${rootexample}/config/control_gr.${ext} > control_gr.${ext}
+    ${exe} control_gr.${ext} > stdout_gr 2>&1
+    if [ ! -s GRTFF ]
+    then
+        echo "g(r) failed : see ${PWD}/stdout_gr"
+        exit 1
+    fi
+    cd ${rootexample}
+done
+echo "----------------------------------------"
+# mean distance of the first shell, weighted by r^2 g(r) : column, rmin, rmax
+shell () { awk -v c=$1 -v a=$2 -v b=$3 '$1>a && $1<b {w=$1*$1*$c; s+=w; sr+=w*$1} END {printf "%.3f", sr/s}' $4; }
+printf "%-12s %8s %8s %8s %8s %10s %12s %8s\n" "rate (K/ps)" Si-O O-O Si-Si "n(Si-O)" "Si-O-Si" "U(eV/SiO2)" "P(GPa)"
+for rate in ${rates}
+do
+    d=run_${rate}/glass
+    oo=$(shell 3 2.2 3.0 ${d}/GRTFF); sio=$(shell 4 1.4 2.0 ${d}/GRTFF); sisi=$(shell 5 2.7 3.5 ${d}/GRTFF)
+    # NRTFF : number of Si around an O, times 2 = number of O around a Si
+    cn=$(awk '$1 ~ /^[0-9]/ && $1<2.21 {n=$4} END {printf "%.3f", 2*n}' ${d}/NRTFF)
+    # angle of the isosceles triangle Si-O-Si
+    ang=$(awk -v a=${sisi} -v b=${sio} 'BEGIN {s=a/(2*b); printf "%.0f", 2*atan2(s,sqrt(1-s*s))*180/3.14159265}')
+    printf "%-12s %8s %8s %8s %8s %10s %12s %8s\n" ${rate} ${sio} ${oo} ${sisi} ${cn} ${ang} $(awk '{print $3, $4}' ${d}/glass.dat)
+done
+printf "%-12s %8s %8s %8s %8s %10s\n" experiment 1.609 2.63 3.08 "~4" "148-152"
+echo "----------------------------------------"
+echo "what to look at (see README) :"
+echo "  tetrahedral network : 4 O around each Si, n(r) has a flat plateau after the Si-O peak"
+echo "  P is small and negative in the glass (0 to -2 GPa, depends on the glass) : 2.20 g/cm3 is the density of silica glass"
+echo "  a slower quench gives a glass of lower energy, with nearly the same structure"
+
+if command -v gnuplot > /dev/null
+then
+cat > plot.gnu << eof
+set termoption noenhanced
+set format y "%g"
+set multiplot layout 2,2 title "Example 27 : amorphous silica, 2.20 g/cm3 (CHIK, 648 ions)"
+rate = word("${rates}",words("${rates}"))
+dir = 'run_'.rate.'/glass/'
+set key top right
+set xlabel "r (A)"
+set xrange [1:8]
+set yrange [0:8]
+set ylabel "g(r) at ${tlow} K, ".rate." K/ps"
+set arrow 1 from 1.609, graph 0 to 1.609, graph 1 nohead dt 2 lc 0
+set arrow 2 from 2.63, graph 0 to 2.63, graph 1 nohead dt 2 lc 0
+set arrow 3 from 3.08, graph 0 to 3.08, graph 1 nohead dt 2 lc 0
+p dir.'GRTFF' u 1:4 w l lw 2 title "Si-O", '' u 1:3 w l lw 2 title "O-O", '' u 1:5 w l lw 2 title "Si-Si", NaN w l lc 0 dt 2 title "experiment"
+unset arrow
+set key top left
+set xrange [1:4]
+set yrange [0:10]
+set ylabel "running coordination number"
+p dir.'NRTFF' u 1:(2*\$4) w l lw 2 title "O around Si", '' u 1:3 w l lw 2 title "O around O", '' u 1:5 w l lw 2 title "Si around Si", 4 w l lc 0 dt 2 notitle
+set xrange [*:*]
+set yrange [*:*]
+set xlabel "T (K)"
+set ylabel "U (eV/SiO2)"
+p for [r in "${rates}"] 'run_'.r.'/quench.dat' u 1:3 w l lw 2 title r." K/ps"
+set ylabel "P (GPa)"
+p for [r in "${rates}"] 'run_'.r.'/quench.dat' u 1:4 w l lw 2 title r." K/ps", 0 w l lc 0 dt 2 notitle
+unset multiplot
+eof
+    gnuplot -e "set terminal pngcairo size 1200,900; set output 'silica.png'" plot.gnu && echo "figure : silica.png"
+    if [ "${show}" = true ]
+    then
+        gnuplot -persist plot.gnu
+    fi
+else
+    echo "gnuplot not found : data are in run_<rate>/"
+fi

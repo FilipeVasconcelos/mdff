@@ -1,0 +1,52 @@
+Example 27: amorphous silica at 2.20 g/cm3, melt-quench with the CHIK potential
+
+648 ions (216 SiO2), box 21.397 A : the density of silica glass, 2.20 g/cm3 (fixed volume).
+CHIK rigid ion potential : A. Carre, J. Horbach, S. Ispas, W. Kob, EPL 82, 17001 (2008),
+with the r^-24 wall and the smoothed cut-off at 6.5 A. Ewald sum, dt = 1.6 fs.
+
+config/POSFF is a liquid equilibrated at 4000 K (20 ps). The run script :
+  1. cools it from 4000 K to 300 K by steps of 50 K (nve-vv + CSVR thermostat, taucsvr = 0.2 ps).
+     The time per step gives the quench rate : 0.5 ps for 100 K/ps. New velocities are
+     drawn at the beginning of each step.
+  2. runs the glass at 300 K for 10 ps
+  3. computes g(r) and the running coordination number n(r) (calc = 'gr')
+
+Keywords : lbmhft, lsmooth_bmhft, gamma2_bmhft, D24bmhft (CHIK), lcsvr, taucsvr, nequil
+
+Outputs :
+  run_<rate>/quench.dat   : T  <T>(K)  <U>(eV/SiO2)  <P>(GPa) for each step of the quench
+  run_<rate>/glass/CONTFF : the glass
+  run_<rate>/glass/GRTFF, NRTFF : g(r), n(r)
+  silica.png              : g(r), n(r), U(T), P(T)
+  a summary printed at the end of ./run : mean distances of the first shells, number of O
+  around a Si, Si-O-Si angle (from the mean Si-O and Si-Si distances), U and P
+
+What to look at :
+  - tetrahedral network : 4.00 O around each Si, flat plateau of n(r) after the Si-O peak
+  - distances 1 to 2 % larger than in experiments
+  - 2.20 g/cm3 is close to the equilibrium density of the CHIK glass : P is small and
+    negative at 300 K (0 to -2 GPa, it changes from one glass to another)
+  - rates="100 30 10" in run : a slower quench gives a lower energy, with nearly the same structure
+
+Reference results (mdff, mean of two independent glasses for each rate, 10 ps at 300 K) :
+  rate (K/ps)   U (eV/SiO2)  P (GPa)  Si-O    O-O     Si-Si (A)  Si-O-Si (deg)  Si with 4 O
+  100           -40.406      -0.5     1.633   2.664   3.118      147            100 %
+  30            -40.467      -0.1     1.631   2.660   3.121      149            99.8 %
+  10            -40.485      -0.5     1.632   2.661   3.129      149            99.9 %
+  experiment                 0        1.609   2.63    3.08       148-152
+(here Si-O-Si is the mean of the angles measured in the configurations.
+ Experiment : values quoted in arXiv:cond-mat/0212215 and arXiv:2403.10632)
+
+Time : about 5 min at 100 K/ps on 4 cores, 10 times more at 10 K/ps.
+The two codes follow the same trajectory from the same positions and velocities ; here the
+velocities are random, so the glasses differ and the averages agree within their scatter.
+
+same example as mdff23 examples/ex27
+
+more details in config/ :
+control_md.F   (template : @TEMP@, @NPAS@, @TPRINT@, @SEED@ are filled by run)
+control_gr.F
+POSFF
+
+execute :
+./run   (executable : MDFF_EXE=/path/to/mdff.x ./run ; LAUNCH="mpirun -np 8" or LAUNCH="" for serial)
