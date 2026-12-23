@@ -102,8 +102,9 @@ set title "O-O";  plot for [c in codes] c."/GRTFF" u 1:3 w l lw 2 lc rgb col(c)
 set title "Si-Si"; plot for [c in codes] c."/GRTFF" u 1:5 w l lw 2 lc rgb col(c)
 unset multiplot
 eof
-# U and H are drawn relative to their first value: U differs between codes by a constant
-# (Ewald conventions); H relative to its value at the first step after t = 0
+# U and H are drawn relative to their first value: U differs slightly between codes
+# (CP2K adds a G=0 term for the induced dipoles, see ex12.ipynb);
+# H relative to its value at the first step after t = 0
 for c in ${plots}
 do
     awk 'NR==FNR { if (FNR==1) u0=$4; if (!h && $1>0) { h0=$3; h=1 }; next }
@@ -130,5 +131,5 @@ do
                printf "%-6s %9.1f %7.3f %13.4f %8.2f %16.2f %8.2f A %8.2f A %10.2f\n", c, t/k, st/(t/k), u/k, p/k, slope, g[1], g[2], nsio }' \
          ${code}/thermo.dat
 done
-echo "(<U> differs between codes by a constant from the Ewald conventions; both runs start"
+echo "(CP2K adds a G=0 term for the induced dipoles, see ex12.ipynb; both runs start"
 echo " from the same configuration but diverge after a few hundred steps: compare averages and g(r))"
