@@ -632,7 +632,7 @@ SUBROUTINE moment_from_WFc ( mu )
   real(kind=dp), intent ( out )  :: mu ( 3 , natm ) 
 
   ! local
-  integer :: it, jt , ia , ja , icount , k , jb , je , jwfc , ia_last
+  integer :: it, jt , ia , ja , icount , k , jb , je , jwfc
   integer, dimension ( : ) , allocatable :: cwfc
   TYPE( verlet_list ) :: verlet_wfc
   real(kind=dp) :: rijsq, cutsq
@@ -676,6 +676,9 @@ SUBROUTINE moment_from_WFc ( mu )
   icount = 1
   do ia = 1 , natm 
     it = itype ( ia )
+    ! first centre of ion ia in the list (an empty range for the centres
+    ! themselves : the dipole of an ion placed before a centre type was zero)
+    verlet_wfc%point( ia ) = icount
     ! loop only on non wannier-centres
     if ( lwfc ( it ) .lt. 0 )  cycle
       rxi = rx ( ia )
@@ -701,7 +704,6 @@ SUBROUTINE moment_from_WFc ( mu )
             icount = icount+1
             k = k + 1
             verlet_wfc%list( icount - 1 ) = ja
-            ia_last = ia
 #ifdef debug_wfc
           WRITE ( stdout ,'(a4,i4,a4,i4,2e17.8)') atype(ia),ia,atype(ja),ja,SQRT(rijsq),rcut_wfc
           WRITE ( stdout ,'(a,5e17.8)')          'distance ',rxij,ryij,rzij,SQRT(rijsq),rcut_wfc
@@ -709,9 +711,8 @@ SUBROUTINE moment_from_WFc ( mu )
           endif
 
       enddo
-      verlet_wfc%point( ia ) = icount-k
   enddo
-  verlet_wfc%point ( ia_last + 1 ) = icount
+  verlet_wfc%point ( natm + 1 ) = icount
 
 
   ! ===========================================

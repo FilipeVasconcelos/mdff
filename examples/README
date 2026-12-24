@@ -85,3 +85,6 @@ ex31: normal modes of argon : vibrational free energy of the inherent structures
 
 ex32: polarizable ion model, TiO2 anatase : number of iterations of the algorithms
       for the induced dipoles (algo_moment_from_pola) in a short dynamics (same as mdff23 ex32)
+
+ex33: SiO2 liquid : dipoles of the oxygens from the Wannier centres of a CP2K calculation
+      (lwfc) compared with the induced dipoles of the PIM (same as mdff23 ex33)

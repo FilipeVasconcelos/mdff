@@ -905,6 +905,15 @@
   defaut: ".false."
   role: "Écrit le champ électrique de chaque ion dans EFALL. Demande [[doefield]]."
   exemples: [ex04]
+- id: lwrite_dip
+  nom: lwrite_dip
+  theme: coulomb
+  groupe: champ
+  section: fieldtag
+  type: logique
+  defaut: ".false."
+  role: "Écrit le dipôle total de chaque ion (statique, induit et Wannier) dans DIPFF à la fin du calcul ([[calc]] = 'md')."
+  exemples: [ex33]
 
 # ------------------------------------------------------------------ pim
 - id: ldip_polar
@@ -1096,6 +1105,8 @@
     - {v: "0", d: "ion sans centre de Wannier"}
     - {v: "n > 0", d: "ion entouré de n centres de Wannier"}
     - {v: "-1", d: "ce type est celui des centres de Wannier eux-mêmes"}
+  note: "Le dipôle d'un ion est μ = −2e Σ (r<sub>w</sub> − r<sub>ion</sub>) sur ses centres. Les centres doivent avoir une charge nulle ([[qch]] = 0) et n'interagissent pas ; ils n'apparaissent pas dans NMRFF ni EFGALL."
+  exemples: [ex33]
 - id: rcut_wfc
   nom: rcut_wfc
   theme: pim
@@ -1113,7 +1124,8 @@
   section: pimtag
   type: logique
   defaut: ".true."
-  role: "Calcule les dipôles des ions à partir des centres de Wannier ([[lwfc]])."
+  role: "Ajoute les dipôles des centres de Wannier ([[lwfc]]) aux dipôles des ions pour l'énergie, les forces et les champs. Avec `.false.`, ils sont seulement calculés (et écrits si [[lwrite_dip_wfc]])."
+  exemples: [ex33]
 - id: lwrite_dip_wfc
   nom: lwrite_dip_wfc
   theme: pim
@@ -1122,6 +1134,7 @@
   type: logique
   defaut: ".false."
   role: "Écrit ces dipôles dans le fichier DIPWFC."
+  exemples: [ex33]
 
 # ------------------------------------------------------------------ optimisation
 - id: optalgo

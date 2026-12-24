@@ -56,6 +56,7 @@ O    0.40   -0.44   -0.36
 | OPTFF | chemin de minimisation | [[opt_traj]] |
 | EFALL | champ électrique sur chaque ion | [[lwrite_ef]] |
 | DIPWFC | dipôles des centres de Wannier | [[lwrite_dip_wfc]] |
+| DIPFF | dipôles totaux des ions | [[lwrite_dip]] |
 | EFGALL | tenseurs du gradient de champ | [[doefg]], [[lwrite_efg]] |
 | NMRFF | composantes principales et asymétrie du gradient de champ | [[doefg]], [[lwrite_efg]] |
 | DTVZZFF, DTETAFF, DTIBUFF | distributions du gradient de champ | [[lefg_stat]] |

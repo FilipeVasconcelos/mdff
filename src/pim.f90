@@ -282,6 +282,7 @@ END SUBROUTINE pim_check_tag
 SUBROUTINE pim_init
 
   USE config,                   ONLY :  ntype
+  USE coulomb,                  ONLY :  task_coul, qch
 !  USE control,                  ONLY :  calc , lnmlj , lcoulomb , lmorse , longrange, lnon_bonded
 
   implicit none
@@ -340,6 +341,13 @@ SUBROUTINE pim_init
    enddo
    ldamp = .false.
    if ( any ( ldip_damping )  )  ldamp = .true.
+
+   ! dipoles from Wannier centres : charge-dipole and dipole-dipole tasks
+   ! (they were left out of the energy, forces and fields)
+   if ( any ( lwfc ( 1 : ntype ) .gt. 0 ) .and. ldip_wfc ) then
+     if ( any ( qch .ne. 0.0_dp ) ) task_coul(2) = .true.
+     task_coul(3) = .true.
+   endif
 
    if ( .not. linduced ) return
 
@@ -414,211 +422,6 @@ SUBROUTINE pim_print_info ( kunit )
 
 END SUBROUTINE pim_print_info
 
-
-! *********************** SUBROUTINE moment_from_WFc ***************************
-!
-!  This routines evaluates the dipole moment induced by Wannier centers (Wfc).
-!  the listing of Wfc is done as for the verlet list
-!
-! description :
-!           wfc_point         : array of size natm+1
-!                               gives the starting and finishing index of array
-!                               list for a given atom i
-!                               jbegin = point(i)  jend = point(i+1) - 1
-!           wfc_list          : index list of neighboring atoms
-!
-!  how to use it :
-!                          do ia = 1, natm
-!                            jbegin = wfc_point(i)
-!                            jend = wfc_point(i+1) - 1
-!                            do jvnl = jbegin , jend
-!                              ja = wfc_list ( jvnl )
-!                              then ia en ja are neighboors
-!                            enddo
-!                          enddo
-!
-! [out] mu : electric dipole
-!
-! author : FMV
-!
-! date : January 2013
-!
-! ******************************************************************************
-SUBROUTINE moment_from_WFc ( mu )
-
-  USE constants,                ONLY :  Debye_unit
-  USE config,                   ONLY :  verlet_list , natm , ntype , itype , atype , simu_cell , rx , ry , rz 
-  USE cell,                     ONLY :  kardir , dirkar 
-  USE io,                       ONLY :  kunit_DIPWFC
-
-  implicit none
-
-  ! global
-  real(kind=dp), intent ( out )  :: mu ( 3 , natm ) 
-
-  ! local
-  integer :: it, jt , ia , ja , icount , k , jb , je , jwfc , ia_last
-  integer, dimension ( : ) , allocatable :: cwfc
-  TYPE( verlet_list ) :: verlet_wfc
-  real(kind=dp) :: rijsq, cutsq
-  real(kind=dp) :: rxi , ryi , rzi
-  real(kind=dp) :: rxij , ryij , rzij
-  real(kind=dp) :: sxij , syij , szij
-  real(kind=dp) :: dmu
-  logical          :: lwannier 
-
-  ! ==========================================================================
-  !  quick return 
-  !  Is there any Wannier center ? if yes lwannier = .TRUE.
-  !  redondant : cette condition est egalement evalué avant ( fast anyway )
-  ! ==========================================================================
-  lwannier = .false.
-  do it = 1 , ntype
-    if ( lwfc ( it ) .gt. 0 ) lwannier = .true.
-  enddo
-  if ( .not. lwannier ) then
-    return
-  endif
-
-#ifdef debug_wfc
-  WRITE ( stdout , '(a)' ) 'debug : in moment_from_WFs'
-#endif
-
-  cutsq = rcut_wfc * rcut_wfc
-  mu = 0.0_dp
-
-  allocate( verlet_wfc%list ( natm * 250 ) , verlet_wfc%point(  natm + 1 ) )
-  allocate ( cwfc ( natm ) )
-  cwfc = 0
-  verlet_wfc%list  = 0
-  verlet_wfc%point = 0
-
-  ! ======================================
-  !         cartesian to direct 
-  ! ======================================
-  CALL kardir ( natm , rx , ry , rz , simu_cell%B )
-
-  icount = 1
-  do ia = 1 , natm 
-    it = itype ( ia )
-    ! loop only on non wannier-centres
-    if ( lwfc ( it ) .lt. 0 )  cycle
-      rxi = rx ( ia )
-      ryi = ry ( ia )
-      rzi = rz ( ia )
-      k = 0    
-      do ja = 1 , natm
-        jt = itype (ja) 
-        ! check distance to wannier-centres only
-        if ( lwfc ( jt ) .ge. 0 ) cycle 
-          rxij  = rxi - rx ( ja )
-          ryij  = ryi - ry ( ja )
-          rzij  = rzi - rz ( ja )
-          sxij  = rxij - nint ( rxij )
-          syij  = ryij - nint ( ryij )
-          szij  = rzij - nint ( rzij )
-          rxij  = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-          ryij  = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-          rzij  = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-          rijsq = rxij * rxij + ryij * ryij + rzij * rzij
-          if ( rijsq .lt. cutsq ) then
-            cwfc ( ia ) = cwfc ( ia ) + 1
-            icount = icount+1
-            k = k + 1
-            verlet_wfc%list( icount - 1 ) = ja
-            ia_last = ia
-#ifdef debug_wfc
-          WRITE ( stdout ,'(a4,i4,a4,i4,2e17.8)') atype(ia),ia,atype(ja),ja,SQRT(rijsq),rcut_wfc
-          WRITE ( stdout ,'(a,5e17.8)')          'distance ',rxij,ryij,rzij,SQRT(rijsq),rcut_wfc
-#endif
-          endif
-
-      enddo
-      verlet_wfc%point( ia ) = icount-k
-  enddo
-  verlet_wfc%point ( ia_last + 1 ) = icount
-
-
-  ! ===========================================
-  !  check if some wannier centers is missing
-  ! ===========================================
-  do ia = 1 , natm
-    it = itype ( ia ) 
-    if ( ( lwfc(it) .gt. 0 ) .and. ( cwfc ( ia ) .ne. lwfc ( it ) ) ) then
-      WRITE ( * ,* ) 'ERROR in moment_from_WFc : wannier center is missing for atom ',ia , cwfc ( ia ) , lwfc ( it ) 
-      STOP 
-    endif
-  enddo
-
-  ! =============================================
-  !  compute dipole moments from Wannier centers
-  ! =============================================
-  do ia = 1 , natm
-    it = itype ( ia ) 
-    jb = verlet_wfc%point ( ia )
-    je = verlet_wfc%point ( ia + 1 ) - 1
-    if ( lwfc ( it ) .lt. 0 ) cycle
-      rxi = rx ( ia )
-      ryi = ry ( ia )
-      rzi = rz ( ia )
-      jb = verlet_wfc%point ( ia )
-      je = verlet_wfc%point ( ia + 1 ) - 1
-      do jwfc = jb , je
-        ja = verlet_wfc%list( jwfc )
-        rxij  = rx ( ja ) - rxi
-        ryij  = ry ( ja ) - ryi
-        rzij  = rz ( ja ) - rzi
-        sxij  = rxij - nint ( rxij )
-        syij  = ryij - nint ( ryij )
-        szij  = rzij - nint ( rzij )
-        rxij  = sxij * simu_cell%A(1,1) + syij * simu_cell%A(1,2) + szij * simu_cell%A(1,3)
-        ryij  = sxij * simu_cell%A(2,1) + syij * simu_cell%A(2,2) + szij * simu_cell%A(2,3)
-        rzij  = sxij * simu_cell%A(3,1) + syij * simu_cell%A(3,2) + szij * simu_cell%A(3,3)
-        mu ( 1 , ia ) = mu ( 1 , ia ) + rxij 
-        mu ( 2 , ia ) = mu ( 2 , ia ) + ryij
-        mu ( 3 , ia ) = mu ( 3 , ia ) + rzij
-      enddo
-  enddo
-
-  ! charges of WFC
-  mu = -2.0_dp * mu 
-
-  if ( ionode .and. lwrite_dip_wfc ) then 
-    OPEN ( UNIT = kunit_DIPWFC , FILE='DIPWFC' )     
-    do ia= 1 , natm
-      it = itype ( ia ) 
-      if ( lwfc ( it ) .lt. 0 ) cycle
-      WRITE ( kunit_DIPWFC , '(a,3e16.8)' ) atype( ia ) , mu ( 1 , ia ) , mu ( 2 , ia ) , mu ( 3 , ia )  
-    enddo
-    CLOSE ( kunit_DIPWFC ) 
-  endif
-
-  ! see constants.f90
-  ! Debye_unit = 2.54174618782479816355_dp / bohr
-
-  if ( ionode ) then
-    WRITE ( stdout , '(a)' ) 'Dipoles from WFCs'
-    WRITE ( stdout , '(a)' ) 'atom         |mu| [D]      |mu| [eA]'
-    do ia = 1 , natm 
-      it = itype ( ia )  
-      if ( lwfc ( it ) .lt. 0 ) cycle
-      dmu = mu ( 1 , ia ) * mu ( 1 , ia ) + mu ( 2 , ia ) * mu ( 2 , ia ) + mu ( 3 , ia ) *  mu ( 3 , ia )
-      dmu = SQRT ( dmu ) 
-      WRITE ( stdout , '(a,4x,2e16.8)' ) atype(ia), dmu * Debye_unit, dmu 
-    enddo 
-  endif
-
-  deallocate ( verlet_wfc%list , verlet_wfc%point )
-  deallocate ( cwfc ) 
-
-  ! ======================================
-  !         direct to cartesian
-  ! ======================================
-  CALL dirkar ( natm , rx , ry , rz , simu_cell%A )
-
-  return
-
-END SUBROUTINE moment_from_WFc
 
 END MODULE pim 
 ! ===== fmV =====
