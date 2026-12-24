@@ -119,7 +119,7 @@ SUBROUTINE gen_tab_period
   tabper(32)%elename='Ge'
   tabper(32)%numoxyd=4
   tabper(32)%valence=4
-  tabper(32)%massele=72.92_dp
+  tabper(32)%massele=72.630_dp
   ! # 33
   ! # 34
   ! # 35

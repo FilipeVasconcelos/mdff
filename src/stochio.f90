@@ -185,16 +185,17 @@ SUBROUTINE stochio_oxydes_calc
   !  check if the number of ions 
   !  requested is large enough
   ! ================================ 
+  ! at least one formula unit of each oxyde of the composition
   minel=0
   do iox=1,noxyde
-    if ( oxydes(iox)%relcon .eq. 0.0_dp ) then
+    if ( oxydes(iox)%relcon .ne. 0.0_dp ) then
       do j=1,2
         minel = minel + oxydes(iox)%nel_ox(j)
       enddo
     endif
   enddo
   if ( minel .gt. target_nions ) then 
-    WRITE ( stdout , '(a,2f24.16)' ) 'ERROR target_nions too small : ',target_nions, minel
+    WRITE ( stdout , '(a,2i8)' ) 'ERROR target_nions too small : ',target_nions, minel
     STOP
   endif
 

@@ -876,6 +876,11 @@ glass and a requested number of ions $N_t$, the numbers of oxide units are
 $\mathrm{int}(n\,x_o)$. $n$ is decreased from $N_t$ until the total number of ions is
 exactly $N_t$. The cell parameters are then calculated from the density.
 
+\paragraph{Distances (\src{tools.f90})} With \kw{calc}~=~\kw{dist}, the distances between
+the ions of POSFF (minimum image) are histogrammed in bins of 0.01~\AA\ (DISTFF, each pair
+counted once) and the smallest one is printed. The program stops if two ions are closer
+than $10^{-3}$~\AA.
+
 \paragraph{Sorting (\src{tools.f90})} Recursive merge sort, which also returns the
 permutation.
 

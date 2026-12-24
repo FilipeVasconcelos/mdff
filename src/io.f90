@@ -157,6 +157,8 @@ MODULE io
 
   ! minimisation path ( opttag : opt_traj )
   integer, PARAMETER :: kunit_OPTFF     = 320
+  ! distances histogram ( calc = 'dist' )
+  integer, PARAMETER :: kunit_DISTFF    = 330
 
   integer, PARAMETER :: kunit_conf_proc = 400
   integer, dimension(:) , allocatable :: kunit_bak_proc

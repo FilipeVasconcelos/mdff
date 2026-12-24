@@ -36,7 +36,7 @@
     - {v: "'efg'", d: "[gradients de champ électrique](rmn.html) des configurations de TRAJFF"}
     - {v: "'gr'", d: "[fonctions de distribution radiale](analyse.html) de TRAJFF"}
     - {v: "'vois1'", d: "[premiers voisins](analyse.html) dans TRAJFF"}
-    - {v: "'dist'", d: "distances entre les atomes de POSFF"}
+    - {v: "'dist'", d: "distances entre les atomes de POSFF : la plus courte, et leur histogramme (pas de 0,01 Å) dans DISTFF"}
     - {v: "'stochio'", d: "[composition](stochio.html) d'un système à partir de sa stœchiométrie"}
   note: "`'efg+acf'` et `'rmc'` sont acceptés mais ne calculent rien."
   exemples: [ex24, ex25, ex27]
