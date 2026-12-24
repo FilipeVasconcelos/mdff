@@ -72,3 +72,6 @@ ex27: amorphous silica, at 2.20 g/cm3 or at P = 0 (648 ions, CHIK potential) : q
 
 ex28: surface term of the Ewald sum (lsurf) : NaCl sublattice oscillation in a conducting
       medium (tin foil) and in vacuum (same as mdff23 ex28)
+
+ex29: electric field gradients along a trajectory (calc = 'efg') : molten NaCl,
+      distributions of vzz, eta and of the Czjzek components (same as mdff23 ex29)
