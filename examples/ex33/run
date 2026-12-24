@@ -1,0 +1,69 @@
+#!/bin/bash
+# ==========================================================================
+# Example 33 : dipoles from the centres of maximally localised Wannier
+#              functions (lwfc) compared with the induced dipoles of the
+#              polarizable ion model (PIM of ex12 / ex22).
+# config/wannier.xyz : one configuration of liquid SiO2 (102 ions, 2500 K)
+# with the 272 Wannier centres of a CP2K PBE calculation (ex22 data).
+#   1) static run with lwfc : DIPWFC, mu_O = -2 e sum_w (r_w - r_O)
+#   2) static PIM run on the ions only : DIPFF
+#   -> dipoles.dat (O : DFT and PIM components), summary, dipoles.png
+# (same example as mdff23 examples/ex33)
+# ==========================================================================
+export OMPI_ALLOW_RUN_AS_ROOT=${OMPI_ALLOW_RUN_AS_ROOT:-1}
+export OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=${OMPI_ALLOW_RUN_AS_ROOT_CONFIRM:-1}
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+L=10.6605   # cubic cell of the configuration (A)
+
+# POSFF from the xyz file : ions sorted by type, O, Si then X (centres)
+mkposff () {  # $1 = with or without the centres
+awk -v L=${L} -v wfc=$1 'NR>2 && NF>=4 { n[$1]++ ; l[$1,n[$1]]=$0 }
+     END { nt = (wfc=="yes") ? 3 : 2 ; split("O Si X",t," ")
+           tot=0 ; for (k=1;k<=nt;k++) tot+=n[t[k]]
+           print tot ; print "SiO2_2500K_wannier"
+           printf "%f 0.0 0.0\n0.0 %f 0.0\n0.0 0.0 %f\n", L, L, L
+           print nt ; s="" ; c="" ; for (k=1;k<=nt;k++) { s=s" "t[k] ; c=c" "n[t[k]] } ; print s ; print c
+           print "Cartesian"
+           for (k=1;k<=nt;k++) for (i=1;i<=n[t[k]];i++) print l[t[k],i] }' ${rootexample}/config/wannier.xyz
+}
+
+run () {  # $1 = directory, $2 = control file, $3 = with or without the centres
+    rm -rf $1 ; mkdir $1 ; cd $1
+    mkposff $3 > POSFF
+    ${exe} ${rootexample}/config/$2 > stdout 2>&1 || { echo "mdff failed in $1" ; exit 1 ; }
+    cd ..
+}
+echo "running run_wfc" ; run run_wfc control_wfc.F yes
+echo "running run_pim" ; run run_pim control_pim.F no
+
+# O dipoles : DFT (DIPWFC, one line per ion, centres excluded) and PIM (DIPFF)
+awk '$1=="O" { print $2, $3, $4 }' run_wfc/DIPWFC > dft.tmp
+awk '($1=="O" || $2=="O") && NF==5 { print $3, $4, $5 }' run_pim/DIPFF > pim.tmp
+paste dft.tmp pim.tmp | awk 'BEGIN{print "# O dipoles (e A) : DFT (Wannier) mux muy muz , PIM mux muy muz"} {print}' > dipoles.dat
+rm -f dft.tmp pim.tmp
+echo "----------------------------------------"
+awk '!/^#/ { n++ ; d=sqrt($1^2+$2^2+$3^2) ; p=sqrt($4^2+$5^2+$6^2) ; sd+=d ; sp+=p
+             for (k=1;k<=3;k++) { x=$k ; y=$(k+3) ; sx+=x ; sy+=y ; sxx+=x*x ; syy+=y*y ; sxy+=x*y ; e2+=(x-y)^2 } }
+     END { m=3*n ; r=(sxy-sx*sy/m)/sqrt((sxx-sx*sx/m)*(syy-sy*sy/m))
+           printf "%d oxygens\n", n
+           printf "  <|mu|> DFT (Wannier) = %.4f e A   ( %.3f D )\n", sd/n, sd/n*4.80320
+           printf "  <|mu|> PIM           = %.4f e A   ( %.3f D )\n", sp/n, sp/n*4.80320
+           printf "  correlation of the components r = %.3f , rms difference = %.4f e A\n", r, sqrt(e2/m)
+           printf "  chi_D = sum |mu_PIM - mu_DFT|^2 / sum |mu_DFT|^2 = %.3f\n", e2/sxx }' dipoles.dat
+echo "----------------------------------------"
+echo "what to look at (see README) : the PIM dipoles follow the DFT ones (r close to 1),"
+echo "with a scatter that measures what the fit of ex22 minimises (chi_D)"
+if command -v gnuplot > /dev/null ; then
+cat > plot.gnu <<'GNU'
+set terminal pngcairo size 600,600
+set output 'dipoles.png'
+set xlabel 'DFT (Wannier) dipole component (e A)'
+set ylabel 'PIM dipole component (e A)'
+set size square
+set key top left
+f(x)=x
+plot 'dipoles.dat' u 1:4 w p pt 7 ps 0.7 t 'x', '' u 2:5 w p pt 7 ps 0.7 t 'y', '' u 3:6 w p pt 7 ps 0.7 t 'z', f(x) w l lc rgb 'black' t ''
+GNU
+gnuplot plot.gnu && echo "figure : dipoles.png"
+fi

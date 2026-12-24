@@ -1,0 +1,35 @@
+Example 33 : dipoles from Wannier centres (lwfc) and induced dipoles of the PIM
+================================================================================
+
+config/wannier.xyz : one configuration of liquid SiO2 (68 O, 34 Si, cubic cell
+L = 10.6605 A, 2500 K) with the 272 centres of the maximally localised Wannier
+functions of a CP2K PBE calculation (configuration conf_T2500_L1.00_f1 of ex22).
+Si carries no valence electron of its own : the 4 doubly occupied Wannier
+functions are around each oxygen.
+
+1) run_wfc (config/control_wfc.F) : the centres are read as a third type X,
+   lwfc(1) = 4, lwfc(2) = 0, lwfc(3) = -1 (pimtag),
+   rcut_wfc = 0.71 A. Each oxygen gets
+        mu_O = -2 e sum_w ( r_w - r_O )
+   (DIPWFC). The run stops if an oxygen does not have its 4 centres.
+2) run_pim (config/control_pim.F) : the ions only, with the polarizable ion
+   model of ex12 / ex22 (alpha_O = 1.5915 A^3, Tang-Toennies damping O<-O and
+   O<-Si, BMHFTD) ; total dipoles in DIPFF (lwrite_dip).
+
+Run :
+  ./run   (the executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
+  -> dipoles.dat : DFT and PIM components of the 68 oxygen dipoles (e A)
+     summary : mean |mu|, correlation of the components, rms difference,
+     chi_D = sum |mu_PIM - mu_DFT|^2 / sum |mu_DFT|^2
+     dipoles.png : PIM against DFT components (gnuplot)
+
+What to look at :
+  - the dipoles of the oxygens in the liquid are large (about 2.4 D) ; the PIM
+    reproduces them closely (r about 0.99, chi_D about 0.02), with slightly
+    smaller dipoles on average.
+  - chi_D is the dipole part of the cost function minimised by the fit of ex22.
+  - with ldip_wfc (default), the Wannier dipoles also enter the electrostatic
+    energy, forces and fields of run_wfc (the centres themselves have no charge
+    and no interaction).
+
+same example as mdff23 examples/ex33

@@ -610,8 +610,10 @@ $i$ is
 \begin{equation}
  \muv_i=-2e\sum_{w\in i}(\rr_w-\rr_i),
 \end{equation}
-where the sum runs over the centres near the ion. The calculation stops if their
-number is not the expected one.
+where the sum runs over the centres within \kw{rcut\_wfc} of the ion. The type of the
+centres has $\kw{lwfc}=-1$ and no charge; an ion of a type with $\kw{lwfc}=n>0$ must have
+exactly $n$ centres, otherwise the calculation stops. With \kw{ldip\_wfc} these dipoles are
+added to the static and induced ones, and enter the energy, the forces and the fields.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Optimisation\label{sec:OPT}}
