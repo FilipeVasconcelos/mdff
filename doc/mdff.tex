@@ -806,7 +806,8 @@ ions $b$ around an ion $a$. For all the pairs, $N_aN_b$ is replaced by $N(N-1)$.
 Three definitions of the first neighbours are available (\src{voisin.f90}). This module is
 still in construction.
 \begin{description}
-\item[\kw{fixed}] All the ions closer than a cut-off given for each pair of types.
+\item[\kw{fixed}] All the ions closer than a cut-off given for each pair of types
+  (\kw{cutvois1}, made symmetric).
 \item[\kw{sann}, \kw{sannsq}] The ``solid angle nearest neighbour'' algorithm of van Meel
   \emph{et al.}~\cite{JCP.136.234107}, which has no parameter. The neighbours are sorted
   by distance, and $m$ is increased from 3 as long as
@@ -822,6 +823,12 @@ still in construction.
   degenerate cases, as the simple cubic and fcc crystals, where more than four polyhedra
   share a vertex.
 \end{description}
+For each configuration and each ion, VOIS1FF gives the number of neighbours $N_b$ and the
+number of neighbours of each type. DTNBFF gives $P(N_b)$, the fraction of the ions (of each
+type) that have $N_b$ neighbours, averaged over the configurations. The calculation stops
+if an ion has more than \kw{nbmax} neighbours. Each ion is also written with its
+neighbours, as a cluster in the POSFF format, in the file \texttt{fort.100NN}, where
+\texttt{NN}$\,-\,1$ is its number of neighbours.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Dynamics\label{sec:dyn}}

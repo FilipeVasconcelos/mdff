@@ -1599,6 +1599,7 @@
     - {v: "'sann'", d: "rayon propre à chaque atome, à partir de l'angle solide (SANN)"}
     - {v: "'sannsq'", d: "seconds voisins par la même méthode, inachevé : rien n'est écrit dans VOIS1FF ni DTNBFF"}
     - {v: "'voronoi'", d: "cellules de Voronoï"}
+  exemples: [ex30]
 - id: nconf_vois1
   nom: nconf
   theme: analyse
@@ -1607,6 +1608,7 @@
   type: entier
   defaut: "0, à donner"
   role: "Nombre de configurations à lire dans TRAJFF."
+  exemples: [ex30]
 - id: cutvois1
   nom: cutvois1
   theme: analyse
@@ -1616,15 +1618,17 @@
   defaut: "0"
   forme: "cutvois1(i,j) = r"
   unite: "Å"
-  role: "Distance maximale entre voisins de types i et j, avec [[vois1algo]] = 'fixed'."
+  role: "Distance maximale entre voisins de types i et j, avec [[vois1algo]] = 'fixed'. Il suffit de donner cutvois1(i,j) ou cutvois1(j,i)."
+  exemples: [ex30]
 - id: nbmax
   nom: nbmax
   theme: analyse
   groupe: vois1
   section: vois1tag
   type: entier
-  defaut: "aucun, à donner"
-  role: "Nombre maximal de voisins dans la distribution DTNBFF."
+  defaut: "20"
+  role: "Nombre maximal de voisins dans la distribution DTNBFF. Le calcul s'arrête si un ion en a davantage."
+  exemples: [ex30]
 
 # ------------------------------------------------------------------ stochio
 - id: typedef

@@ -1,0 +1,97 @@
+#!/bin/bash
+# =====================================================
+# Example 30 : first neighbours along a trajectory (calc = 'vois1')
+# molten NaCl (216 rigid ions, 1500 K) :
+#   run_md    : MD, 20 configurations written in TRAJFF
+#   run_gr    : g(r) and running coordination numbers n(r) (GRTFF, NRTFF)
+#   run_fixed : neighbours = Na-Cl pairs closer than 4.0 A (first minimum of g_NaCl)
+#   run_sann  : solid angle nearest neighbours (SANN), van Meel et al. 2012, no parameter
+# (same example as mdff23 examples/ex30)
+# =====================================================
+description="Example 30: first neighbours along a trajectory (calc = 'vois1')\nmolten NaCl, fixed distance and SANN"
+rootexample=${PWD}
+exe=${MDFF_EXE:-mdff.x}
+show=false                      # true: also open the figure in a gnuplot window
+rcut=4.0                        # A, Na-Cl cut-off of run_fixed (config/control_fixed.F)
+# =====================================================
+# outputs:
+#   run_md/OSZIFF, TRAJFF
+#   run_gr/GRTFF, NRTFF
+#   run_<algo>/fort.100NN : clusters of the ions with NN-1 neighbours (POSFF format)
+#   run_<algo>/VOIS1FF : for each configuration and ion : ion, Nb, Nb of each type
+#   run_<algo>/DTNBFF  : distribution P(Nb) for all ions, Na and Cl
+#   vois1.png          : P(Nb) of the two definitions
+#   summary printed at the end
+echo "----------------------------------------"
+echo -e ${description}
+echo "----------------------------------------"
+rm -rf run_md run_gr run_fixed run_sann
+for run in md gr fixed sann
+do
+    echo "running ${run}"
+    mkdir run_${run}
+    cd run_${run}
+    cp ${rootexample}/config/control_${run}.F .
+    if [ ${run} = md ]
+    then
+        cp ${rootexample}/config/POSFF .
+    else
+        cp ../run_md/TRAJFF .
+    fi
+    ${exe} control_${run}.F > stdout 2>&1
+    case ${run} in
+        md) out=TRAJFF ;;
+        gr) out=NRTFF ;;
+        *)  out=DTNBFF ;;
+    esac
+    if [ ! -s ${out} ]
+    then
+        echo "mdff failed in run_${run} : see run_${run}/stdout"
+        exit 1
+    fi
+    cd ..
+done
+
+echo "----------------------------------------"
+awk '$1 ~ /^[0-9]+$/ {n++; if (n%2==1) t=$2; else if (t>4.0) {s+=$2; m++}} END {printf "md      : <T> = %.0f K over the production (4 to 8 ps)\n", s/m}' run_md/OSZIFF
+# number of Na (first type) : 8th line of TRAJFF
+nna=$(sed -n 8p run_md/TRAJFF | awk '{print $1}')
+# NRTFF : r n(ALL) n(NaNa) n(NaCl) n(ClCl) ; n_NaCl at rcut
+awk -v rc=${rcut} '!/^#/ && $1<=rc+1e-6 {n=$4} END {printf "g(r)    : n_NaCl(%.1f A) = %.3f Cl around a Na (running coordination number of NRTFF)\n", rc, n}' run_gr/NRTFF
+# VOIS1FF : ion Nb N_Na N_Cl
+for algo in fixed sann
+do
+    awk -v a=${algo} -v nna=${nna} '!/^#/ {t=($1<=nna)?1:2; n[t]++; nb[t]+=$2; na[t]+=$3; nc[t]+=$4}
+        END {printf "%-6s  : around Na <Nb> = %6.3f (Na %6.3f Cl %6.3f) , around Cl <Nb> = %6.3f (Na %6.3f Cl %6.3f)\n",
+             a, nb[1]/n[1], na[1]/n[1], nc[1]/n[1], nb[2]/n[2], na[2]/n[2], nc[2]/n[2]}' run_${algo}/VOIS1FF
+done
+echo "  P(Nb) for all ions :"
+paste run_fixed/DTNBFF run_sann/DTNBFF | awk 'NR==1 {print "     Nb   fixed    sann"} NR>1 && ($2>0 || $6>0) {printf "  %5d  %6.3f  %6.3f\n", $1, $2, $6}'
+echo "----------------------------------------"
+echo "what to look at (see README) :"
+echo "  fixed : <Nb> around Na is exactly n_NaCl(4.0 A) of NRTFF (same pairs counted)"
+echo "  sann  : no parameter, like and unlike neighbours ; about 10 neighbours,"
+echo "          more than the unlike ions of the first shell (about 5)"
+
+if command -v gnuplot > /dev/null
+then
+cat > plot.gnu << eof
+set termoption noenhanced
+set title "Example 30 : number of first neighbours in molten NaCl"
+set xlabel "Nb"
+set ylabel "P(Nb)"
+set key top right
+set xrange [-0.5:20.5]
+set yrange [0:*]
+set style fill solid 0.5
+set boxwidth 0.4
+p 'run_fixed/DTNBFF' u (\$1-0.2):2 w boxes title "fixed (Na-Cl < ${rcut} A)", 'run_sann/DTNBFF' u (\$1+0.2):2 w boxes title "SANN"
+eof
+    gnuplot -e "set terminal pngcairo size 900,500; set output 'vois1.png'" plot.gnu && echo "figure : vois1.png"
+    if [ "${show}" = true ]
+    then
+        gnuplot -persist plot.gnu
+    fi
+else
+    echo "gnuplot not found : data are in run_fixed/DTNBFF and run_sann/DTNBFF"
+fi

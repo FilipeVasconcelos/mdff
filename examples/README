@@ -75,3 +75,6 @@ ex28: surface term of the Ewald sum (lsurf) : NaCl sublattice oscillation in a c
 
 ex29: electric field gradients along a trajectory (calc = 'efg') : molten NaCl,
       distributions of vzz, eta and of the Czjzek components (same as mdff23 ex29)
+
+ex30: first neighbours along a trajectory (calc = 'vois1') : molten NaCl, fixed distance
+      and SANN, compared with the running coordination number of g(r) (same as mdff23 ex30)
