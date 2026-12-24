@@ -1,9 +1,10 @@
-ex15 : BKS liquid SiO2 (102 ions, 2500 K, rigid ions, Ewald, cutoff 5 A)
+ex15 : BKS liquid SiO2 (102 ions, 3500 K, rigid ions, Ewald, cutoff 5 A)
        Same configuration and potential in the code, DL_POLY and CP2K:
        dt = 1.6 fs, 10000 steps; thermostat time 0.1 ps (CSVR in the code and CP2K,
        Nose-Hoover in DL_POLY). The CSVR thermostat is applied during the whole run (nequil = npas).
        ./run : thermo.dat + GRTFF per code, ex15.png, ex15_gr.png, summary
                (t = 0 static energy/pressure of the three codes, averages, g(r) peaks, O per Si).
        DL_POLY always adds the C/r^6 tail correction: run removes it (truncated potential everywhere).
-       ex15.ipynb : notebook (French): BKS model, static test, thermostats, why <P> differs
-                    between runs (BKS silica barely diffuses at 2500 K in 16 ps), partial g(r).
+       ex15.ipynb : notebook (French): BKS model, static test, thermostats,
+                    error bars and diffusion (MSD), partial g(r).
+                    3500 K: diffuses; 2500 K stays trapped, 4000 K: BKS catastrophe in some runs.

@@ -19,7 +19,7 @@
      ENSEMBLE  NVT                    ! CSVR thermostat, as mdff (DL_POLY : Nose-Hoover)
      STEPS        10000
      TIMESTEP     1.6                 ! fs  (mdff dt = 0.0016 ps)
-     TEMPERATURE  2500
+     TEMPERATURE  3500
      &THERMOSTAT
        TYPE CSVR
        &CSVR

@@ -1,7 +1,7 @@
 #!/bin/bash
 # =====================================================
 # user settings
-description="Example 15: BKS liquid SiO2 (rigid ions, Ewald), 102 ions at 2500 K"
+description="Example 15: BKS liquid SiO2 (rigid ions, Ewald), 102 ions at 3500 K"
 exemdff=mdff.x                   # name in PATH or full path
 exedlpoly=DLPOLY.Z              # DL_POLY_5 (DLPOLY.X for DL_POLY_4)
 execp2k=cp2k.ssmp               # or cp2k.psmp
@@ -106,10 +106,10 @@ cat > plot << eof
 #!/usr/bin/gnuplot
 codes = "${plots}"
 col(c) = (c eq "mdff") ? "#257de0" : (c eq "cp2k") ? "#f47230" : "#00b894"
-set multiplot layout 2,2 title "Example 15: BKS liquid SiO2, 102 ions, 2500 K (thermostat 0.1 ps)"
+set multiplot layout 2,2 title "Example 15: BKS liquid SiO2, 102 ions, 3500 K (thermostat 0.1 ps)"
 set grid; set xlabel "time (ps)"; set key top right
 set ylabel "T (K)"
-plot for [c in codes] c."/thermo.dat" u 1:2 w l lw 1 lc rgb col(c) t c, 2500 w l dt 2 lc rgb "#666666" notitle
+plot for [c in codes] c."/thermo.dat" u 1:2 w l lw 1 lc rgb col(c) t c, 3500 w l dt 2 lc rgb "#666666" notitle
 unset key
 set ylabel "U/N (eV/ion), truncated potential"
 plot for [c in codes] c."/thermo.dat" u 1:4 w l lw 1 lc rgb col(c)
@@ -123,7 +123,7 @@ cat > plot_gr << eof
 #!/usr/bin/gnuplot
 codes = "${plots}"
 col(c) = (c eq "mdff") ? "#257de0" : (c eq "cp2k") ? "#f47230" : "#00b894"
-set multiplot layout 1,3 title "Example 15: partial g(r) of BKS liquid SiO2 at 2500 K"
+set multiplot layout 1,3 title "Example 15: partial g(r) of BKS liquid SiO2 at 3500 K"
 set grid; set xlabel "r (A)"; set xrange [1:5]; set key top right
 set title "Si-O"; plot for [c in codes] c."/GRTFF" u 1:4 w l lw 2 lc rgb col(c) t c
 unset key
@@ -161,6 +161,5 @@ do
                printf "%-7s %8.1f %7.3f %11.4f %8.2f %16.2f %8.2f A %8.2f A %8.2f A %9.2f\n", c, t/k, st/(t/k), u/k, p/k, slope, g[1], g[2], g[3], nsio }' \
          ${code}/thermo.dat
 done
-echo "(U and P without the C/r^6 tail correction. At 2500 K BKS silica hardly diffuses in 16 ps:"
-echo " each run stays in its own amorphous configuration, so <P> differs by a few GPa from run to run;"
-echo " compare t = 0 values and g(r), see ex15.ipynb)"
+echo "(U and P without the C/r^6 tail correction; the runs start from the same configuration but"
+echo " diverge quickly: compare averages within their statistical error, and g(r), see ex15.ipynb)"
