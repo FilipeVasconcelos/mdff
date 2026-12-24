@@ -1,0 +1,45 @@
+Example 32 : algorithms for the induced dipoles of the polarizable ion model
+=============================================================================
+
+Force field : D. Corradini, D. Coslovich, ... M. Salanne, Modelling Simul.
+Mater. Sci. Eng. 23, 074005 (2015), tables 1 and 2, as in ex13 (BMHFTD +
+polarizabilities Ti 0.20442, O 1.59150 A^3 + Tang-Toennies damping).
+doi:10.1088/0965-0393/23/7/074005
+
+System : TiO2 anatase, 3x3x2 supercell (216 ions), config/POSFF with positions,
+velocities (1500 K) and forces, so that every run starts from the same state.
+
+The same 50 NVE steps (dt = 1 fs) are run with each value of algo_moment_from_pola
+(control_<algo>.F) :
+  scf                   : fixed point mu = alpha E(mu)
+  scf_kO_precond        : correction of the residual by an inner loop on the
+                          short-range dipole field (Kirill Okhotnikov, 2014)
+  scf_kO_precond_linmin : the same + line minimisation between two iterates
+  scf_kO_subspace       : minimal residual in the subspace of all the iterates
+  scf_kO_linmin         : fixed point + line minimisation between two iterates
+At each step the first guess is the ASPC extrapolation (order 4) of the dipoles
+of the previous steps ; the iterations stop when the rms residual of the field
+is below conv_tol_ind = 1e-7.
+
+Run :
+  ./run   (the executable can be given with MDFF_EXE=/path/to/mdff.x ./run)
+  -> run_<algo>/stdout, summary.dat :
+     iter(0) : iterations of the first step (dipoles from zero)
+     <iter>  : mean iterations of the 50 next steps
+     time    : wall time of the run
+     Etot(0), dEtot : total energy of the first step and drift over 50 fs
+
+What to look at :
+  - Etot(0) is the same for all the algorithms : they solve the same linear
+    problem, only the number of evaluations of the dipole field changes.
+  - the kO algorithms need 3 to 5 times fewer iterations than scf (about 45
+    per step here) ; scf_kO_precond_linmin is the fastest, scf_kO_linmin (no
+    preconditioner) the slowest of them.
+  - the extrapolation reduces the iterations of the next steps.
+  - the drift dEtot (about 1 meV/ion over 50 fs) is of the same order for all
+    the algorithms : it is set by conv_tol_ind and dt.
+
+Old names : scf_kO_precond_linmin_aspc is read as scf_kO_precond_linmin (every
+algorithm starts from the extrapolated dipoles in a dynamics).
+
+same example as mdff23 examples/ex32

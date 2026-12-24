@@ -947,6 +947,7 @@
   defaut: ".false."
   forme: "lquad_polar(type) = .true."
   role: "Déclare un type d'ion qui porte un quadrupôle induit."
+  note: "Les quadrupôles induits ne sont pas encore calculés : ils restent nuls, seuls les dipôles induits sont résolus."
 - id: polquad
   nom: polquad
   theme: pim
@@ -1022,10 +1023,9 @@
     - {v: "'scf_kO_precond'", d: "correction calculée avec les seules interactions à courte portée (préconditionneur), amortie par [[omegakO]]"}
     - {v: "'scf_kO_precond_linmin'", d: "même préconditionneur, avec une longueur de pas optimale (minimisation en ligne)"}
     - {v: "'scf_kO_subspace'", d: "combinaison optimale de toutes les itérations précédentes (moindres carrés)"}
-    - {v: "'scf_kO_linmin'", d: "minimisation en ligne sans préconditionnement"}
-    - {v: "'scf_kO_precond_linmin_aspc'", d: "variante de `scf_kO_precond_linmin` combinée avec ASPC"}
-  note: "Les anciens noms (`scf_kO_v1` à `scf_kO_v4_2`) sont encore lus, avec un avertissement."
-  exemples: [ex16, ex18, ex22]
+    - {v: "'scf_kO_linmin'", d: "itération simple suivie d'une minimisation en ligne entre les deux dernières itérations, sans préconditionnement"}
+  note: "Les anciens noms (`scf_kO_v1` à `scf_kO_v4_2`) sont encore lus, avec un avertissement. `scf_kO_precond_linmin_aspc` est lu comme `scf_kO_precond_linmin` : l'extrapolation ASPC du premier essai est faite par tous les algorithmes en dynamique ([[algo_ext_dipole]])."
+  exemples: [ex16, ex18, ex22, ex32]
 - id: conv_tol_ind
   nom: conv_tol_ind
   theme: pim

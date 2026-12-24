@@ -115,8 +115,6 @@ SUBROUTINE get_dipole_moments ( mu , theta , didpim )
     CALL moment_from_pola_scf_kO_precond ( dipia_ind , quadia_ind , didpim )
   else if ( algo_moment_from_pola .eq. 'scf_kO_precond_linmin' ) then
     CALL moment_from_pola_scf_kO_precond_linmin ( dipia_ind , quadia_ind , didpim )
-  else if ( algo_moment_from_pola .eq. 'scf_kO_precond_linmin_aspc' ) then
-    CALL moment_from_pola_scf_kO_precond_linmin_aspc ( dipia_ind , quadia_ind , didpim )
   else if ( algo_moment_from_pola .eq. 'scf_kO_subspace' .or. &
             algo_moment_from_pola .eq. 'scf_kO_linmin'      ) then
     CALL moment_from_pola_scf_kO_history ( dipia_ind , quadia_ind , didpim )
@@ -979,6 +977,34 @@ SUBROUTINE induced_moment ( Efield , mu_ind )
 
 END SUBROUTINE induced_moment
 
+! *********************** SUBROUTINE get_u_pol ******************************
+! u_pol = 1/2 sum_i mu_i alpha_i^-1 mu_i for the final induced dipoles
+! ***************************************************************************
+SUBROUTINE get_u_pol ( mu_ind )
+
+  USE config,           ONLY :  natm , invpoldipia
+  USE thermodynamic,    ONLY :  u_pol
+
+  implicit none
+  ! global
+  real(kind=dp) , intent (in) :: mu_ind ( 3 , natm )
+  ! local
+  integer :: ia , alpha , beta
+
+  u_pol = 0.0_dp
+  do ia = 1 , natm
+    do alpha = 1 , 3
+      do beta = 1 , 3
+        u_pol = u_pol + mu_ind ( alpha , ia ) * invpoldipia ( alpha , beta , ia ) * mu_ind ( beta , ia )
+      enddo
+    enddo
+  enddo
+  u_pol = u_pol * 0.5_dp
+
+  return
+
+END SUBROUTINE get_u_pol
+
 ! *********************** SUBROUTINE get_rmsd_mu ****************************
 ! ***************************************************************************
 SUBROUTINE get_rmsd_mu ( rmsd , g0 , mu )
@@ -1577,6 +1603,8 @@ SUBROUTINE moment_from_pola_scf_kO_precond_linmin ( mu_ind , theta_ind , didpim 
   f_ind_prev = gmin 
 
   enddo ! end of SCF loop
+  ! u_pol of the final dipoles (mu_ind is changed by the line minimisation)
+  CALL get_u_pol ( mu_ind )
 
   ! ===========================
   !  charge/force info is recovered
@@ -1628,341 +1656,6 @@ SUBROUTINE moment_from_pola_scf_kO_precond_linmin ( mu_ind , theta_ind , didpim 
   return
 
 END SUBROUTINE moment_from_pola_scf_kO_precond_linmin
-
-! *********************** SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc ***
-!
-! scf_kO_precond_linmin_aspc (old scf_kO_v3), kO 2014: scf_kO_precond_linmin
-! started from the extrapolated ( ASPC ) dipoles.
-!
-! This routines evaluates the dipole moment induced by polarizabilities on atoms.
-! The evaluation is done self-consistently starting from the the field due the
-! point charges only.
-!
-! [out] mu_ind : induced electric dipole from polarizabilities
-!
-! note : The stopping criteria is governed by conv_tol_ind
-!
-! ******************************************************************************
-SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc ( mu_ind , theta_ind , didpim ) 
-
-  USE constants,        ONLY :  coul_unit
-  USE config,           ONLY :  natm , atype , fx , fy , fz , ntype , dipia , quadia , qia , ntypemax, poldipia , invpoldipia , itype 
-  USE control,          ONLY :  longrange , calc
-  USE thermodynamic,    ONLY :  u_pol, u_coul
-  USE time,             ONLY :  time_moment_from_pola
-  USE coulomb,          ONLY :  alphaES, qch, dip, dipia_ind_t
-  USE ewald,            ONLY :  multipole_ES
-  USE pim,              ONLY :  ldip_polar, max_scf_pol_iter, min_scf_pol_iter, conv_tol_ind, extrapolate_order,algo_ext_dipole
-#ifdef debug_print_dipff_scf  
-  USE md,               ONLY :  itime
-#endif
-
-  implicit none
-
-  ! global
-  real(kind=dp) , intent (out) :: mu_ind ( : , : ) 
-  real(kind=dp) , intent (out) :: theta_ind ( : , : , : ) 
-
-  ! local
-  integer :: ia , iscf , it , alpha, beta
-  logical :: linduced , didpim
-  real(kind=dp) :: tttt , alphaES_save
-  real(kind=dp) :: u_coul_stat , rmsd , u_coul_pol, u_coul_ind
-  real(kind=dp) :: Efield( 3 , natm ) , Efield_stat ( 3 , natm ) , Efield_ind ( 3 , natm ), EfieldG_stat ( 3 , 3 , natm ) , EfieldG_ind ( 3 , 3 , natm )
-  real(kind=dp) :: qia_tmp ( natm )  , qch_tmp ( ntypemax ) 
-  logical       :: task_static (6), task_ind(6), ldip , lfirst_inner
-  real(kind=dp) , dimension (:,:) , allocatable :: f_ind , dmu_ind, f_ind_prev , gmin , mu_prev, dmin, zerovec, g_ind
-#ifdef debug_print_dipff_scf
-  integer :: kkkk
-#endif
-#ifdef MPI
-  dectime
-#endif
-
-#ifdef debug_print_dipff_scf
-  kkkk=100000*itime+100000
-#endif
-
-  tttt=0.0_dp
-#ifdef MPI
-  statime
-#endif
-  ! =========================================================
-  !  Is there any polarizability ? if yes linduced = .TRUE.
-  ! =========================================================
-  linduced = .false.
-  didpim   = .false.
-  do it = 1 , ntype
-    if ( ldip_polar ( it ) ) linduced = .true.
-  enddo
-  if ( .not. linduced ) then
-#ifdef debug
-    write(stdout,'(a,e16.8)') 'quick return from moment_from_pola_scf',mu_ind(1,1)
-#endif
-    return
-  endif
-  didpim = linduced
-
-  allocate ( f_ind ( 3 , natm ) , dmu_ind( 3 , natm )  , f_ind_prev( 3 ,natm ) , gmin( 3 , natm ) , mu_prev( 3 , natm ) , dmin(3,natm) , zerovec(3,natm) , g_ind(3,natm ) ) 
-  f_ind = 0.0_dp
-  dmu_ind = 0.0_dp
-  f_ind_prev = 0.0_dp 
-  gmin =0.0_dp
-  mu_prev = 0.0_dp 
-  dmin = 0.0_dp
-  g_ind = 0.0_dp
-  zerovec = 0.0_dp
-
-  ! ========================================================
-  !  calculate static Efield ( charge + static dipoles )
-  ! ========================================================
-  u_pol = 0.0_dp
-  u_coul = 0.0_dp
-  Efield_stat = 0.0_dp
-  fx      = 0.0_dp
-  fy      = 0.0_dp
-  fz      = 0.0_dp
-
-  ! =============================================
-  !  set coulombic task energy , forces (field) and virial
-  ! =============================================
-  ldip=.false.
-  task_static = .false.      
-  task_static(1) = .true.      
-  if ( any (dip .ne. 0.0d0 ) ) ldip = .true.
-  if ( ldip ) then
-    task_static = .true.        
-  endif
-  ! ==============================================
-  !          main ewald subroutine 
-  ! ==============================================
-  CALL  multipole_ES ( Efield_stat , EfieldG_stat , dipia , quadia , task_static , & 
-                       damp_ind =.true. , do_efield=.true. , do_efg=.false. , & 
-                       do_forces=.false. , do_stress = .false. , do_rec = .true. , do_dir = .true. , do_strucfact= .true. , use_ckrskr=.true. ) 
-  u_coul_stat = u_coul 
-  fx      = 0.0_dp
-  fy      = 0.0_dp
-  fz      = 0.0_dp
-  ! =============================================
-  !  init total Efield to static only
-  ! =============================================
-  Efield = Efield_stat
-
-  iscf = 0
-  rmsd = HUGE(0.0d0)
-  ! =========================
-  !  charges are set to zero 
-  ! =========================
-  alphaES_save = alphaES
-  qch_tmp = qch
-  qia_tmp = qia
-  qch = 0.0_dp
-  qia = 0.0_dp
-  task_ind = .false.
-  task_ind(1) = .false. 
-  task_ind(2) = .false. 
-  task_ind(3) = .true. 
-  io_printnode WRITE ( stdout ,'(a)') '' 
-  f_ind = Efield   
-  mu_prev = 0.0_dp
-
-  !  extrapolate from previous md steps :
-  !   two methods : 
-  !                  simple linear/polynomial extrapolation   ( algo_ext_dipole .eq. 'poly' ) : instable for extrapolate_order > 1  
-  !                  ASPC (Always Stable Predictor Corrector) ( algo_ext_dipole .eq. 'aspc  ) by Kolafa J. Comp. Chem. v25 n3 (2003)
-  if ( algo_ext_dipole .eq. 'poly' ) CALL extrapolate_dipole_poly ( mu_ind ) 
-  if ( algo_ext_dipole .eq. 'aspc' ) CALL extrapolate_dipole_aspc ( mu_ind , Efield , key=1 )  ! predictor
-
-  lfirst_inner = .true.
-  if ( all ( mu_ind .eq. 0.0d0 ) ) lfirst_inner = .false.
-  if ( extrapolate_order .lt. 1 )  lfirst_inner = .false. 
-  
-  if ( lfirst_inner ) then
-    print*,' dipoles : l_firstinner=.true. '
-
-
-  
-
-    CALL  multipole_ES ( Efield_ind , EfieldG_ind , mu_ind , theta_ind , task_ind , &
-                         damp_ind = .false. , do_efield=.true. , do_efg = .false. , &
-                         do_forces = .false. , do_stress =.false. , do_rec=.true.,  &
-                         do_dir=.true. , do_strucfact=.false. , use_ckrskr = .true. )
-
-    Efield = Efield_stat + Efield_ind
-
-
-
-  else
-
-    print*,'null dipoles or extrapolates : lfirst inner = .false. '
-    CALL  multipole_ES ( Efield_ind , EfieldG_ind , mu_ind , theta_ind , task_ind , & 
-                         damp_ind = .false. , do_efield=.true. , do_efg = .false. , &
-                         do_forces = .false. , do_stress =.false. , do_rec=.true.,  &
-                         do_dir=.true. , do_strucfact=.false. , use_ckrskr = .true. )
-
-    ! ASPC corrector 
-    if ( calc .eq. 'md' .and. algo_ext_dipole .eq. 'aspc' ) then
-      CALL extrapolate_dipole_aspc ( mu_ind , Efield_ind , key=2 ) ! corrector
-    endif
-    
-    CALL  multipole_ES ( Efield_ind , EfieldG_ind , mu_ind , theta_ind , task_ind , & 
-                         damp_ind = .false. , do_efield=.true. , do_efg = .false. , &
-                         do_forces = .false. , do_stress =.false. , do_rec=.true.,  &
-                         do_dir=.true. , do_strucfact=.false. , use_ckrskr = .true. )
-    
-    Efield = Efield_stat + Efield_ind
-    print*,'mu_ind',mu_ind(1,300)
-  endif
-
-  lseparator_ioprintnode(stdout)
-  io_printnode WRITE( stdout , '(a)' ) '                running scf_kO_precond_linmin_aspc               '
-  lseparator_ioprintnode(stdout)
-  ! =============================
-  !           SCF LOOP
-  ! =============================
-  outer_loop : do while ( ( iscf < max_scf_pol_iter ) .and. ( rmsd .gt. conv_tol_ind )  .or. ( iscf < min_scf_pol_iter  ) )
-
-    iscf = iscf + 1
-
-    CALL find_min ( f_ind_prev , f_ind , (mu_ind - mu_prev) , gmin , dmin )
-    mu_ind = mu_ind + dmu_ind
-    CALL get_rmsd_mu ( rmsd , gmin , mu_ind )
-
-    ! ===============================================================
-    !      u_pol = 1/ ( 2 alpha  ) * | mu_ind | ^ 2
-    ! ---------------------------------------------------------------
-    ! note on units :
-    !    [ poldipia  ] = A ^ 3
-    !    [ mu_ind ] = e A 
-    !    [ u_pol  ] = e^2 / A ! electrostatic internal energy  
-    ! ===============================================================
-    u_pol = 0.0_dp
-    do ia = 1 , natm
-      do alpha = 1 , 3
-        do beta = 1 , 3
-          u_pol = u_pol + mu_ind ( alpha , ia ) * invpoldipia ( alpha , beta , ia ) * mu_ind ( beta , ia )
-        enddo
-      enddo
-    enddo
-    u_pol = u_pol * 0.5_dp
-
-
-    ! ==========================================================
-    !  calculate Efield_ind from mu_ind
-    !  Efield_ind out , mu_ind in ==> charges and static dipoles = 0
-    ! ==========================================================
-    CALL  multipole_ES ( Efield_ind , EfieldG_ind , mu_ind , theta_ind , task_ind , & 
-                         damp_ind = .false. , do_efield=.true. , do_efg = .false. , &
-                         do_forces = .false. , do_stress =.false. , do_rec=.true., do_dir=.true. , do_strucfact=.false. , use_ckrskr = .true. )
-
-    u_coul_ind = u_coul 
-    u_coul_pol = u_coul_stat-u_coul_ind
-
-    Efield = Efield_stat + Efield_ind
-    fx      = 0.0_dp
-    fy      = 0.0_dp
-    fz      = 0.0_dp
-
-    do ia = 1 , natm
-      do alpha = 1 , 3
-        it = itype( ia)
-        if ( .not. ldip_polar( it ) ) cycle
-        f_ind(alpha,ia) = Efield(alpha,ia) - mu_ind(alpha,ia)/poldipia(alpha,alpha,ia)
-      enddo
-    enddo
-
-!    if ( algo_moment_from_pola .eq. 'scf' ) then
-!      CALL get_rmsd_mu ( rmsd , Efield , mu_ind )
-!    else if ( algo_moment_from_pola .eq. 'scf_kO' ) then
-      if ( iscf .ne. 1 ) then
-        CALL find_min ( f_ind_prev , f_ind , (mu_ind - mu_prev) , gmin , dmin )
-        do ia = 1 , natm
-          do alpha = 1 , 3
-            it = itype( ia)
-            if ( .not. ldip_polar( it ) ) cycle
-            g_ind(alpha,ia) = gmin(alpha,ia) + mu_ind(alpha,ia)/poldipia(alpha,alpha,ia)
-          enddo
-        enddo
-        mu_ind = mu_prev + dmin
-      CALL get_rmsd_mu ( rmsd , gmin , zerovec )
-      endif
-!    endif
-!kO
-
-!      CALL get_rmsd_mu ( rmsd , Efield , mu_ind )
-
-    ! output
-    if ( calc .ne. 'opt' ) then
-#ifdef debug
-    io_printnode WRITE ( stdout ,'(a,i4,5(a,e16.8))') &
-    'scf = ',iscf,' u_pol = ',u_pol * coul_unit , ' u_coul (qq)  = ', u_coul_stat, ' u_coul (dd)  = ', u_coul_ind,' u_coul_pol = ', u_coul_pol, ' rmsd       = ', rmsd
-#endif
-    io_printnode WRITE ( stdout ,'(a,i4,2(a,e16.8))') &
-    'scf = ',iscf,' u_pol = ',u_pol * coul_unit , ' rmsd       = ', rmsd
-    endif
- 
-#ifdef debug_print_dipff_scf
-  do ia = 1 , natm
-  if ( mu_ind ( 1 , ia ) .eq. 0._dp ) cycle
-  write(kkkk,'(3e16.8)') (mu_ind ( alpha , ia ),alpha=1,3)
-  enddo
-  kkkk = kkkk + 1 
-#endif
-
-  ! save previous
-  mu_prev = mu_ind
-  f_ind_prev = gmin 
-
-  enddo outer_loop ! end of SCF loop
-
-  ! ===========================
-  !  field info is recovered
-  ! ===========================
-  alphaES = alphaES_save
-  qch = qch_tmp
-  qia = qia_tmp
-
-  if ( ioprintnode .and.  calc .ne. 'opt' ) then
-    blankline(stdout)
-    WRITE ( stdout , '(a,i6,a)')            'scf calculation of the induced electric moment converged in ',iscf, ' iterations '
-    WRITE ( stdout , '(a,e10.3,a,e10.3,a)') 'Electric field is converged at ',rmsd,' ( ',conv_tol_ind,' ) '
-    blankline(stdout)
-  endif
-#ifdef debug_mu
-  if ( ionode ) then
-    WRITE ( stdout , '(a)' )     'Induced dipoles at atoms : '
-    do ia = 1 , natm 
-      WRITE ( stdout , '(i5,a3,a,3f18.10)' ) &
-      ia,atype(ia),' mu_ind = ', mu_ind ( 1 , ia ) , mu_ind ( 2 , ia ) , mu_ind ( 3 , ia )
-    enddo
-    blankline(stdout)
-  endif
-#endif
-  ! store induced dipole at t 
-  dipia_ind_t(1,:,:) = mu_ind
-  
-#ifdef debug_extrapolate
-    if ( ioprintnode ) then
-      print*,'previous step',itime
-      do ia=1,natm
-        write(stdout,'(i5,<extrapolate_order+2>e16.8)') ia, mu_ind ( 1 , ia ), (dipia_ind_t ( t , 1 , ia ) , t=1, extrapolate_order+1 )
-      enddo
-    endif
-#endif
-
-
-  deallocate ( f_ind , dmu_ind  , f_ind_prev , gmin , mu_prev , dmin , zerovec , g_ind) 
-
-#ifdef MPI
-  stotime
-  addtime(time_moment_from_pola)
-#endif
-  ! temporary
-  theta_ind=0.0_dp
-
-  return
-
-END SUBROUTINE moment_from_pola_scf_kO_precond_linmin_aspc
 
 ! *********************** SUBROUTINE moment_from_pola_scf_kO_history ***
 ! scf_kO_subspace (old scf_kO_v4_1) : minimal residual in the subspace of all
@@ -2041,7 +1734,8 @@ SUBROUTINE moment_from_pola_scf_kO_history ( mu_ind , theta_ind , didpim )
   endif
   didpim = linduced
 
-  allocate ( F_h ( 3 , natm , 100 ) , mu_h ( 3 , natm , 100 ) , F_ind ( 3 , natm ) , dmu ( 3 , natm ) ) 
+  ! scf_kO_subspace keeps all the iterates (was 100 : out of bounds beyond 100 iterations)
+  allocate ( F_h ( 3 , natm , max(max_scf_pol_iter,min_scf_pol_iter,2) ) , mu_h ( 3 , natm , max(max_scf_pol_iter,min_scf_pol_iter,2) ) , F_ind ( 3 , natm ) , dmu ( 3 , natm ) ) 
   F_ind = 0.0_dp
   F_h   = 0.0_dp
   mu_h  = 0.0_dp
@@ -2174,11 +1868,15 @@ SUBROUTINE moment_from_pola_scf_kO_history ( mu_ind , theta_ind , didpim )
     if ( algo_moment_from_pola .eq. 'scf_kO_subspace' ) then
       CALL find_min_ex ( F_ind , mu_ind , F_h , mu_h , iscf , Efield_stat )
     else
-      F_h(:,:,iscf)  = F_ind
-      mu_h(:,:,iscf) = mu_ind 
-      if ( iscf .ne. 1 ) CALL find_min ( F_h(:,:,iscf-1) , F_h(:,:,iscf) , (mu_h(:,:,iscf) - mu_h(:,:,iscf-1)) , F_ind , dmu  )
-   
-      mu_ind = mu_h(:,:,iscf-1) + dmu   !!! find_min
+      ! only the two last iterates are needed : slots 1 (previous) and 2 (current)
+      F_h(:,:,2)  = F_ind
+      mu_h(:,:,2) = mu_ind 
+      if ( iscf .ne. 1 ) then
+        CALL find_min ( F_h(:,:,1) , F_h(:,:,2) , (mu_h(:,:,2) - mu_h(:,:,1)) , F_ind , dmu  )
+        mu_ind = mu_h(:,:,1) + dmu   !!! find_min
+      endif
+      F_h(:,:,1)  = F_ind
+      mu_h(:,:,1) = mu_ind
    endif
 
     do ia = 1 , natm
@@ -2218,6 +1916,8 @@ SUBROUTINE moment_from_pola_scf_kO_history ( mu_ind , theta_ind , didpim )
 
 
   enddo ! end of SCF loop
+  ! u_pol of the final dipoles (mu_ind is changed by the line minimisation)
+  CALL get_u_pol ( mu_ind )
 
   ! ===========================
   !  charge/force info is recovered

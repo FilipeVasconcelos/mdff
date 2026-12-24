@@ -522,10 +522,13 @@ In the following, $\mathbf{g}=\EE-\boldsymbol{\alpha}^{-1}\muv$ is the residual.
   \label{eq:linmin}
   \end{equation}
   The problem being linear, the new residual is exact and no field has to be calculated.
-\item[\kw{scf\_kO\_precond\_linmin\_aspc}] The same, for the use with the ASPC
-  predictor described below.
+  The line minimisation changes the dipoles, so $U_{pol}$ is calculated with the final
+  dipoles. The old name \kw{scf\_kO\_precond\_linmin\_aspc} is read as
+  \kw{scf\_kO\_precond\_linmin} (all the algorithms start from the ASPC
+  extrapolation in the dynamics).
 \item[\kw{scf\_kO\_linmin}] Fixed point iterations with the line minimisation of
-  Eq.~\ref{eq:linmin}.
+  Eq.~\ref{eq:linmin} between the last two iterates (the first iteration is a
+  plain fixed point step).
 \item[\kw{scf\_kO\_subspace}] All the previous iterates $\muv_m$ of the step are kept with
   $\mathbf{F}_m=\boldsymbol{\alpha}^{-1}\muv_m-\EE_{ind}(\muv_m)$. The new dipoles
   $\muv=\sum_mb_m\muv_m$ minimise $|\sum_mb_m\mathbf{F}_m-\EE^0|^2$, which gives the

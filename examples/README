@@ -82,3 +82,6 @@ ex30: first neighbours along a trajectory (calc = 'vois1') : molten NaCl, fixed 
 ex31: normal modes of argon : vibrational free energy of the inherent structures of the
       liquid (vib+fvib) and configurations generated from the quantum harmonic oscillator
       along each mode of the fcc crystal (vib+gmod) (same as mdff23 ex31)
+
+ex32: polarizable ion model, TiO2 anatase : number of iterations of the algorithms
+      for the induced dipoles (algo_moment_from_pola) in a short dynamics (same as mdff23 ex32)
