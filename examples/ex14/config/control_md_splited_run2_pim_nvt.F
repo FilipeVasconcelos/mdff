@@ -53,7 +53,7 @@
         BDbmhftd(1,1) = 2.64562 
         !O-Si               eV           hartree
         Abmhftd(1,2)  = 1311.5888      ! 48.2
-        Bbmhftd(1,2)  = 3.18568
+        Bbmhftd(1,2)  = 3.1860795159
         Cbmhftd(1,2)  = 0.0
         Dbmhftd(1,2)  = 0.0
         BDbmhftd(1,2) = 0.0
