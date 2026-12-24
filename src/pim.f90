@@ -96,20 +96,25 @@ MODULE pim
   !                               ( relaxation omegakO )
   !  scf_kO_precond_linmin      : (old scf_kO_v2)   scf_kO_precond + line
   !                               minimisation between two successive residuals
-  !  scf_kO_precond_linmin_aspc : (old scf_kO_v3)   scf_kO_precond_linmin started
-  !                               from the extrapolated ( ASPC ) dipoles
+  !  scf_kO_precond_linmin_aspc and scf_kO_v3 : replaced by scf_kO_precond_linmin
+  !                               (the ASPC extrapolation is done by every algorithm
+  !                               in md with algo_ext_dipole = 'aspc' ; the separate
+  !                               routine never updated the dipoles)
   !  scf_kO_subspace            : (old scf_kO_v4_1) minimal residual in the
   !                               subspace of all previous iterates
   !  scf_kO_linmin              : (old scf_kO_v4_2) fixed point + line
   !                               minimisation between two successive iterates
   ! ==============================================================================
   character(len=26) :: algo_moment_from_pola            ! set the algorithm used to get induced moments from polarization 
-  character(len=26) :: algo_moment_from_pola_allowed(6) ! set the algorithm used to get induced moments from polarization 
+  character(len=26) :: algo_moment_from_pola_allowed(5) ! set the algorithm used to get induced moments from polarization 
   data                 algo_moment_from_pola_allowed / 'scf' , 'scf_kO_precond' , 'scf_kO_precond_linmin' , &
-                                                       'scf_kO_precond_linmin_aspc' , 'scf_kO_subspace' , 'scf_kO_linmin' /
+                                                       'scf_kO_subspace' , 'scf_kO_linmin' /
   ! old names ( before 2026 ) still accepted in control files
-  character(len=26) :: algo_moment_from_pola_old(5)
-  data                 algo_moment_from_pola_old     / 'scf_kO_v1' , 'scf_kO_v2' , 'scf_kO_v3' , 'scf_kO_v4_1' , 'scf_kO_v4_2' /
+  character(len=26) :: algo_moment_from_pola_old(6) , algo_moment_from_pola_new(6)
+  data                 algo_moment_from_pola_old     / 'scf_kO_v1' , 'scf_kO_v2' , 'scf_kO_v3' , 'scf_kO_v4_1' , 'scf_kO_v4_2' , &
+                                                       'scf_kO_precond_linmin_aspc' /
+  data                 algo_moment_from_pola_new     / 'scf_kO_precond' , 'scf_kO_precond_linmin' , 'scf_kO_precond_linmin' , &
+                                                       'scf_kO_subspace' , 'scf_kO_linmin' , 'scf_kO_precond_linmin' /
   
   logical, SAVE     :: ldip_wfc          ! calculate electrostatic contribution from dipolar momemt coming from wfc
   logical, SAVE     :: lwrite_dip_wfc    ! write dipoles from wannier centers to file
@@ -238,8 +243,8 @@ SUBROUTINE pim_check_tag
   do i = 1 , size ( algo_moment_from_pola_old )
     if ( algo_moment_from_pola .eq. algo_moment_from_pola_old ( i ) ) then
       io_node WRITE ( stdout , '(a,a,a,a)' ) 'WARNING : algo_moment_from_pola = ',trim(algo_moment_from_pola_old ( i )), &
-                                           ' is an old name, use ',trim(algo_moment_from_pola_allowed ( i + 1 ))
-      algo_moment_from_pola = algo_moment_from_pola_allowed ( i + 1 )
+                                           ' is an old name, use ',trim(algo_moment_from_pola_new ( i ))
+      algo_moment_from_pola = algo_moment_from_pola_new ( i )
     endif
   enddo
   CALL check_allowed_tags( size( algo_moment_from_pola_allowed), algo_moment_from_pola_allowed, algo_moment_from_pola, 'in pimtag','algo_moment_from_pola' ) 

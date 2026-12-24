@@ -97,6 +97,8 @@ Found while writing doc/mdff.tex and the web documentation (to be checked) :
   correlate the last value and not the average
 * vib.f90 : calc = 'vib' also writes DOSKFF, divided by nk which is not set
 * lharm : no force ; quad_nuc : not used ; static quadrupoles are set to zero
+* lquad_polar, polquad : the induced quadrupoles are not computed (theta_ind is set
+  to zero at the end of every moment_from_pola routine)
 * msdalgo = 'pp_win', calc = 'efg+acf' and 'rmc' : do nothing
 
 ===============================================================
