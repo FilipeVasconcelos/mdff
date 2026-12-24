@@ -29,8 +29,8 @@
     - {v: "'md'", d: "[dynamique moléculaire](dynamique.html), ou calcul statique avec [[lstatic]]"}
     - {v: "'opt'", d: "[minimisation](optimisation.html) des configurations de TRAJFF"}
     - {v: "'vib'", d: "[modes de vibration](vibrations.html) des configurations de ISCFF"}
-    - {v: "'vib+fvib'", d: "modes de vibration, puis énergie libre vibrationnelle"}
-    - {v: "'vib+gmod'", d: "modes de vibration, puis trajectoires le long des modes"}
+    - {v: "'vib+fvib'", d: "modes de vibration des structures inhérentes, puis leur énergie libre vibrationnelle (ISTHFF, VIBFF)"}
+    - {v: "'vib+gmod'", d: "modes de vibration, puis configurations déplacées le long de chaque mode (MODFF)"}
     - {v: "'vib+band'", d: "bandes de phonons (déclarer un type par atome de la maille primitive)"}
     - {v: "'vib+dos'", d: "densité d'états de phonons (déclarer un type par atome de la maille primitive)"}
     - {v: "'efg'", d: "[gradients de champ électrique](rmn.html) des configurations de TRAJFF"}
@@ -1314,16 +1314,18 @@
   section: vibtag
   type: entier
   defaut: "0"
-  role: "Nombre de configurations engendrées le long de chaque mode ([[calc]] = 'vib+gmod')."
+  role: "Nombre de configurations engendrées le long de chaque mode ([[calc]] = 'vib+gmod'), à donner (> 0)."
+  exemples: [ex31]
 - id: tempmod
   nom: tempmod
   theme: vibrations
   groupe: modes
   section: vibtag
   type: réel
-  defaut: "aucun, à donner"
-  unite: "même unité que les fréquences"
-  role: "Température qui fixe l'amplitude des déplacements le long des modes ([[calc]] = 'vib+gmod')."
+  defaut: "0, à donner (> 0)"
+  unite: "K"
+  role: "Température de l'oscillateur harmonique quantique qui fixe l'amplitude des déplacements le long des modes ([[calc]] = 'vib+gmod') : ⟨q²⟩ = ħ/(2ω) coth(ħω/2kT)."
+  exemples: [ex31]
 - id: imod
   nom: imod
   theme: vibrations

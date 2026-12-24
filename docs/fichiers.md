@@ -66,6 +66,8 @@ O    0.40   -0.44   -0.36
 | DISTFF | histogramme des distances entre les ions de POSFF | [[calc]] = `'dist'` |
 | EIGFF, VECTFF | carrés des fréquences et vecteurs propres | [vibrations](vibrations.html) |
 | DOSFF, DOSKFF | densités d'états, ou bandes pour DOSKFF | [vibrations](vibrations.html) |
+| VIBFF | énergie libre vibrationnelle des structures inhérentes | [[calc]] = `'vib+fvib'` |
+| MODFF | configurations déplacées le long des modes | [[calc]] = `'vib+gmod'` |
 
 ### OSZIFF {#osziff}
 
