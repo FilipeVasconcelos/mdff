@@ -1,4 +1,4 @@
-! ex15 : NVE BKS SiO2 (102 ions, 2500 K), same parameters as mdff23 examples/ex15
+! ex15 : NVE BKS SiO2 (102 ions, 3500 K), same parameters as mdff23 examples/ex15
 &controltag
         calc          = 'md'
         cutshortrange = 5.0
@@ -9,6 +9,7 @@
         lbmhft        = .true.
         lcoulomb      = .true.
         lcsvr         = .true.
+        seed          = 12345     ! fixed seed: reproducible initial velocities
         ltraj         = .true.
         itraj_start   = 0
         itraj_period  = 10
@@ -19,11 +20,11 @@
         npas          = 10000
         dt            = 0.0016
         nprint        = 1000
-        fprint        = 1000
-        temp          = 2500.0
+        fprint        = 10
+        temp          = 3500.0
         nequil        = 10000          ! CSVR thermostat during all the run
         nequil_period = 1
-        taucsvr       = 0.01
+        taucsvr       = 0.1            ! ps (CP2K CSVR TIMECON 100 fs, DL_POLY Nose-Hoover 0.1 ps)
 &end
 &coulombtag
         lautoES       = .true.

@@ -16,15 +16,16 @@
 &MOTION
 
    &MD
-     ENSEMBLE  NVE
+     ENSEMBLE  NVT                    ! CSVR thermostat, as mdff (DL_POLY : Nose-Hoover)
      STEPS        10000
-     TIMESTEP     0.16
-     TEMPERATURE  2500
-&THERMOSTAT
-    &CSVR
-        TIMECON  1.0
-    &END
-&END
+     TIMESTEP     1.6                 ! fs  (mdff dt = 0.0016 ps)
+     TEMPERATURE  3500
+     &THERMOSTAT
+       TYPE CSVR
+       &CSVR
+         TIMECON  100.0               ! fs  (mdff taucsvr = 0.1 ps)
+       &END CSVR
+     &END THERMOSTAT
    &PRINT
     &PROGRAM_RUN_INFO
         &EACH 
@@ -33,7 +34,7 @@
     &END
     &ENERGY
         &EACH 
-          MD  100
+          MD  10
         &END
     &END
    &END
@@ -68,12 +69,12 @@
         &END 
         &CELL
             &EACH
-             MD ${MD_EACH}
+             MD 10
             &END
         &END 
         &STRESS
             &EACH
-             MD ${MD_EACH}
+             MD 10
             &END
         &END 
     &END
