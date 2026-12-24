@@ -78,3 +78,7 @@ ex29: electric field gradients along a trajectory (calc = 'efg') : molten NaCl,
 
 ex30: first neighbours along a trajectory (calc = 'vois1') : molten NaCl, fixed distance
       and SANN, compared with the running coordination number of g(r) (same as mdff23 ex30)
+
+ex31: normal modes of argon : vibrational free energy of the inherent structures of the
+      liquid (vib+fvib) and configurations generated from the quantum harmonic oscillator
+      along each mode of the fcc crystal (vib+gmod) (same as mdff23 ex31)

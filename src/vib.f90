@@ -137,6 +137,7 @@ SUBROUTINE vib_default_tag
   lwrite_vectff = .false.
   nconf        = 0
   ngconf       = 0
+  tempmod      = 0.0_dp
   ncell        = 0
   imod         = 4
   resdos       = 1.0_dp             
@@ -154,10 +155,16 @@ END SUBROUTINE vib_default_tag
 ! ******************************************************************************
 SUBROUTINE vib_check_tag
 
+  USE control,                  ONLY :  calc
+
   implicit none
 
   if ( ncell .eq. 0 ) then
     io_node WRITE ( stderr , * ) 'ERROR in vib module, ncell was not set'
+    STOP
+  endif
+  if ( calc .eq. 'vib+gmod' .and. ( ngconf .le. 0 .or. tempmod .le. 0.0_dp ) ) then
+    io_node WRITE ( stderr , * ) 'ERROR in vib module, vib+gmod needs ngconf > 0 and tempmod > 0 (K)'
     STOP
   endif
 
@@ -187,7 +194,7 @@ SUBROUTINE vib_print_info(kunit)
                       WRITE ( kunit ,'(a)')       'Hessian calc. and generation of config.' 
                       WRITE ( kunit ,'(a)')       'for a given mode'
                       blankline(kunit)
-     if (calc.eq.'vib + fvib')  then  
+     if (calc.eq.'vib+fvib')  then  
                       WRITE ( kunit ,'(a)')       'Fvibcalc:'
                       WRITE ( kunit ,'(a)')       'This program reads in the vibrational frequencies '
                       WRITE ( kunit ,'(a)')       'and calculates the frequency dependent part of    ' 
@@ -556,7 +563,7 @@ SUBROUTINE vib_main
     if ( ionode ) then
       blankline(stdout)
       blankline(stdout)
-      WRITE ( stdout ,'(a,i4,a,f8.3)')  'generate ', ngconf ,' configurations at temperature  = ', tempmod
+      WRITE ( stdout ,'(a,i4,a,f8.3,a)')  'generate ', ngconf ,' configurations for each mode at temperature  = ', tempmod, ' K'
       WRITE ( stdout ,'(a)')            'save configurations in file          : MODFF'
       blankline(stdout)
       WRITE ( stdout ,'(a)')            'Method:'
@@ -1154,6 +1161,8 @@ SUBROUTINE fvibcalc
   CLOSE ( kunit_ISTHFF )
 
   de = ABS (emax - emin)/ REAL ( nbin , kind = dp )
+  ! all the energies equal : one bin of width 1
+  if ( de .eq. 0.0_dp ) de = 1.0_dp
 
 !  PRINT  * ,' *  - ISthermo file = '
 !  PRINT  * ,' *  - vib      file = ',F_IN2
@@ -1219,6 +1228,8 @@ SUBROUTINE fvibcalc
     atmp = (ener(i) - emin)/de
     ind = INT (atmp)  
     ind = ind + 1
+    ! emax goes into the last bin
+    if ( ind .gt. nbin ) ind = nbin
     fvibhist(ind,2) = fvibhist(ind,2) + 1.0_dp
     fvibhist(ind,3) = fvibhist(ind,3) + fvib(i)
   enddo 
@@ -1255,7 +1266,7 @@ END SUBROUTINE fvibcalc
 ! ******************************************************************************
 SUBROUTINE generate_modes ( deig , hess , kunit )
 
-  USE constants,                ONLY :  dzero
+  USE constants,                ONLY :  dzero , time_unit , boltz_unit
   USE config,                   ONLY :  system , natm , ntype , rx , ry , rz , atype , atypei , natmi , itype , simu_cell
   USE field,                    ONLY :  mass
 
@@ -1269,7 +1280,8 @@ SUBROUTINE generate_modes ( deig , hess , kunit )
   integer :: ia , igconf , it  , i , j
   real(kind=dp), dimension(:), allocatable :: rrx , rry , rrz
   real(kind=dp), dimension(:), allocatable :: qx , qxd , xsq
-  real(kind=dp) :: dexpo, omeg, G1, sqinv
+  real(kind=dp) :: dexpo, omeg, G1, sqinv , hbar , kt
+  real(kind=dp) , PARAMETER :: hbar_evps = 6.582119569e-4_dp ! hbar in eV ps
 
   allocate( rrx ( natm ) , rry ( natm ) , rrz ( natm ) )
   allocate( qx ( 3 * natm ) , qxd ( 3 * natm ) , xsq ( 3 * natm ) )  ! normal coordinates
@@ -1300,15 +1312,22 @@ SUBROUTINE generate_modes ( deig , hess , kunit )
   !  of mode i
   ! ===========================================
 
+  ! quantum harmonic oscillator at temperature tempmod, mass-weighted normal coordinate q :
+  !   < q^2 > = hbar / ( 2 omega ) coth ( hbar omega / 2 kT )   ( classical limit kT / omega^2 )
+  ! hbar in eV x ( internal time unit ) , omega in ( eV / amu )^1/2 / angstrom , q in amu^1/2 angstrom
+  hbar = hbar_evps * time_unit
+  kt   = boltz_unit * tempmod
+  xsq  = 0.0_dp
   do imod = 4,3 * natm ! loop over modes
+    if ( deig ( imod ) .le. 0.0_dp ) cycle
     omeg  = SQRT ( deig ( imod ) )
-    dexpo = EXP  ( - omeg / tempmod )
-    xsq ( imod ) = 1.0_dp + dexpo
-    xsq ( imod ) = xsq ( imod ) / ( 2.0_dp * omeg * ( 1.0_dp - dexpo ) )
-    WRITE ( 6000 , * ) imod, xsq ( imod )
+    dexpo = EXP  ( - hbar * omeg / kt )
+    xsq ( imod ) = hbar * ( 1.0_dp + dexpo ) / ( 2.0_dp * omeg * ( 1.0_dp - dexpo ) )
   enddo
 
   mode : do imod = 4 , 3 * natm
+  ! unstable or zero modes are not populated
+  if ( deig ( imod ) .le. 0.0_dp ) cycle
   ! =============================================
   !  generate ngconf configurations for each imod
   ! =============================================
@@ -1321,7 +1340,8 @@ SUBROUTINE generate_modes ( deig , hess , kunit )
         !   mean value: equilibrium position rx,ry,rz - > qx, qy, qz 
         !   width x^2: equation (11) of   J. Phys. Chem. B 2005, 109, 7245 - 7250
         ! ========================================================================
-        CALL boxmuller_basic(G1, 0.0_dp, xsq(imod)) 
+        ! boxmuller_basic takes the standard deviation
+        CALL boxmuller_basic(G1, 0.0_dp, SQRT ( xsq(imod) ) ) 
         qxd(imod) = G1
 
       ! ==========================
@@ -1351,7 +1371,7 @@ SUBROUTINE generate_modes ( deig , hess , kunit )
         WRITE ( kunit , '(i4)' ) ntype
         WRITE ( kunit , * ) ( atypei ( it ) , it = 1 , ntype )
         WRITE ( kunit , * ) ( natmi  ( it ) , it = 1 , ntype )
- 
+        WRITE ( kunit , '(a)' ) 'Cartesian'
         do ia = 1 , natm
           WRITE ( kunit , 200 ) atype(ia), rx(ia) + rrx(ia),ry(ia) + rry(ia),rz(ia) + rrz(ia) , &
                                            dzero , dzero ,dzero , &

@@ -1,0 +1,60 @@
+Example 31: vibrational free energy of inherent structures (vib+fvib) and
+configurations generated from the normal modes (vib+gmod)
+
+Normal modes (calc = 'vib') : the hessian of a configuration of ISCFF is divided by
+sqrt(m_i m_j) and diagonalised : eigenvalues omega_i^2 (EIGFF, in (eV/amu)/A^2,
+omega/2pi in THz = omega x 15.6333) and eigenvectors e_i.
+
+calc = 'vib+fvib' (S. Sastry) : for each inherent structure (minimum of the
+potential energy, written by calc = 'opt' in ISCFF with its energy eIS in ISTHFF), the
+frequency dependent part of the harmonic vibrational free energy, per atom and
+in units of kT,
+    fvib = 1/(2N) sum_{i>3} ln(omega_i^2) x 3N/(3N - nskip)
+(the 3 translations and the negative eigenvalues are skipped). VIBFF gives, in
+100 bins of eIS, eIS, the mean fvib and the density P(eIS).
+
+calc = 'vib+gmod' : for each mode i > 3 of the last configuration, ngconf
+configurations displaced along this mode only, with the mass-weighted normal
+coordinate q_i drawn from a gaussian of variance
+    < q_i^2 > = hbar/(2 omega_i) coth(hbar omega_i / 2kT) ,  T = tempmod
+(quantum harmonic oscillator, Rossano et al., J. Phys. Chem. B 109, 7245 (2005),
+eq. 11 ; classical limit kT/omega_i^2). The displacement of ion a is
+e_i(a) q_i / sqrt(m_a). MODFF holds the configurations (POSFF format), mode by
+mode.
+
+Systems : argon, Lennard-Jones (eps = 0.010323 eV, sigma = 3.405 A), m = 39.948
+  part 1 : liquid, 108 atoms, 120 K, rho = 0.0213 A^-3
+    run_md   : MD, 20 configurations (every 1 ps)
+    run_opt  : inherent structures (L-BFGS) : ISCFF, ISTHFF
+    run_fvib : vib+fvib on the 20 inherent structures : EIGFF, VIBFF
+  part 2 : fcc crystal, 32 atoms, a = 5.30 A (config/ISCFF.fcc), cut-off 5.2 A
+    run_gmod_<T>K : vib+gmod, 50 configurations per mode at 2, 20 and 80 K
+
+Outputs :
+  run_opt/ISTHFF, run_fvib/EIGFF, VIBFF, fvib_eis (eIS, fvib of each structure)
+  run_gmod_<T>K/MODFF
+  vib.png : fvib of each inherent structure against eIS
+  a summary printed at the end of ./run
+
+What to look at :
+  - part 1 : fvib is anticorrelated with eIS (r about -0.4 to -0.8 with only 20
+    structures) : the deeper inherent structures tend to be stiffer (larger
+    fvib, i.e. a lower vibrational entropy)
+  - part 2 : the variance of the generated normal coordinates follows the
+    quantum formula (ratio close to 1, within the statistical error of about
+    2 % ; the same random numbers are used at the three temperatures). At 2 K it is about 16 times the classical
+    kT/omega^2 (zero point motion), 1.7 times at 20 K and 1.05 times at 80 K
+  - mdff and mdff23 give the same EIGFF and VIBFF on the same inherent
+    structures (the L-BFGS of the two codes may end in different minima)
+
+same example as mdff23 examples/ex31
+
+more details in config/ :
+control_md.F
+control_opt.F
+control_fvib.F
+control_gmod_2K.F, control_gmod_20K.F, control_gmod_80K.F
+POSFF, ISCFF.fcc
+
+execute :
+./run   (the mdff executable can be given with MDFF_EXE=/path/to/mdff.x ./run)

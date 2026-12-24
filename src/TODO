@@ -78,7 +78,6 @@ vacf.f90
 vib.f90
 * check if any shape of cell works with this module
 * forces and energy of the configurations : are they needed ?
-* vib+gmod : in development, to be tested
 
 block_average.f90, voisin.f90
 * not tested, or still in construction
@@ -96,8 +95,6 @@ Found while writing doc/mdff.tex and the web documentation (to be checked) :
   For 'linear' F is replaced by f
 * multi_tau.f90 : the y and z components are shifted from x ; the levels > 0
   correlate the last value and not the average
-* vib.f90, vib+gmod : boxmuller_basic takes a standard deviation and receives the
-  variance <x^2> (SQRT missing) ; hbar = kB = 1, not in the units of the code
 * vib.f90 : calc = 'vib' also writes DOSKFF, divided by nk which is not set
 * lharm : no force ; quad_nuc : not used ; static quadrupoles are set to zero
 * msdalgo = 'pp_win', calc = 'efg+acf' and 'rmc' : do nothing
