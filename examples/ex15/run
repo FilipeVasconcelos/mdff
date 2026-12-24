@@ -1,0 +1,166 @@
+#!/bin/bash
+# =====================================================
+# user settings
+description="Example 15: BKS liquid SiO2 (rigid ions, Ewald), 102 ions at 2500 K"
+exemdff=mdff.x                   # name in PATH or full path
+exedlpoly=DLPOLY.Z              # DL_POLY_5 (DLPOLY.X for DL_POLY_4)
+execp2k=cp2k.ssmp               # or cp2k.psmp
+mdff=true
+dlpoly=true
+cp2k=true
+show=false                      # true: also open the figures in a gnuplot window
+export OMP_NUM_THREADS=2
+# =====================================================
+# all three codes: same BKS potential, cutoff 5 A, dt = 1.6 fs, 10000 steps (16 ps), thermostat time 0.1 ps
+#   mdff and CP2K: CSVR (stochastic velocity rescaling), DL_POLY: Nose-Hoover
+# outputs:
+#   <code>/thermo.dat : t(ps) T(K) H/N U/N (eV/ion) P(GPa)   (H = conserved quantity)
+#                       U and P without dispersion tail correction (DL_POLY: tail removed)
+#   <code>/GRTFF      : partial g(r): r all O-O O-Si Si-Si (mdff: computed by the code,
+#                       CP2K: by the code from the CP2K trajectory, DL_POLY: its RDFDAT)
+#   ex15.png : T, U, H and P versus time;  ex15_gr.png : partial g(r)
+#   summary printed at the end
+# details: ex15.ipynb
+rootexample=${PWD}
+example=${description%:*}
+nion=102; no=68; nsi=34
+teq=1.0                         # averages over t > teq ps
+echo "----------------------------------------------------------"
+echo -e ${description}
+echo "----------------------------------------------------------"
+for code in mdff dlpoly cp2k
+do
+    ${!code} || continue
+    exe=exe${code}
+    if ! command -v ${!exe} > /dev/null
+    then
+        echo "${code}: executable ${!exe} not found, skipped"
+        continue
+    fi
+    echo "running ${code} test ${example}"
+    rm -rf ${code}
+    mkdir ${code}
+    cd ${code}
+    case ${code} in
+    mdff)
+        cp ${rootexample}/config/control_md.F ${rootexample}/config/control_gr.F ${rootexample}/config/POSFF .
+        ${exemdff} control_md.F > stdout_md
+        ${exemdff} control_gr.F > stdout_gr 2> /dev/null
+        # OSZIFF: two lines per step (1: step t Etot Ekin Utot ... 2: step T P Pvir_nb Pvir_coul Omega Htot)
+        awk -v n=${nion} '$1 ~ /^[0-9]+$/ { if (++k % 2) { t=$2; u=$5 }
+             else printf "%9.4f %10.2f %12.6f %12.6f %10.4f\n", t, $2, $7/n, u/n, $3 }' OSZIFF > thermo.dat
+        ;;
+    dlpoly)
+        cp ${rootexample}/config/CONFIG ${rootexample}/config/CONTROL ${rootexample}/config/FIELD .
+        ${!exe} > /dev/null 2>&1
+        # DL_POLY always adds the long-range (tail) correction of the C/r^6 term: removed here,
+        # to compare with mdff and CP2K, which truncate the potential at the cutoff
+        elrc=$(awk '/vdw energy/ {print $NF}' OUTPUT); plrc=$(awk '/vdw pressure/ {print $NF}' OUTPUT)
+        # STATIS: header "step time nval", then values: 1 conserved, 2 T, 3 eng_cfg, ..., 27 pressure (katm)
+        awk -v n=${nion} -v elrc=${elrc} -v plrc=${plrc} 'NR<3 {next}
+             NF==3 && $3 ~ /^[0-9]+$/ && $1 ~ /^[0-9]+$/ { if (k) out(); t=$2; k=0; next }
+             { for (i=1; i<=NF; i++) v[++k]=$i }
+             END { out() }
+             function out() { printf "%9.4f %10.2f %12.6f %12.6f %10.4f\n", t, v[2], v[1]/n, (v[3]-elrc)/n, v[27]*0.101325-plrc }' \
+             STATIS > thermo.dat
+        # RDFDAT: one block per pair (O-O, O-Si, Si-Si); written as GRTFF columns r all O-O O-Si Si-Si
+        awk -v no=${no} -v nsi=${nsi} 'NR<3 {next} $1 !~ /^[-+.0-9]/ {b++; i=0; next}
+             { i++; r[i]=$1; g[b,i]=$2; m=i }
+             END { n=no+nsi; print "#  r  ALL-ALL  O-O  O-Si  Si-Si  (from DL_POLY RDFDAT)"
+                   for (i=1; i<=m; i++) printf "%10.4f %12.6f %12.6f %12.6f %12.6f\n", r[i],
+                       (no*no*g[1,i]+2*no*nsi*g[2,i]+nsi*nsi*g[3,i])/(n*n), g[1,i], g[2,i], g[3,i] }' RDFDAT > GRTFF
+        ;;
+    cp2k)
+        cp ${rootexample}/config/input.cp2k ${rootexample}/config/*.POT ${rootexample}/config/control_gr_cp2k.F .
+        ${!exe} -i input.cp2k -o output.cp2k
+        # .ener: step t(fs) Ekin T U H (hartree);  .stress: tensor (bar), P = trace/3
+        awk 'NR==FNR { if (!/^#/) p[$1]=($3+$7+$11)/3; next }
+             /^#/ || !($1 in p) {next}
+             { printf "%9.4f %10.2f %12.6f %12.6f %10.4f\n", $2/1000, $4, $6*ha/n, $5*ha/n, p[$1]*1e-4 }' \
+             ha=27.211386245988 n=${nion} SiO2_BKS-1.stress SiO2_BKS-1.ener > thermo.dat
+        # g(r) from the CP2K trajectory, computed by the code
+        ln -sf SiO2_BKS-1.cell SiO2_BKS-pos-1.cell        # cell file name expected by both versions of xyztoff
+        ln -sf SiO2_BKS-1.xyz SiO2_BKS-pos-1.xyz
+        ${rootexample}/../../bin/xyztoff -i SiO2_BKS-pos-1.xyz -o TRAJFF > /dev/null
+        ${exemdff} control_gr_cp2k.F > stdout_gr 2> /dev/null
+        ;;
+    esac
+    cd ${rootexample}
+done
+
+# ---------------------------------------------------------------------------
+# figures
+plots=""
+for code in mdff dlpoly cp2k
+do
+    [ -s ${code}/thermo.dat ] && [ -s ${code}/GRTFF ] && plots="${plots} ${code}"
+done
+[ -z "${plots}" ] && { echo "no result to plot"; exit 1; }
+# H relative to its value at the first step after t = 0
+for c in ${plots}
+do
+    awk 'NR==FNR { if (!h && $1>0) { h0=$3; h=1 }; next } { printf "%s %10.4f\n", $0, ($3-h0)*1e3 }' \
+        ${c}/thermo.dat ${c}/thermo.dat > ${c}/thermo_rel.dat
+done
+cat > plot << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : (c eq "cp2k") ? "#f47230" : "#00b894"
+set multiplot layout 2,2 title "Example 15: BKS liquid SiO2, 102 ions, 2500 K (thermostat 0.1 ps)"
+set grid; set xlabel "time (ps)"; set key top right
+set ylabel "T (K)"
+plot for [c in codes] c."/thermo.dat" u 1:2 w l lw 1 lc rgb col(c) t c, 2500 w l dt 2 lc rgb "#666666" notitle
+unset key
+set ylabel "U/N (eV/ion), truncated potential"
+plot for [c in codes] c."/thermo.dat" u 1:4 w l lw 1 lc rgb col(c)
+set ylabel "H/N - H/N(t_1), conserved (meV/ion)"
+plot for [c in codes] c."/thermo_rel.dat" u 1:6 w l lw 1.5 lc rgb col(c)
+set ylabel "P (GPa), truncated potential"
+plot for [c in codes] c."/thermo.dat" u 1:5 w l lw 1 lc rgb col(c)
+unset multiplot
+eof
+cat > plot_gr << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : (c eq "cp2k") ? "#f47230" : "#00b894"
+set multiplot layout 1,3 title "Example 15: partial g(r) of BKS liquid SiO2 at 2500 K"
+set grid; set xlabel "r (A)"; set xrange [1:5]; set key top right
+set title "Si-O"; plot for [c in codes] c."/GRTFF" u 1:4 w l lw 2 lc rgb col(c) t c
+unset key
+set title "O-O";  plot for [c in codes] c."/GRTFF" u 1:3 w l lw 2 lc rgb col(c)
+set title "Si-Si"; plot for [c in codes] c."/GRTFF" u 1:5 w l lw 2 lc rgb col(c)
+unset multiplot
+eof
+gnuplot -e 'set term pngcairo size 1200,800 font ",10"; set output "ex15.png"' plot && echo "figure: ex15.png"
+gnuplot -e 'set term pngcairo size 1350,450 font ",10"; set output "ex15_gr.png"' plot_gr && echo "figure: ex15_gr.png"
+${show} && gnuplot -persist -e 'set term x11' plot plot_gr
+
+# ---------------------------------------------------------------------------
+# summary
+echo
+echo "t = 0, same configuration in all codes (static test: U and P must agree)"
+printf "%-7s %13s %10s\n" code "U(0)/N (eV)" "P(0) GPa"
+for code in ${plots}
+do
+    awk -v c=${code} 'NR==1 { printf "%-7s %13.5f %10.3f\n", c, $4, $5 }' ${code}/thermo.dat
+done
+echo
+echo "averages for t > ${teq} ps (canonical sT/<T> = sqrt(2/3N) = $(awk -v n=${nion} 'BEGIN{printf "%.3f", sqrt(2/(3*n))}'))"
+printf "%-7s %8s %7s %11s %8s %16s %10s %10s %10s %9s\n" code "<T>(K)" "sT/<T>" "<U>/N(eV)" "<P>GPa" "drift H(meV/ps)" "Si-O peak" "O-O peak" "Si-Si peak" "O per Si"
+for code in ${plots}
+do
+    # g(r) first peaks (Si-O col 4, O-O col 3, Si-Si col 5); number of O around Si up to the
+    # first Si-O minimum (< 2.6 A), integrated here from g(r): n = 4 pi rho_O int g r^2 dr
+    gr=$(awk '!/^#/ { if ($4>g4) {g4=$4; r4=$1} if ($3>g3) {g3=$3; r3=$1} if ($5>g5) {g5=$5; r5=$1} } END {printf "%.2f %.2f %.2f", r4, r3, r5}' ${code}/GRTFF)
+    rmin=$(awk -v rp=${gr%% *} '!/^#/ && $1>rp && $1<2.6 { if (m=="" || $4<m) {m=$4; r=$1} } END {print r}' ${code}/GRTFF)
+    nsio=$(awk -v r=${rmin} -v no=${no} -v l=10.6605 '!/^#/ { if (n) dr=$1-rp; rp=$1; n++; if ($1<=r) s+=$4*$1^2*dr }
+                END {printf "%.2f", 4*3.14159265*no/l^3*s}' ${code}/GRTFF)
+    awk -v c=${code} -v t0=${teq} -v gr="${gr}" -v nsio=${nsio} '$1>t0 { k++; t+=$2; t2+=$2^2; u+=$4; p+=$5 }
+         { x+=$1; x2+=$1^2; h+=$3; xh+=$1*$3; m++ }
+         END { st=sqrt(t2/k-(t/k)^2); slope=(xh/m-x/m*h/m)/(x2/m-(x/m)^2)*1e3; split(gr, g, " ");
+               printf "%-7s %8.1f %7.3f %11.4f %8.2f %16.2f %8.2f A %8.2f A %8.2f A %9.2f\n", c, t/k, st/(t/k), u/k, p/k, slope, g[1], g[2], g[3], nsio }' \
+         ${code}/thermo.dat
+done
+echo "(U and P without the C/r^6 tail correction. At 2500 K BKS silica hardly diffuses in 16 ps:"
+echo " each run stays in its own amorphous configuration, so <P> differs by a few GPa from run to run;"
+echo " compare t = 0 values and g(r), see ex15.ipynb)"
