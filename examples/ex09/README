@@ -1,0 +1,12 @@
+ex09 : static test of a force field, term by term, against CP2K
+       borosilicate glass, 200 ions (130 O, 50 Si, 20 B), one configuration (config/POSFF,
+       same positions in config/cp2k/BSi.xyz). 11 force fields, from five ingredients:
+       BMHFT (A exp(-Br) - C/r^6 - D/r^8), BMHFTD (dispersion damped, Tang-Toennies),
+       Coulomb (formal charges, Ewald), PIM (polarizable O), PIM with damped charge-dipole term.
+       ./run : builds the control file of the code (config/mdff/control_template + *.POT pieces)
+               and the CP2K input (config/cp2k/input.cp2k, switches set with @SET) for each test,
+               runs both, writes results.dat, ex09.png (differences per test),
+               ex09_forces.png (force differences) and a summary table.
+       Rigid ions: code = CP2K to ~1e-6 (energy), ~2e-5 eV/A (forces), ~2e-4 GPa (stress).
+       PIM: CP2K adds a G=0 term 2pi/3V |sum mu|^2 for the induced dipoles (tin-foil in the code).
+       ex09.ipynb : notebook (French).

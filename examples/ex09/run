@@ -1,48 +1,150 @@
 #!/bin/bash
-
-pwds=$PWD
-EXEMDFF=mdff.x
-EXECP2K=cp2k
-
-echo "generate control files"
-cd config 
-./gen_tests
-ntest=`wc -l DOALLC | awk '{print $1}'`
-cd ..
-
-for ((k=1;k<=$ntest;k++))
+# =====================================================
+# user settings
+description="Example 9: static energy, forces and stress of a borosilicate glass (200 ions), 11 force fields"
+exemdff=mdff.x                   # name in PATH or full path
+execp2k=cp2k.ssmp               # or cp2k.psmp
+cp2k=true                       # CP2K reference: about 1 min for the 11 tests
+show=false                      # true: also open the figures in a gnuplot window
+export OMP_NUM_THREADS=2
+rcut=7.2                        # short-range and real-space Ewald cutoff (A)
+epsw=1e-12                      # Ewald accuracy (code)
+# =====================================================
+# tests: BMHFT BMHFTD Coulomb PIM PIM-damping (1 = on)
+#   BMHFT  : A exp(-Br) - C/r^6 - D/r^8      BMHFTD : same, dispersion damped (Tang-Toennies)
+#   PIM    : polarizable oxygens (induced dipoles), PIM-damping: Tang-Toennies damping of the
+#            charge-dipole interaction
+tests=(
+"1  1 0 0 0 0  BMHFT"
+"2  1 0 1 0 0  BMHFT+Coulomb"
+"3  1 0 1 1 0  BMHFT+Coulomb+PIM"
+"4  1 0 1 0 1  BMHFT+Coulomb+PIM(damped)"
+"5  0 1 0 0 0  BMHFTD"
+"6  0 1 1 0 0  BMHFTD+Coulomb"
+"7  0 1 1 1 0  BMHFTD+Coulomb+PIM"
+"8  0 1 1 0 1  BMHFTD+Coulomb+PIM(damped)"
+"9  0 0 1 0 0  Coulomb"
+"10 0 0 1 1 0  Coulomb+PIM"
+"11 0 0 1 0 1  Coulomb+PIM(damped)"
+)
+# outputs:
+#   mdff/test_N, cp2k/test_N : the runs;  forces_N.dat : F(CP2K) F(code) (eV/A), 3 lines per ion
+#   results.dat : one line per test (energies, pressures, stress and force differences)
+#   ex09.png : differences code - CP2K per test;  ex09_forces.png : F(code) - F(CP2K) for each test
+#   summary printed at the end;  details: ex09.ipynb
+rootexample=${PWD}
+nion=200
+ha=27.211386245988; bohr=0.529177210903
+yes() { [ $1 = 1 ] && echo .true. || echo .false.; }
+include() {      # include <name> <file>: replace the line "!INCLUDE <name>" by the file, if wanted
+    if [ "$3" = 1 ]; then sed -e '\_!INCLUDE <'"$1"'>_{
+r '"$2"'
+d
+}'; else sed -e '\_!INCLUDE <'"$1"'>_d'; fi
+}
+echo "----------------------------------------------------------"
+echo -e ${description}
+echo "----------------------------------------------------------"
+if ! command -v ${exemdff} > /dev/null; then echo "executable ${exemdff} not found"; exit 1; fi
+command -v ${execp2k} > /dev/null || { ${cp2k} && echo "cp2k: ${execp2k} not found, skipped"; cp2k=false; }
+rm -rf mdff cp2k; mkdir mdff cp2k
+for t in "${tests[@]}"
 do
-	echo " ===================================================================== "
-	rep=test.$k
-	echo " doing $rep ..."
-	# ----------------------------------------
-	echo " cp2k running"
-	if [ -d cp2k/$rep ]; then
-		echo " cp2k/$rep already exists... cleaning"
-		rm cp2k/$rep/*
-	else
-		mkdir -p cp2k/$rep
-	fi
-	cd cp2k/$rep
-	cp $pwds/config/run_cp2k run
-	cp $pwds/config/pot_cp2k/*CP2K.POT .
-	cp $pwds/config/pot_cp2k/input_$rep.cp2k input.cp2k
-	./run $EXECP2K
-	cd $pwds
-	# ----------------------------------------
-	echo " mdff running"
-	if [ -d mdff/$rep ]; then
-		echo " mdff/$rep already exists... cleaning"
-		rm mdff/$rep/*
-	else
-		mkdir -p mdff/$rep
-	fi
-	cd mdff/$rep
-	cp $pwds/config/POSFF .
-	cp $pwds/config/run_mdff run
-	cp $pwds/config/pot_mdff/control_$rep.F control.F
-	./run $EXEMDFF $rep
-	cd $pwds
-	# ----------------------------------------
-
+    read k bmh bmhd coul pim pimd name <<< "$t"
+    echo "test ${k} : ${name}"
+    # ---- code: control file from the template and the potential pieces
+    mkdir mdff/test_${k}; cd mdff/test_${k}
+    p=${rootexample}/config/mdff
+    cp ${rootexample}/config/POSFF .
+    # IONS.POT (masses, charges) always included: charges are not used when Coulomb is off
+    include IONS.POT $p/IONS.POT 1 < $p/control_template.F | include BMHFT.POT $p/BMHFT.POT ${bmh} \
+        | include BMHFTD.POT $p/BMHFTD.POT ${bmhd} | include PIM.POT $p/PIM.POT ${pim} \
+        | include PIMD.POT $p/PIMD.POT ${pimd} \
+        | sed -e "s/__RCUT__/${rcut}/g; s/__EPSW__/${epsw}/; s/__BMHFT__/$(yes ${bmh})/; s/__BMHFTD__/$(yes ${bmhd})/; s/__COUL__/$(yes ${coul})/; s/__PIM__/$(yes $((pim+pimd)))/" \
+        > control.F
+    ${exemdff} control.F > log 2> /dev/null
+    awk 'NR>9 {print $8, $9, $10}' CONTFF > forces.dat
+    cd ${rootexample}
+    ${cp2k} || continue
+    # ---- CP2K: one input, switches set with @SET
+    mkdir cp2k/test_${k}; cd cp2k/test_${k}
+    cp ${rootexample}/config/cp2k/* .
+    ewald=none; [ ${coul} = 1 ] && ewald=plain; [ ${pim} = 1 -o ${pimd} = 1 ] && ewald=dipole
+    sed -i -e "s/^@SET BMHFT .*/@SET BMHFT   ${bmh}/; s/^@SET BMHFTD .*/@SET BMHFTD  ${bmhd}/" \
+           -e "s/^@SET COUL .*/@SET COUL    ${coul}/; s/^@SET PIM .*/@SET PIM     ${pim}/" \
+           -e "s/^@SET PIMD .*/@SET PIMD    ${pimd}/; s/^@SET EWALD .*/@SET EWALD   ${ewald}/" \
+           -e "s/^@SET RCUT .*/@SET RCUT    ${rcut}/" input.cp2k
+    ${execp2k} -i input.cp2k -o output.cp2k > /dev/null 2>&1
+    awk -v f=$(awk "BEGIN{print ${ha}/${bohr}}") '/^ *[0-9]+ +[0-9]+ +[A-Z][a-z]? / {print $4*f, $5*f, $6*f}' forces.dat > forces_ev.dat
+    cd ${rootexample}
 done
+
+# ---------------------------------------------------------------------------
+# comparison (only if CP2K ran)
+${cp2k} || { echo "no CP2K reference: nothing to compare"; exit 0; }
+echo "# test U_code(eV) U_cp2k(eV) dU/N(meV) P_code(GPa) P_cp2k(GPa) dP(GPa) max|dsigma|(GPa) rms|dF|(eV/A) max|dF|(eV/A) rms|F|(eV/A)" > results.dat
+for t in "${tests[@]}"
+do
+    read k bmh bmhd coul pim pimd name <<< "$t"
+    m=mdff/test_${k}; c=cp2k/test_${k}
+    # force components, one per line: F_cp2k F_code
+    paste ${c}/forces_ev.dat ${m}/forces.dat | awk '{print $1, $4; print $2, $5; print $3, $6}' > forces_${k}.dat
+    # energies (code: Utot in eV; CP2K: hartree) and stress tensors (code: "total stress tensor" GPa;
+    # CP2K: "STRESS| Analytical stress tensor [bar]", same sign convention)
+    awk -v k=${k} -v n=${nion} -v ha=${ha} '
+        FILENAME ~ /log$/ { if ($1=="Utot") um=$NF
+                            if (/total stress tensor/) s=FNR
+                            if (s && FNR>s && FNR<=s+4 && NF==3 && $1 ~ /^[-+.0-9]/ && i<3) { i++; sm[i]=$1; sm[i+3]=$2; sm[i+6]=$3 } }
+        FILENAME ~ /output.cp2k$/ { if (/ENERGY\| Total FORCE_EVAL/) uc=$NF*ha
+                            if (/STRESS\| Analytical stress tensor \[bar\]/) sl=FNR
+                            if (sl && FNR>=sl+2 && FNR<=sl+4) { j++; sc[j]=$3*1e-4; sc[j+3]=$4*1e-4; sc[j+6]=$5*1e-4 } }
+        FILENAME ~ /forces/ { d=$2-$1; s2+=d*d; f2+=$1*$1; if (d<0) d=-d; if (d>dm) dm=d; nf++ }
+        END { pm=(sm[1]+sm[5]+sm[9])/3; pc=(sc[1]+sc[5]+sc[9])/3
+              for (l=1; l<=9; l++) { d=sm[l]-sc[l]; if (d<0) d=-d; if (d>ds) ds=d }
+              printf "%3d %16.6f %16.6f %11.5f %10.4f %10.4f %9.5f %10.5f %12.3e %12.3e %10.4f\n",
+                     k, um, uc, (um-uc)/n*1e3, pm, pc, pm-pc, ds, sqrt(s2/nf), dm, sqrt(f2/nf) }' \
+        ${m}/log ${c}/output.cp2k forces_${k}.dat >> results.dat
+done
+
+# ---------------------------------------------------------------------------
+# figures
+names=""; for t in "${tests[@]}"; do read k a b c d e name <<< "$t"; names="${names} ${name}"; done
+cat > plot << eof
+#!/usr/bin/gnuplot
+names = "${names}"
+set multiplot layout 1,2 title "Example 9: ${exemdff} - CP2K, borosilicate glass, 200 ions (same configuration)"
+set grid; set logscale y; set format y "10^{%L}"; set xtics rotate by 45 right font ",8"
+set xrange [0.3:11.7]; set boxwidth 0.35; set style fill solid 0.8 noborder; set key top left
+set ylabel "|U_{code} - U_{CP2K}| / N  (eV/ion)"
+plot "results.dat" u (\$1):(abs(\$4)*1e-3+1e-12):xtic(word(names,int(\$1))) w boxes lc rgb "#257de0" t "energy"
+set ylabel "force difference (eV/A)"
+plot "results.dat" u (\$1-0.18):(\$9+1e-12):xtic(word(names,int(\$1))) w boxes lc rgb "#257de0" t "rms |dF|", \
+     "" u (\$1+0.18):(\$10+1e-12) w boxes lc rgb "#f47230" t "max |dF|"
+unset multiplot
+eof
+cat > plot_forces << eof
+#!/usr/bin/gnuplot
+names = "${names}"
+set multiplot layout 3,4 title "Example 9: force components, F_{code} - F_{CP2K} versus F_{CP2K} (eV/A)"
+set grid; set key off; set tics font ",7"; set format y "%g"
+do for [k=1:${#tests[@]}] {
+  set title word(names,k) font ",9"
+  plot "forces_".k.".dat" u 1:(\$2-\$1) w p pt 7 ps 0.3 lc rgb "#257de0", 0 w l lc rgb "#666666" dt 2
+}
+unset multiplot
+eof
+gnuplot -e 'set term pngcairo size 1300,550 font ",10"; set output "ex09.png"' plot && echo "figure: ex09.png"
+gnuplot -e 'set term pngcairo size 1200,950 font ",10"; set output "ex09_forces.png"' plot_forces && echo "figure: ex09_forces.png"
+${show} && gnuplot -persist -e 'set term x11' plot plot_forces
+
+# ---------------------------------------------------------------------------
+# summary
+echo
+printf "%-28s %14s %11s %10s %9s %12s %12s %12s\n" test "U_code (eV)" "dU/N(meV)" "P (GPa)" "dP(GPa)" "max|dsig|" "rms|dF|" "max|dF|"
+i=0
+for t in "${tests[@]}"
+do
+    read k a b c d e name <<< "$t"
+    awk -v k=${k} -v nm="${name}" '$1==k { printf "%-28s %14.4f %11.5f %10.4f %9.5f %12.2e %12.2e %12.2e\n", nm, $2, $4, $5, $7, $8, $9, $10 }' results.dat
+done
+echo "(d = code - CP2K; stress and pressure in GPa, forces in eV/A; static: no kinetic term)"

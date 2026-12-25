@@ -6,8 +6,8 @@
         lvnlist       = .true.
         posff_data    = 'rnn'
         lreduced      = .false.
-        lbmhft        = __BMH__
-        lbmhftd       = __FT_ON__
+        lbmhft        = __BMHFT__
+        lbmhftd       = __BMHFTD__
         lcoulomb      = __COUL__
         longrange     = 'ewald'
         lstatic       = .true.
@@ -17,6 +17,7 @@
 &end
 
 &fieldtag
+        lwrite_dip    = __PIM__     ! induced dipoles written to DIPFF (with PIM only)
 
         !INCLUDE <IONS.POT>
 
