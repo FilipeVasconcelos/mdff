@@ -1,0 +1,35 @@
+#!/bin/bash
+# ==========================================================================
+# Size effect on the EFG distributions : same protocol as run at rho = 1.2 , T = 1
+# (melt at T = 3 , equilibration then production at T = 1) with 500 and 4000 ions,
+# to compare with the 1000 ions of run. 2 10^6 sites for every size.
+# usage : EXE=/path/mdff.x ./run_taille        ( about 1 h 30 on 4 cores )
+# ==========================================================================
+root=$(cd "$(dirname "$0")" && pwd)
+exe=${EXE:-mdff.x}
+SEEDS=${SEEDS:-"1 2 3 4"}
+XAS=${XAS:-"0.9 0.8"}
+SIZES=${SIZES:-"500 4000"}
+out=${OUT:-${root}/runs_taille}
+F=${F:-1}             # divides every number of steps (tests)
+
+# md <equil|prod> <T> <posff_data> <nsteps> <dt> <nconf> ; from ./POSFF , updates it
+md () {
+  local n=$(( $4 / F )) lt=.false. per=$(( $4 / F )) tau=0.1d0
+  [ "$1" = "prod" ] && { lt=.true. ; per=$(( n / $6 )) ; tau=0.5d0 ; }
+  sed -e "s/@FPOSFF@/$3/;s/@LTRAJ@/${lt}/;s/@TPERIOD@/${per}/;s/@SEED@/${s}/;s/@NPAS@/${n}/" \
+      -e "s/@DT@/$5/;s/@TEMP@/$2d0/;s/@TAU@/${tau}/;s/@NPRINT@/$(( n / 20 ))/g" ${root}/config/control_md.F > control_$1.F
+  ${exe} control_$1.F > stdout_$1
+  mv OSZIFF OSZIFF_$1 ; cp CONTFF POSFF
+}
+one () {    # <seed> <x_A> <N>
+  s=$1 ; local x=$2 N=$3 nconf npas d=${out}/s$1/N$3_x$2_rho1.2_T1.0
+  nconf=125 ; npas=50000 ; [ ${N} -le 1000 ] && { nconf=$(( 500000 / N )) ; npas=$(( 100 * nconf )) ; }
+  mkdir -p ${d} && cd ${d}
+  awk -v seed=${s} -v rho=1.2 -v N=${N} -v nA=$(awk -v x=${x} -v N=${N} 'BEGIN{printf "%d",N*x+.5}') -f ${root}/config/start_sc.awk > POSFF
+  md equil 3.0 rnn 20000 0.002d0 ; md equil 1.0 rvf 20000 0.004d0 ; md prod 1.0 rvf ${npas} 0.004d0 ${nconf}
+  sed -e "s/@NCONF@/${nconf}/;s/@QA@/1.0d0/;s/@QB@/$(awk -v x=${x} 'BEGIN{printf "%.4fd0",-x/(1-x)}')/" ${root}/config/control_efg.F > control_efg.F
+  ${exe} control_efg.F > stdout_efg ; mv EFGALL EFGALL_q
+}
+for s0 in ${SEEDS} ; do ( for n0 in ${SIZES} ; do for x0 in ${XAS} ; do ( one ${s0} ${x0} ${n0} ) ; done ; done ) & done ; wait
+echo "done : ${out}"

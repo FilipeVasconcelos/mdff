@@ -1,4 +1,4 @@
-"""Functions shared by analyse.py and czjzek_etendu.py : reading of the mdff outputs, Gaussian
+"""Functions shared by analyse.py , czjzek_etendu.py and taille.py : reading of the mdff outputs, Gaussian
 isotropic model (GIM, Czjzek), extended Czjzek model (ECM)"""
 import os
 for v in ("OMP", "OPENBLAS", "MKL"): os.environ[v + "_NUM_THREADS"] = "1"
@@ -10,9 +10,9 @@ NION = 1000
 
 def blocks(f, c0, nc):
     """columns c0..c0+nc-1 (0 = species) of every configuration -> box , (conf , ion , nc)"""
-    l = open(f, "rb").read().split(b"\n"); n = NION + 9; m = len(l) // n
+    l = open(f, "rb").read().split(b"\n"); nion = int(l[0]); n = nion + 9; m = len(l) // n
     t = b" ".join(b" ".join(l[k * n + 9:(k + 1) * n]) for k in range(m)).replace(b"A", b"0").replace(b"B", b"1")
-    return float(l[2].split()[0]), np.array(t.split(), float).reshape(m, NION, -1)[..., c0:c0 + nc]
+    return float(l[2].split()[0]), np.array(t.split(), float).reshape(m, nion, -1)[..., c0:c0 + nc]
 
 def efgall(f):
     """EFG tensors with the sign of NMRFF (lefg_vasp_sign) : xx yy zz xy xz yz , traceless"""
