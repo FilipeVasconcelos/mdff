@@ -904,6 +904,7 @@
   type: logique
   defaut: ".false."
   role: "Écrit le champ électrique de chaque ion dans EFALL. Demande [[doefield]]."
+  note: "Sans [[lcoulomb]], le fichier n'est pas écrit (avertissement dans la sortie)."
   exemples: [ex04]
 - id: lwrite_dip
   nom: lwrite_dip
@@ -913,6 +914,7 @@
   type: logique
   defaut: ".false."
   role: "Écrit le dipôle total de chaque ion (statique, induit et Wannier) dans DIPFF à la fin du calcul ([[calc]] = 'md')."
+  note: "Sans [[lcoulomb]], le fichier n'est pas écrit (avertissement dans la sortie)."
   exemples: [ex33]
 
 # ------------------------------------------------------------------ pim
@@ -1367,6 +1369,7 @@
   type: logique
   defaut: ".false."
   role: "Écrit EFGALL et NMRFF à la fin du calcul. Demande [[doefg]]."
+  note: "Sans [[lcoulomb]], les fichiers ne sont pas écrits (avertissement dans la sortie)."
   exemples: [ex04]
 - id: quad_nuc
   nom: quad_nuc
