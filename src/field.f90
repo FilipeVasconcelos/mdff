@@ -126,6 +126,7 @@ SUBROUTINE field_init
                          dip           , &
                          quad          , &
                          lwrite_dip    , &
+                         lwrite_quad   , &
                          lwrite_ef     , &
                          lwrite_efg    , &
                          lefg_vasp_sign
