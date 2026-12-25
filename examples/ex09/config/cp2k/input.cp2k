@@ -1,0 +1,82 @@
+# ex09 : static energy, forces and stress of a borosilicate glass (200 ions)
+# the run script sets the switches below for each test (1 = on, 0 = off;
+# EWALD = none, plain or dipole). No comment on a @SET line: it would be part of the value
+@SET BMHFT   1
+@SET BMHFTD  0
+@SET COUL    1
+@SET PIM     0
+@SET PIMD    0
+@SET EWALD   plain
+@SET L       14.4917369190
+@SET RCUT    7.2
+
+&GLOBAL
+  PROJECT_NAME BSi
+  RUN_TYPE     ENERGY_FORCE
+  PRINT_LEVEL  MEDIUM
+&END GLOBAL
+
+&FORCE_EVAL
+  METHOD FIST
+  STRESS_TENSOR ANALYTICAL
+  &MM
+    &FORCEFIELD
+      IGNORE_MISSING_CRITICAL_PARAMS T
+      SHIFT_CUTOFF F
+      # Born-Mayer-Huggins-Fumi-Tosi: A exp(-B r) - C/r^6 - D/r^8 (A, C, D in hartree units, B in 1/A)
+      # BMHFTD: same with Tang-Toennies damping (parameter BD) of the dispersion terms
+@IF ${BMHFT} == 1
+      @INCLUDE 'BMHFT_CP2K.POT'
+@ENDIF
+@IF ${BMHFTD} == 1
+      @INCLUDE 'BMHFTD_CP2K.POT'
+@ENDIF
+@IF ${COUL} == 1
+      @INCLUDE 'IONS_CP2K.POT'
+@ENDIF
+@IF ${PIM} == 1
+      @INCLUDE 'PIM_CP2K.POT'
+@ENDIF
+@IF ${PIMD} == 1
+      @INCLUDE 'PIM_DAMPING_CP2K.POT'
+@ENDIF
+    &END FORCEFIELD
+    &POISSON
+      &EWALD
+@IF ${EWALD} == none
+        EWALD_TYPE NONE
+@ENDIF
+@IF ${EWALD} /= none
+        EWALD_TYPE EWALD
+        ALPHA 0.67698
+        GMAX  31
+        RCUT  ${RCUT}
+@ENDIF
+@IF ${EWALD} == dipole
+        &MULTIPOLES T
+          MAX_MULTIPOLE_EXPANSION DIPOLE
+          POL_SCF SELF_CONSISTENT
+          EPS_POL 1.0e-8
+          MAX_IPOL_ITER 200
+        &END MULTIPOLES
+@ENDIF
+      &END EWALD
+    &END POISSON
+  &END MM
+  &SUBSYS
+    &CELL
+      ABC ${L} ${L} ${L}
+    &END CELL
+    &TOPOLOGY
+      COORD_FILE_NAME   BSi.xyz
+      COORD_FILE_FORMAT XYZ
+    &END TOPOLOGY
+  &END SUBSYS
+  &PRINT
+    &FORCES
+      FILENAME =forces.dat
+    &END FORCES
+    &STRESS_TENSOR
+    &END STRESS_TENSOR
+  &END PRINT
+&END FORCE_EVAL
