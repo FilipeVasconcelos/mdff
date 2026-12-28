@@ -126,6 +126,7 @@ SUBROUTINE field_init
                          dip           , &
                          quad          , &
                          lwrite_dip    , &
+                         lwrite_quad   , &
                          lwrite_ef     , &
                          lwrite_efg    , &
                          lefg_vasp_sign
@@ -309,6 +310,12 @@ SUBROUTINE write_DIPFF
   ! local
   integer :: ia , it
 
+  ! mu_t exists only when the electrostatics is computed (lcoulomb)
+  if ( .not. allocated ( mu_t ) ) then
+    if ( ionode ) WRITE ( stdout , '(a)' ) 'WARNING : DIPFF not written, no induced dipoles without lcoulomb'
+    return
+  endif
+
   if ( ionode ) then
 
   write(stdout,'(a)') 'writing DIPFF'
@@ -352,6 +359,12 @@ SUBROUTINE write_QUADFF
 
   ! local
   integer :: ia , it
+
+  ! theta_t exists only when the electrostatics is computed (lcoulomb)
+  if ( .not. allocated ( theta_t ) ) then
+    if ( ionode ) WRITE ( stdout , '(a)' ) 'WARNING : QUADFF not written, no quadrupoles without lcoulomb'
+    return
+  endif
 
   if ( ionode ) then
 
@@ -399,6 +412,12 @@ SUBROUTINE write_EFGALL
 
   ! local
   integer :: ia , it
+
+  ! efg_t exists only when the electrostatics is computed (lcoulomb)
+  if ( .not. allocated ( efg_t ) ) then
+    if ( ionode ) WRITE ( stdout , '(a)' ) 'WARNING : EFGALL not written, no electric field gradients without lcoulomb'
+    return
+  endif
 
   if ( ionode ) then
 
@@ -468,6 +487,12 @@ SUBROUTINE write_NMRFF
   integer, parameter :: lwork = 102
   real(kind=dp) :: v ( 3 , 3 ) , w ( 3 ) , work ( lwork ) , ws ( 3 ) , tmp , eta , sgn
 
+  ! efg_t exists only when the electrostatics is computed (lcoulomb)
+  if ( .not. allocated ( efg_t ) ) then
+    if ( ionode ) WRITE ( stdout , '(a)' ) 'WARNING : NMRFF not written, no electric field gradients without lcoulomb'
+    return
+  endif
+
   if ( .not. ionode ) return
 
   sgn = 1.0_dp
@@ -524,6 +549,12 @@ SUBROUTINE write_EFALL
 
   ! local
   integer :: ia , it
+
+  ! ef_t exists only when the electrostatics is computed (lcoulomb)
+  if ( .not. allocated ( ef_t ) ) then
+    if ( ionode ) WRITE ( stdout , '(a)' ) 'WARNING : EFALL not written, no electric fields without lcoulomb'
+    return
+  endif
 
   if ( ionode ) then
 

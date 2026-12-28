@@ -904,6 +904,7 @@
   type: logique
   defaut: ".false."
   role: "Écrit le champ électrique de chaque ion dans EFALL. Demande [[doefield]]."
+  note: "Sans [[lcoulomb]], le fichier n'est pas écrit (avertissement dans la sortie)."
   exemples: [ex04]
 - id: lwrite_dip
   nom: lwrite_dip
@@ -913,9 +914,20 @@
   type: logique
   defaut: ".false."
   role: "Écrit le dipôle total de chaque ion (statique, induit et Wannier) dans DIPFF à la fin du calcul ([[calc]] = 'md')."
+  note: "Sans [[lcoulomb]], le fichier n'est pas écrit (avertissement dans la sortie)."
   exemples: [ex33]
 
 # ------------------------------------------------------------------ pim
+- id: lwrite_quad
+  nom: lwrite_quad
+  theme: coulomb
+  groupe: champ
+  section: fieldtag
+  type: logique
+  defaut: ".false."
+  role: "Écrit le quadrupôle de chaque ion (xx yy zz xy xz yz) dans QUADFF à la fin du calcul ([[calc]] = 'md')."
+  note: "Les quadrupôles ne sont pas pris en compte dans l'électrostatique (Θ = 0 dans get_dipole_moments) : QUADFF ne contient que des zéros. Sans [[lcoulomb]], le fichier n'est pas écrit."
+  exemples: []
 - id: ldip_polar
   nom: ldip_polar
   theme: pim
@@ -1367,6 +1379,7 @@
   type: logique
   defaut: ".false."
   role: "Écrit EFGALL et NMRFF à la fin du calcul. Demande [[doefg]]."
+  note: "Sans [[lcoulomb]], les fichiers ne sont pas écrits (avertissement dans la sortie)."
   exemples: [ex04]
 - id: quad_nuc
   nom: quad_nuc
