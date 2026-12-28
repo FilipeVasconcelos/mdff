@@ -26,7 +26,7 @@
        &DAMPING
           TYPE Tang-Toennies
           ATOM Si
-          BIJ 3.66418
+          BIJ 3.66480
           ORDER 4
           CIJ 1.44589
        &END DAMPING

@@ -14,6 +14,7 @@
 &mdtag
 &end
 &fieldtag
+        lwrite_dip    = __PIM__     ! induced dipoles written to DIPFF (with PIM only)
         !         O         Si
         mass = 15.99994d0  28.084d0
         !INCLUDE <IONS.POT>
