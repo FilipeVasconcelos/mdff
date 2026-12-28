@@ -160,6 +160,27 @@ ajustable sur un spectre.
 
 ![Czjzek étendu](fig_czjzek_etendu.png)
 
+### Taille de la boîte (T = 1, rho = 1,2)
+
+500, 1000 et 4000 particules, 2 millions de sites pour chaque taille.
+
+| A | P | <η> | sigma | A sans voisin B | écart à 1000 (Vzz / η) |
+|---|---|---|---|---|---|
+| 90:10, N = 500 | 0,229 | 0,478 | 5,45 | 33,7 % | 0,8 % / 0,3 % |
+| 90:10, N = 1000 | 0,226 | 0,478 | 5,45 | 34,0 % | bruit : 0,7 % / 0,3 % |
+| 90:10, N = 4000 | 0,229 | 0,477 | 5,45 | 33,7 % | 0,7 % / 0,3 % |
+| 80:20, N = 500 | 0,307 | 0,545 | 3,20 | 7,1 % | 0,4 % / 0,3 % |
+| 80:20, N = 1000 | 0,308 | 0,546 | 3,19 | 7,3 % | bruit : 0,4 % / 0,2 % |
+| 80:20, N = 4000 | 0,308 | 0,546 | 3,20 | 7,3 % | 0,4 % / 0,3 % |
+
+L'écart est la part des sites mal placés par rapport à N = 1000 ; le bruit est l'écart
+attendu entre deux échantillons de la même distribution. **Pas d'effet de taille
+visible entre 1000 et 4000 particules** pour A ni pour B (`taille.json`). À 500, seul
+Vzz de B s'écarte un peu plus que le bruit (2,3 % pour 1,3 % à 90:10, 1,1 % pour 0,6 %
+à 80:20).
+
+![taille](fig_taille.png)
+
 ### Précautions
 
 - **Le 50:50 cristallise à T = 0,5** dans les quatre départs (pic de S(k) à 640-720 au
@@ -168,9 +189,11 @@ ajustable sur un spectre.
 - **90:10 à T = 0,7 et 0,5** : pas de pic de cristal, mais les quatre départs diffèrent
   davantage (jusqu'à 0,015 sur P et 0,014 sur <η>). Relaxation lente ou début de mise
   en ordre, non tranché : les écarts entre T = 1, 0,7 et 0,5 n'y sont pas significatifs.
+- **90:10 à T = 1 est surfondu** : à 500 particules, un départ sur quatre commence à
+  s'ordonner dans le dernier tiers (pic de S(k) de 25 à 110). Rien de tel à 1000 et 4000.
 - Erreur statistique ailleurs (4 départs) : 0,006 au plus sur P, 0,003 au plus sur <η>.
 - Géométrie d'un alliage, pas d'un oxyde ; paramètres de Kob-Andersen optimisés pour
-  80:20. Effet de taille non testé. Les cas non neutres de fig_charges.png utilisent un
+  80:20. Effet de taille testé à 90:10 et 80:20 seulement. Les cas non neutres de fig_charges.png utilisent un
   fond uniforme compensateur.
 
 Fichiers
@@ -182,9 +205,15 @@ Fichiers
   et EFGALL_B (environ 10 minutes)
 - `czjzek_etendu.py <dossier runs>` : test du modèle étendu (2 minutes) ; résultats dans
   `czjzek_etendu.json`. `efg_tools.py` : fonctions communes aux deux scripts
+- `run_taille` (environ 1 h 30) puis `taille.py <dossier runs> <dossier runs_taille>` :
+  effet de taille ; sorties de mdff dans `outputs/taille/`
 - `outputs/s<départ>/x<x>_rho<rho>_T<T>/` : contrôles, OSZIFF, ISTHFF, DTVZZFF,
   DTETAFF, DTIBUFF (charges neutres)
 - `table.txt`, `results.json` : tous les cas, erreurs, distances au modèle
+
+Les graines des scripts awk n'avaient pas d'effet avec certaines versions de mawk (srand
+ignoré) : les départs de `outputs/s*` sont bien indépendants, mais pas reproductibles à
+l'identique. Corrigé depuis (`outputs/taille` et la suite).
 
 Les trajectoires et les EFGALL (plus de 10 Go) ne sont pas versionnés.
 
