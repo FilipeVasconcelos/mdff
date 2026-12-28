@@ -1,7 +1,13 @@
-ex18 : static PIM test table on SiO2 (102 ions), forces, energy and stress
-       compared with CP2K. Same machinery as ex09 (borosilicate glass),
-       same example as mdff23 examples/ex18.
-       config/test.config : global parameters (RCUT, EPSW, CONV_SCF) and the
-       table of the 11 tests (BMHFT, BMHFTD, Coulomb, PIM, PIM damping).
-       ./run : generates the control files (config/gen_tests), runs CP2K and
-       mdff for each test and compares them (config/compare).
+ex18 : static test of the PIM force field of silica, term by term, against CP2K
+       liquid SiO2, 102 ions (68 O, 34 Si), the configuration of ex12 (config/POSFF, same
+       positions in config/cp2k/SiO2.xyz). 11 force fields, as in ex09:
+       BMHFT (A exp(-Br) - C/r^6 - D/r^8), BMHFTD (dispersion damped, Tang-Toennies),
+       Coulomb (formal charges, Ewald), PIM (polarizable O), PIM with damped charge-dipole term.
+       ./run : builds the control file of the code (config/mdff/control_template + *.POT pieces)
+               and the CP2K input (config/cp2k/input.cp2k, switches set with @SET) for each test,
+               runs both, writes results.dat, ex18.png (differences per test),
+               ex18_forces.png (force differences) and a summary table.
+       Rigid ions: code = CP2K to ~1e-7..1e-6 (energy), ~3e-5 eV/A (forces), ~2e-4 GPa (stress).
+       PIM: CP2K adds a G=0 term 2pi/3V |sum mu|^2 for the induced dipoles (tin-foil in the code);
+       large here (big O polarizability, small box).
+       ex18.ipynb : notebook (French).
