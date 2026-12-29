@@ -1,0 +1,10 @@
+ex20 : NaCl rock salt, 64 ions
+UNITS eV
+molecules 1
+NaCl
+nummols  1
+atoms 64
+Na 22.989769  1.000 32
+Cl 35.453    -1.000 32
+FINISH
+CLOSE

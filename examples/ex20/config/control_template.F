@@ -15,7 +15,7 @@
 &end
 &coulombtag
         lautoES = .true.
-        epsw    = 1e-5
+        epsw    = __EPSW__
 &end
 &fieldtag
         !          Na          Cl

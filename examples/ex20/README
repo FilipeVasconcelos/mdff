@@ -1,5 +1,13 @@
-ex20 : Ewald sum on NaCl rock salt (8 ions), a = 5.0 -> 6.0 A.
-       mdff/Utot.dat : Utot(a) and the Madelung energy
-       U = - 4 alpha e^2 / (4 pi eps0 a/2), alpha = 1.747564594633.
-       With epsw = 1e-5 the difference is ~1e-3 eV, with epsw = 1e-8 ~ 5e-6 eV.
-       Same example as mdff23 examples/ex20 (old test_ewald).
+ex20 : Ewald sum on NaCl rock salt (8 ions, one conventional cell)
+       1. lattice parameter a = 5.0 -> 6.0 A : Utot compared with the Madelung energy
+          U = - 4 alpha_M e^2 / (4 pi eps0 a/2), alpha_M = 1.747564594633,
+          and with DL_POLY (2x2x2 cells, 64 ions, energy / 8)
+       2. a = 5.64 A : error of the Ewald sum as a function of epsw (1e-2 -> 1e-12)
+       ./run : builds POSFF and the control file from config/ (POSFF.template,
+               control_template), runs the code and DL_POLY (config/dlpoly), writes
+               mdff/Utot.dat, mdff/epsw.dat, dlpoly/*.dat, ex20.png, ex20_epsw.png
+               and a summary table.
+       With epsw = 1e-12 the code gives the Madelung energy to ~1e-10 eV; the error
+       follows epsw (not monotonic: kmax is rounded). DL_POLY (SPME) agrees to a few
+       micro-eV per ion.
+       ex20.ipynb : notebook (French).
