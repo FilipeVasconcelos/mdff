@@ -1,0 +1,160 @@
+#!/bin/bash
+# =====================================================================
+# ex20 : Ewald sum on NaCl rock salt (8 ions, one conventional cell).
+#   1. lattice parameter a from 5.0 to 6.0 A : Utot compared with the
+#      Madelung energy U_M = - 4 alpha_M e^2 / (4 pi eps0 r0), r0 = a/2,
+#      alpha_M = 1.747564594633, and with DL_POLY (2x2x2 cells, 64 ions)
+#   2. a = 5.64 A : error of the Ewald sum as a function of epsw
+#      (DL_POLY : "ewald precision")
+# outputs : mdff/Utot.dat, mdff/epsw.dat, dlpoly/Utot.dat,
+#           dlpoly/precision.dat, ex20.png, ex20_epsw.png, summary
+# The codes are taken from the PATH (EXE=..., DLPOLY=... to change).
+# =====================================================================
+EXE=${EXE:-mdff.x}
+DLPOLY=${DLPOLY:-DLPOLY.Z}
+E2=14.3996441494161        # e^2/(4 pi eps0) in eV.A, as in the code
+ALPHAM=1.747564594633      # Madelung constant of rock salt
+amin=5.0 ; amax=6.0 ; n=10 # scan of the lattice parameter
+a0=5.64                    # lattice parameter of the epsw scan
+EPSW_SCAN="1e-2 1e-3 1e-4 1e-5 1e-6 1e-7 1e-8 1e-9 1e-10 1e-11 1e-12"
+EPSW_A=1e-12               # epsw of the scan in a
+
+madelung() { awk -v a=$1 -v e2=$E2 -v am=$ALPHAM 'BEGIN{printf("%.10f",-4.0*am*e2/(a/2.0))}' ; }
+alat()     { awk -v i=$1 -v a0=$amin -v a1=$amax -v n=$n 'BEGIN{printf("%.6f",a0+i*(a1-a0)/n)}' ; }
+
+# --- code ------------------------------------------------------------
+# one static run : $1 = a, $2 = epsw, $3 = directory
+run_code() {
+    mkdir -p $3
+    sed -e "s/__a__/$1/g" config/POSFF.template > $3/POSFF
+    sed -e "s/__EPSW__/$2/" config/control_template.F > $3/control.F
+    ( cd $3 && $EXE control.F > log 2>&1 )
+}
+getu()  { grep Utot $1/log | head -n 1 | awk '{printf("%.10f",$NF)}' ; }
+geta()  { grep -m1 "^ *alpha " $1/log | awk '{print $NF}' ; }
+getk()  { grep -m1 "^ *kmax " $1/log | awk '{print $(NF-2)}' ; }
+
+rm -rf mdff ; mkdir -p mdff
+echo "#  a(A)        U_code(eV)          U_Madelung(eV)" > mdff/Utot.dat
+for ((i=0;i<=n;i++)) ; do
+    a=$(alat $i)
+    run_code $a $EPSW_A mdff/a_$i
+    printf "%10.6f %20.10f %20.10f\n" $a $(getu mdff/a_$i) $(madelung $a) >> mdff/Utot.dat
+done
+echo "#  epsw   alpha(1/A)  kmax       U_code(eV)          U_Madelung(eV)" > mdff/epsw.dat
+k=0
+for e in $EPSW_SCAN ; do
+    run_code $a0 $e mdff/epsw_$k
+    d=mdff/epsw_$k
+    printf "%8s %10s %5s %20.10f %20.10f\n" $e $(geta $d) $(getk $d) $(getu $d) $(madelung $a0) >> mdff/epsw.dat
+    k=$((k+1))
+done
+
+# --- DL_POLY (2x2x2 conventional cells, 64 ions : U / 8) --------------
+# one static run : $1 = a, $2 = ewald precision, $3 = directory
+mkconfig() {
+awk -v n=2 -v a=$1 'BEGIN{
+  L=n*a ; h=a/2
+  printf("NaCl %dx%dx%d, a = %.6f\n         0         1  %8d\n",n,n,n,a,8*n^3)
+  printf("%20.10f %20.10f %20.10f\n%20.10f %20.10f %20.10f\n%20.10f %20.10f %20.10f\n",L,0,0,0,L,0,0,0,L)
+  split("0 0 0 0 1 1 1 0 1 1 1 0",na," ") ; split("1 0 0 1 1 1 0 0 1 0 1 0",cl," ") ; k=0
+  for(t=1;t<=2;t++) for(i=0;i<n;i++) for(j=0;j<n;j++) for(l=0;l<n;l++) for(s=0;s<4;s++){
+    if(t==1){x=na[3*s+1];y=na[3*s+2];z=na[3*s+3];nm="Na"} else {x=cl[3*s+1];y=cl[3*s+2];z=cl[3*s+3];nm="Cl"}
+    k++ ; printf("%-8s%10d\n%20.10f %20.10f %20.10f\n",nm,k,i*a+x*h-L/2,j*a+y*h-L/2,l*a+z*h-L/2)}}'
+}
+run_dlpoly() {
+    mkdir -p $3
+    cp config/dlpoly/FIELD $3/
+    sed -e "s/__PREC__/$2/" config/dlpoly/CONTROL_template > $3/CONTROL
+    mkconfig $1 > $3/CONFIG
+    ( cd $3 && $DLPOLY > log 2>&1 )
+}
+# configuration energy of the first STATIS record, divided by 8
+getud() { awk 'NR==4{printf("%.10f",$3/8.0)}' $1/STATIS ; }
+
+dl_poly=false
+if command -v $DLPOLY > /dev/null ; then
+    dl_poly=true
+    rm -rf dlpoly ; mkdir -p dlpoly
+    echo "#  a(A)        U_dlpoly/8(eV)      U_Madelung(eV)" > dlpoly/Utot.dat
+    for ((i=0;i<=n;i++)) ; do
+        a=$(alat $i)
+        run_dlpoly $a 1e-12 dlpoly/a_$i
+        printf "%10.6f %20.10f %20.10f\n" $a $(getud dlpoly/a_$i) $(madelung $a) >> dlpoly/Utot.dat
+    done
+    echo "#  precision   U_dlpoly/8(eV)      U_Madelung(eV)" > dlpoly/precision.dat
+    k=0
+    for e in 1e-4 1e-5 1e-6 1e-7 1e-8 1e-9 1e-10 1e-11 1e-12 ; do
+        run_dlpoly $a0 $e dlpoly/prec_$k
+        printf "%8s %20.10f %20.10f\n" $e $(getud dlpoly/prec_$k) $(madelung $a0) >> dlpoly/precision.dat
+        k=$((k+1))
+    done
+else
+    echo "DL_POLY ($DLPOLY) not found : reference skipped"
+fi
+
+# --- figures ----------------------------------------------------------
+if command -v gnuplot > /dev/null ; then
+    DLP="" ; DLPD="" ; DLPE=""
+    if $dl_poly ; then
+        DLP=", 'dlpoly/Utot.dat' u 1:(\$2/8) w p pt 6 ps 1.6 lw 2 lc rgb '#00b894' t 'DL\\_POLY'"
+        DLPD=", 'dlpoly/Utot.dat' u 1:((\$2-\$3)/8*1000) w lp pt 6 ps 1.2 lw 2 lc rgb '#00b894' t 'DL\\_POLY'"
+        DLPE=", 'dlpoly/precision.dat' u 1:(abs(\$2-\$3)/8*1000) w lp pt 6 ps 1.2 lw 2 lc rgb '#00b894' t 'DL\\_POLY (ewald precision)'"
+    fi
+    gnuplot <<EOG
+set terminal pngcairo size 1500,600 font ',13'
+set output 'ex20.png'
+set multiplot layout 1,2
+set grid lc rgb '#dddddd'
+set xlabel 'a (Å)'
+set ylabel 'U / ion (eV)'
+set title 'Énergie électrostatique de NaCl'
+set key bottom right
+plot 'mdff/Utot.dat' u 1:(\$3/8) w l lw 2 lc rgb '#555555' t 'Madelung', \
+     'mdff/Utot.dat' u 1:(\$2/8) w p pt 7 ps 1.2 lc rgb '#257de0' t 'mdff.x' $DLP
+set ylabel '(U - U_M) / ion (meV)'
+set title 'Écart à l''énergie de Madelung'
+set key bottom right
+plot 'mdff/Utot.dat' u 1:((\$2-\$3)/8*1000) w lp pt 7 ps 1 lw 2 lc rgb '#257de0' t 'mdff.x (epsw = $EPSW_A)' $DLPD
+unset multiplot
+set terminal pngcairo size 800,600 font ',13'
+set output 'ex20_epsw.png'
+set logscale xy
+set format x '10^{%L}'
+set format y '10^{%L}'
+set xrange [*:*] reverse
+set xlabel 'précision demandée (epsw)'
+set ylabel '|U - U_M| / ion (meV)'
+set title 'Convergence de la somme d''Ewald, a = $a0 Å'
+set key top right
+plot 'mdff/epsw.dat' u 1:(abs(\$4-\$5)/8*1000) w lp pt 7 ps 1.2 lw 2 lc rgb '#257de0' t 'mdff.x (epsw)' $DLPE, \
+     x*1000 w l dt 2 lc rgb '#999999' t 'epsw (eV)'
+EOG
+fi
+
+# --- summary ----------------------------------------------------------
+echo
+echo "=================== ex20 : summary ===================="
+echo "Madelung constant alpha_M = $ALPHAM, e^2/4pi eps0 = $E2 eV.A"
+echo
+echo "1) scan in a (code : epsw = $EPSW_A ; DL_POLY : ewald precision 1e-12)"
+if $dl_poly ; then
+    paste mdff/Utot.dat dlpoly/Utot.dat | awk 'NR==1{printf("%8s %16s %16s %14s %14s\n","a (A)","U_M (eV)","U_code (eV)","dU_code/ion","dU_dlpoly/ion") ; next}
+        {printf("%8.3f %16.8f %16.8f %14.2e %14.2e\n",$1,$3,$2,($2-$3)/8,($5-$6)/8)}'
+else
+    awk 'NR==1{printf("%8s %16s %16s %14s\n","a (A)","U_M (eV)","U_code (eV)","dU_code/ion") ; next}
+        {printf("%8.3f %16.8f %16.8f %14.2e\n",$1,$3,$2,($2-$3)/8)}' mdff/Utot.dat
+fi
+echo "(energies of the 8-ion cell ; dU = U - U_M in eV per ion)"
+echo
+echo "2) a = $a0 A, error of the Ewald sum as a function of epsw"
+awk 'NR==1{printf("%8s %10s %5s %16s %14s\n","epsw","alpha(1/A)","kmax","U_code (eV)","dU/ion (eV)") ; next}
+    {printf("%8s %10s %5s %16.8f %14.2e\n",$1,$2,$3,$4,($4-$5)/8)}' mdff/epsw.dat
+if $dl_poly ; then
+    echo
+    echo "   DL_POLY (STATIS has 7 significant digits : ~1e-6 eV per ion at best)"
+    awk 'NR==1{printf("%10s %16s %14s\n","precision","U_dlpoly/8 (eV)","dU/ion (eV)") ; next}
+        {printf("%10s %16.6f %14.2e\n",$1,$2,($2-$3)/8)}' dlpoly/precision.dat
+fi
+echo
+ls ex20*.png 2>/dev/null | sed 's/^/figure : /'

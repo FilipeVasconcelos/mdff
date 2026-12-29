@@ -1,0 +1,15 @@
+ex20 : NaCl rock salt, 2x2x2 conventional cells (64 ions), Ewald (SPME) only
+densvar 200
+temperature       1.0
+steps             1
+timestep          0.0001
+ensemble nve
+cutoff 4.9
+delr 0.1
+ewald precision __PREC__
+no vdw
+print               1
+stats               1
+job time 600
+close time 100
+finish
