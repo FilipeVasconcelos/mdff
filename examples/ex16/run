@@ -1,0 +1,162 @@
+#!/bin/bash
+# =====================================================
+# user settings
+description="Example 16: PIM borosilicate glass (O Si B, 200 ions), NVT at 2500 K"
+exemdff=mdff.x                     # name in PATH or full path
+launch="mpirun -np 4"                 # e.g. "mpirun -np 4" (empty: serial or OpenMP)
+execp2k=cp2k.ssmp                 # or cp2k.psmp
+mdff=true                         # 40000 steps (20 ps): about 10 min on 4 cores
+cp2k=true                         # CP2K reference, 8000 steps (4 ps): about 1 h with 4 threads
+show=false                        # true: also open the figures in a gnuplot window
+export OMP_NUM_THREADS=4
+# =====================================================
+# outputs:
+#   <code>/thermo.dat : t(ps) T(K) H/N U/N (eV/ion) P(GPa)   (H = conserved quantity)
+#   <code>/GRTFF, NRTFF : g(r) and running coordination n(r), computed by the code
+#                         (mdff: t > 10 ps ; CP2K: t > 1 ps, from the CP2K trajectory)
+#   mdff/TRAJFF : XDATCAR trajectory (t > 10 ps), for VMD: cd mdff ; vmd -e run_vmd
+#   ex16.png : T, U, H - H(t_1) and P versus time ; ex16_gr.png : partial g(r)
+#   summary printed at the end
+# details: ex16.ipynb
+rootexample=${PWD}
+example=${description%:*}
+nion=200; no=130; nsi=50; nb=20
+teq=1.0                           # averages over t > teq ps
+cp2k_skip=200                     # CP2K frames (every 10 steps) skipped for g(r): 1 ps
+echo "----------------------------------------------------------"
+echo -e ${description}
+echo "----------------------------------------------------------"
+# XDATCAR (vasp 5) -> TRAJFF (direct coordinates), for the g(r) of the code
+xdatcar_to_trajff() {
+awk 'NR==1 {title=$0; next} NR==2 {next} NR>=3 && NR<=5 {cell[NR-2]=$0; next}
+     NR==6 {nt=NF; for(i=1;i<=NF;i++) nm[i]=$i; names=$0; next}
+     NR==7 {n=0; for(i=1;i<=NF;i++){cnt[i]=$i; n+=$i}; counts=$0; next}
+     /configuration/ {ia=0; print n; print title; for(i=1;i<=3;i++) print cell[i];
+                      print nt; print names; print counts; print "Direct"; next}
+     { ia++; s=0; for(i=1;i<=nt;i++){s+=cnt[i]; if(ia<=s){t=i;break}}; printf "%-3s %s %s %s\n", nm[t], $1, $2, $3 }' $1
+}
+for code in mdff cp2k
+do
+    ${!code} || continue
+    exe=exe${code}
+    if ! command -v ${!exe} > /dev/null
+    then
+        echo "${code}: executable ${!exe} not found, skipped"
+        continue
+    fi
+    echo "running ${code} test ${example}"
+    rm -rf ${code}
+    mkdir ${code}
+    cd ${code}
+    case ${code} in
+    mdff)
+        cp ${rootexample}/config/mdff/control_md.F ${rootexample}/config/mdff/POSFF ${rootexample}/config/mdff/run_vmd .
+        ${launch} ${exemdff} control_md.F > stdout_md
+        # OSZIFF: two lines per step (1: step t Etot Ekin Utot ... 2: step T P Pvir_nb Pvir_coul Omega Htot)
+        awk -v n=${nion} '$1 ~ /^[0-9]+$/ { if (++k % 2) { t=$2; u=$5 }
+             else printf "%9.4f %10.2f %12.6f %12.6f %10.4f\n", t, $2, $7/n, u/n, $3 }' OSZIFF > thermo.dat
+        # g(r) on the XDATCAR trajectory (t > 10 ps)
+        mkdir -p gr ; cd gr
+        xdatcar_to_trajff ../TRAJFF > TRAJFF
+        cp ../POSFF .
+        nconf=$(grep -c '^Direct' TRAJFF)
+        sed "s/__NCONF__/${nconf}/" ${rootexample}/config/mdff/control_gr.F > control_gr.F
+        ${exemdff} control_gr.F > stdout_gr 2> /dev/null
+        mv GRTFF NRTFF .. ; cd ..
+        ;;
+    cp2k)
+        cp ${rootexample}/config/cp2k/input_md.cp2k ${rootexample}/config/cp2k/*.POT ${rootexample}/config/cp2k/BSi.xyz .
+        ${!exe} -i input_md.cp2k -o output_md.cp2k
+        # .ener: step t(fs) Ekin T U H (hartree); pressure from "MD| Pressure [bar]" (instantaneous)
+        awk -v n=${nion} 'BEGIN{ha=27.211386245988}
+             FILENAME==ARGV[1] { if (/MD_INI\| Pressure \[bar\]/) p[0]=$NF; if (/MD\| Step number/) s=$NF;
+                                 if (/MD\| Pressure \[bar\]/) p[s]=$4; next }
+             /^#/ || !($1 in p) {next}
+             { printf "%9.4f %10.2f %12.6f %12.6f %10.4f\n", $2/1000, $4, $6*ha/n, $5*ha/n, p[$1]*1e-4 }' \
+             output_md.cp2k BSi-1.ener > thermo.dat
+        # g(r) from the CP2K trajectory (t > 1 ps), computed by the code
+        mkdir -p gr ; cd gr
+        tail -n +$((cp2k_skip*(nion+2)+1)) ../BSi-pos-1.xyz > BSi-pos-1.xyz
+        awk -v s=${cp2k_skip} 'NR==1 || NR>s+1' ../BSi-1.cell > BSi-pos-1.cell
+        cp BSi-pos-1.cell BSi-1.cell              # cell file name expected by both versions of xyztoff
+        ${rootexample}/../../bin/xyztoff -i BSi-pos-1.xyz -o TRAJFF > /dev/null
+        cp ${rootexample}/config/mdff/POSFF .
+        nconf=$(grep -c '^ *[0-9]\+ *$' BSi-pos-1.xyz)
+        sed "s/__NCONF__/${nconf}/" ${rootexample}/config/mdff/control_gr.F > control_gr.F
+        ${exemdff} control_gr.F > stdout_gr 2> /dev/null
+        mv GRTFF NRTFF .. ; cd ..
+        ;;
+    esac
+    cd ${rootexample}
+done
+
+# ---------------------------------------------------------------------------
+# figures
+plots=""
+for code in mdff cp2k
+do
+    [ -s ${code}/thermo.dat ] && [ -s ${code}/GRTFF ] && plots="${plots} ${code}"
+done
+[ -z "${plots}" ] && { echo "no result to plot"; exit 1; }
+# H relative to its value at the first step after t = 0
+for c in ${plots}
+do
+    awk 'NR==FNR { if (!h && $1>0) { h0=$3; h=1 }; next }
+         { printf "%s %10.4f\n", $0, ($3-h0)*1e3 }' ${c}/thermo.dat ${c}/thermo.dat > ${c}/thermo_rel.dat
+done
+cat > plot << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : "#f47230"
+lab(c) = (c eq "mdff") ? "mdff.x" : "CP2K"
+set multiplot layout 2,2 title "Example 16: PIM borosilicate glass, 200 ions, NVT at 2500 K (same initial configuration)"
+set grid; set xlabel "time (ps)"; set key bottom right
+set ylabel "T (K)"
+plot for [c in codes] c."/thermo.dat" u 1:2 w l lw 1 lc rgb col(c) t lab(c), 2500 w l dt 2 lc rgb "#666666" notitle
+unset key
+set ylabel "U/N (eV/ion)"
+plot for [c in codes] c."/thermo.dat" u 1:4 w l lw 1 lc rgb col(c)
+set ylabel "H/N - H/N(t_1), conserved (meV/ion)"
+plot for [c in codes] c."/thermo_rel.dat" u 1:6 w l lw 1.5 lc rgb col(c)
+set ylabel "P (GPa)"
+plot for [c in codes] c."/thermo.dat" u 1:5 w l lw 1 lc rgb col(c)
+unset multiplot
+eof
+cat > plot_gr << eof
+#!/usr/bin/gnuplot
+codes = "${plots}"
+col(c) = (c eq "mdff") ? "#257de0" : "#f47230"
+lab(c) = (c eq "mdff") ? "mdff.x" : "CP2K"
+set multiplot layout 1,3 title "Example 16: partial g(r) of the borosilicate at 2500 K"
+set grid; set xlabel "r (A)"; set xrange [1:6]; set key top right
+set title "Si-O"; plot for [c in codes] c."/GRTFF" u 1:4 w l lw 2 lc rgb col(c) t lab(c)
+unset key
+set title "B-O";  plot for [c in codes] c."/GRTFF" u 1:5 w l lw 2 lc rgb col(c)
+set title "O-O";  plot for [c in codes] c."/GRTFF" u 1:3 w l lw 2 lc rgb col(c)
+unset multiplot
+eof
+gnuplot -e 'set term pngcairo size 1200,800 font ",10"; set output "ex16.png"' plot && echo "figure: ex16.png"
+gnuplot -e 'set term pngcairo size 1350,450 font ",10"; set output "ex16_gr.png"' plot_gr && echo "figure: ex16_gr.png"
+${show} && gnuplot -persist -e 'set term x11' plot plot_gr
+
+# ---------------------------------------------------------------------------
+# summary
+echo
+echo "averages for t > ${teq} ps (canonical sT/<T> = sqrt(2/3N) = $(awk -v n=${nion} 'BEGIN{printf "%.3f", sqrt(2/(3*n))}'))"
+printf "%-6s %9s %7s %12s %8s %16s %10s %10s %9s %9s\n" code "<T>(K)" "sT/<T>" "<U>/N(eV)" "<P>GPa" "drift H(meV/ps)" "Si-O peak" "B-O peak" "O per Si" "O per B"
+for code in ${plots}
+do
+    # first peaks of g(r) (Si-O col 4, B-O col 5) and number of O around Si and B at the first minimum
+    pk=$(awk '!/^#/ { if ($4>g4) {g4=$4; r4=$1} if ($5>g5) {g5=$5; r5=$1} } END {printf "%.2f %.2f", r4, r5}' ${code}/GRTFF)
+    rsi=$(awk -v rp=${pk%% *} '!/^#/ && $1>rp && $1<2.6 { if (m=="" || $4<m) {m=$4; r=$1} } END {print r}' ${code}/GRTFF)
+    rb=$(awk -v rp=${pk##* } '!/^#/ && $1>rp && $1<2.2 { if (m=="" || $5<m) {m=$5; r=$1} } END {print r}' ${code}/GRTFF)
+    nsio=$(awk -v r=${rsi} -v no=${no} -v nx=${nsi} '!/^#/ && $1>=r {printf "%.2f", $4*no/nx; exit}' ${code}/NRTFF)
+    nbo=$(awk -v r=${rb} -v no=${no} -v nx=${nb} '!/^#/ && $1>=r {printf "%.2f", $5*no/nx; exit}' ${code}/NRTFF)
+    awk -v c=${code} -v t0=${teq} -v pk="${pk}" -v nsio=${nsio} -v nbo=${nbo} '$1>t0 { k++; t+=$2; t2+=$2^2; u+=$4; p+=$5;
+           x+=$1; x2+=$1^2; h+=$3; xh+=$1*$3 }
+         END { st=sqrt(t2/k-(t/k)^2); slope=(xh/k-x/k*h/k)/(x2/k-(x/k)^2)*1e3; split(pk, g, " ");
+               printf "%-6s %9.1f %7.3f %12.4f %8.2f %16.2f %8.2f A %8.2f A %9.2f %9.2f\n", c, t/k, st/(t/k), u/k, p/k, slope, g[1], g[2], nsio, nbo }' \
+         ${code}/thermo.dat
+done
+echo "(both runs start from the same configuration but diverge after a few hundred steps:"
+echo " compare averages and g(r); CP2K runs 4 ps, the code 20 ps)"

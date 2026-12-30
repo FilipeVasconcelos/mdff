@@ -1,8 +1,10 @@
-ex16 : NVT PIM borosilicate glass (O Si B, 200 ions, 2500 K, nvt-nhcn)
-       BMHFTD + PIM (polarizable O, Tang-Toennies damping O-O/O-Si/O-B),
-       induced dipoles with scf_kO_precond (kO, 2014) + ASPC.
-       The trajectory (from step 20000, every 10 steps) is written
-       in the XDATCAR format (type_traj = 'XDATCAR') and can be
-       visualised with VMD : vmd -e run_vmd (in the mdff directory).
-       Same example as mdff23 examples/ex16.
-       The run (40000 steps) takes some time on a desk computer.
+ex16 : NVT MD of a PIM borosilicate glass (O Si B, 200 ions, 2500 K, nvt-nhcn), compared with CP2K
+       BMHFTD + PIM (polarizable O, Tang-Toennies damping O-O/O-Si/O-B), same force field
+       as the static test ex09; induced dipoles with scf_kO_precond (kO, 2014) + ASPC.
+       ./run : the code (40000 steps, 20 ps) and CP2K (config/cp2k, 8000 steps, 4 ps, about 1 h)
+               from the same configuration; <code>/thermo.dat, GRTFF, NRTFF (g(r) computed by
+               the code, also for the CP2K trajectory), ex16.png (T, U, H, P), ex16_gr.png
+               (Si-O, B-O, O-O) and a summary table (averages, H drift, coordinations).
+       The trajectory (from step 20000, every 10 steps) is written in the XDATCAR format
+       (type_traj = 'XDATCAR') and can be visualised with VMD : cd mdff ; vmd -e run_vmd
+       ex16.ipynb : notebook (French).

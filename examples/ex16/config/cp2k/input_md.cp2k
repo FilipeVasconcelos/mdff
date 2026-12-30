@@ -1,0 +1,103 @@
+# ex16 : NVT MD of a PIM borosilicate glass (200 ions, 2500 K), reference for the code
+# same force field as the code: BMHFTD + Coulomb + polarizable O with Tang-Toennies damping
+@SET STEPS   8000
+@SET L       14.4917369190
+@SET RCUT    7.2
+@SET EACH    10
+
+&GLOBAL
+  PROJECT_NAME BSi
+  RUN_TYPE     MD
+  PRINT_LEVEL  LOW
+&END GLOBAL
+
+&MOTION
+  &MD
+    ENSEMBLE     NVT
+    STEPS        ${STEPS}
+    TIMESTEP     0.5
+    TEMPERATURE  2500.0
+    &THERMOSTAT
+      TYPE NOSE
+      &NOSE
+        LENGTH  3
+        YOSHIDA 3
+        MTS     2
+        TIMECON 100.0
+      &END NOSE
+    &END THERMOSTAT
+    &PRINT
+      &ENERGY
+        &EACH
+          MD 1
+        &END EACH
+      &END ENERGY
+      &PROGRAM_RUN_INFO
+        &EACH
+          MD 1
+        &END EACH
+      &END PROGRAM_RUN_INFO
+    &END PRINT
+  &END MD
+  &PRINT
+    &TRAJECTORY
+      &EACH
+        MD ${EACH}
+      &END EACH
+    &END TRAJECTORY
+    &CELL
+      &EACH
+        MD ${EACH}
+      &END EACH
+    &END CELL
+    &RESTART
+      &EACH
+        MD 1000
+      &END EACH
+    &END RESTART
+    &RESTART_HISTORY OFF
+    &END RESTART_HISTORY
+  &END PRINT
+&END MOTION
+
+&FORCE_EVAL
+  METHOD FIST
+  STRESS_TENSOR ANALYTICAL
+  &MM
+    &FORCEFIELD
+      IGNORE_MISSING_CRITICAL_PARAMS T
+      SHIFT_CUTOFF F
+      @INCLUDE 'BMHFTD_CP2K.POT'
+      @INCLUDE 'IONS_CP2K.POT'
+      @INCLUDE 'PIM_DAMPING_CP2K.POT'
+      # B-O pairs come closer than the default spline table allows (B-O bond 1.37 A)
+      &SPLINE
+        EMAX_SPLINE 10.0
+        EPS_SPLINE  1.0E-8
+      &END SPLINE
+    &END FORCEFIELD
+    &POISSON
+      &EWALD
+        EWALD_TYPE EWALD
+        ALPHA 0.67698
+        GMAX  31
+        RCUT  ${RCUT}
+        &MULTIPOLES T
+          MAX_MULTIPOLE_EXPANSION DIPOLE
+          POL_SCF SELF_CONSISTENT
+          EPS_POL 1.0e-8
+          MAX_IPOL_ITER 200
+        &END MULTIPOLES
+      &END EWALD
+    &END POISSON
+  &END MM
+  &SUBSYS
+    &CELL
+      ABC ${L} ${L} ${L}
+    &END CELL
+    &TOPOLOGY
+      COORD_FILE_NAME   BSi.xyz
+      COORD_FILE_FORMAT XYZ
+    &END TOPOLOGY
+  &END SUBSYS
+&END FORCE_EVAL
